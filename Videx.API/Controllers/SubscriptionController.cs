@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Configuration;
 using System.Security.Claims;
 using Videx.Application.DTOs.Subscription;
 using Videx.Application.Interfaces.Services;
@@ -13,12 +12,10 @@ namespace Videx.API.Controllers;
 public class SubscriptionController : ControllerBase
 {
     private readonly ISubscriptionService _subscriptionService;
-    private readonly IConfiguration _config;
 
-    public SubscriptionController(ISubscriptionService subscriptionService, IConfiguration config)
+    public SubscriptionController(ISubscriptionService subscriptionService)
     {
         _subscriptionService = subscriptionService;
-        _config = config;
     }
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
@@ -47,9 +44,7 @@ public class SubscriptionController : ControllerBase
     }
 
     /// <summary>
-    /// Initiates a subscription with the real payment provider.
-    /// For PayPal: returns an approvalUrl to redirect to.
-    /// For Kushki (CreditCard): processes immediately, no redirect needed.
+    /// Initiates a PayPal subscription. Returns an approvalUrl to redirect the user to.
     /// </summary>
     [HttpPost("initiate")]
     public async Task<IActionResult> Initiate([FromBody] CreateSubscriptionDto dto, CancellationToken ct)
@@ -68,19 +63,6 @@ public class SubscriptionController : ControllerBase
         var result = await _subscriptionService.ConfirmPayPalAsync(dto.ExternalSubscriptionId, dto.SubscriptionId, ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error });
         return Ok(new { message = "Subscription activated" });
-    }
-
-    /// <summary>
-    /// Returns the Kushki public merchant ID needed by Kushki.js on the frontend.
-    /// </summary>
-    [HttpGet("kushki-config")]
-    public IActionResult KushkiConfig()
-    {
-        return Ok(new
-        {
-            publicKey = _config["Kushki:PublicKey"] ?? "",
-            inTestEnvironment = bool.Parse(_config["Kushki:InTestEnvironment"] ?? "true")
-        });
     }
 
     [HttpPost("{id:guid}/cancel")]

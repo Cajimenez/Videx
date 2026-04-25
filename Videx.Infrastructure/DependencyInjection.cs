@@ -46,11 +46,9 @@ public static class DependencyInjection
 
         // HttpClient factories
         services.AddHttpClient("PayPal");
-        services.AddHttpClient("Kushki");
 
-        // Payment services (register all, use factory to select)
+        // Payment services
         services.AddScoped<IPaymentService, PayPalPaymentService>();
-        services.AddScoped<IPaymentService, KushkiPaymentService>();
         services.AddScoped<IPaymentServiceFactory, PaymentServiceFactory>();
 
         // Memory cache for refresh tokens

@@ -22,19 +22,6 @@ public class WebhookController : ControllerBase
         _logger = logger;
     }
 
-    [HttpPost("kushki")]
-    public async Task<IActionResult> Kushki(CancellationToken ct)
-    {
-        var payload = await new StreamReader(Request.Body).ReadToEndAsync(ct);
-
-        var service = _factory.GetService("CreditCard");
-        var result = await service.ProcessWebhookAsync(payload, null, ct);
-        if (!result.IsSuccess) return BadRequest();
-
-        await HandleWebhookEventAsync(result.Value!, ct);
-        return Ok();
-    }
-
     [HttpPost("paypal")]
     public async Task<IActionResult> PayPal(CancellationToken ct)
     {
@@ -55,14 +42,12 @@ public class WebhookController : ControllerBase
         var activeEvents = new[]
         {
             "BILLING.SUBSCRIPTION.ACTIVATED",
-            "BILLING.SUBSCRIPTION.UPDATED",
-            "kushki.subscription.approved"
+            "BILLING.SUBSCRIPTION.UPDATED"
         };
 
         var cancelEvents = new[]
         {
-            "BILLING.SUBSCRIPTION.CANCELLED",
-            "kushki.subscription.cancelled"
+            "BILLING.SUBSCRIPTION.CANCELLED"
         };
 
         if (activeEvents.Contains(evt.EventType))
