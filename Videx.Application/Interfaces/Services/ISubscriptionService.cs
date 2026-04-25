@@ -1,0 +1,33 @@
+using Videx.Application.DTOs.Subscription;
+using Videx.Domain.Common;
+using Videx.Domain.Enums;
+
+namespace Videx.Application.Interfaces.Services;
+
+public interface ISubscriptionService
+{
+    Task<Result<SubscriptionDto>> GetByIdAsync(Guid id, CancellationToken ct = default);
+    Task<Result<SubscriptionDto>> GetActiveByBusinessIdAsync(Guid businessId, CancellationToken ct = default);
+    Task<Result<IReadOnlyList<SubscriptionDto>>> GetByUserIdAsync(string userId, CancellationToken ct = default);
+    Task<Result<SubscriptionDto>> CreateAsync(CreateSubscriptionDto dto, string userId, CancellationToken ct = default);
+    Task<Result> CancelAsync(Guid id, string userId, CancellationToken ct = default);
+    Task<bool> HasActiveSubscriptionAsync(Guid businessId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Initiates a new subscription with the payment provider.
+    /// For PayPal: creates a pending subscription and returns the approval URL.
+    /// For Stripe: creates a pending subscription and returns the client secret.
+    /// </summary>
+    Task<Result<InitiateSubscriptionResultDto>> InitiateAsync(CreateSubscriptionDto dto, string userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Confirms a PayPal subscription after the user approves on PayPal and is redirected back.
+    /// </summary>
+    Task<Result> ConfirmPayPalAsync(string externalSubscriptionId, Guid subscriptionId, CancellationToken ct = default);
+
+
+    /// <summary>
+    /// Updates a subscription's status by its external provider ID (used by webhooks).
+    /// </summary>
+    Task<Result> UpdateStatusByExternalIdAsync(string externalSubscriptionId, SubscriptionStatus status, CancellationToken ct = default);
+}

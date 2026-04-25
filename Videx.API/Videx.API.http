@@ -1,0 +1,6 @@
+@Videx.API_HostAddress = http://localhost:5225
+
+GET {{Videx.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

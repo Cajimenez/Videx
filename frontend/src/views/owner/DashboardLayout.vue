@@ -1,0 +1,37 @@
+<template>
+  <div class="d-flex" style="min-height: calc(100vh - 70px);">
+    <!-- Sidebar -->
+    <nav class="dashboard-sidebar d-none d-md-flex flex-column flex-shrink-0">
+      <div class="px-2 mt-2">
+        <div class="text-muted fw-semibold text-uppercase px-2 mb-2"
+          style="font-size:0.68rem;letter-spacing:.1em;">
+          {{ $t('dashboard.menu') }}
+        </div>
+        <RouterLink class="sidebar-link" :class="{ active: $route.name === 'dashboard' }" to="/dashboard">
+          <i class="bi bi-speedometer2"></i>{{ $t('dashboard.overview') }}
+        </RouterLink>
+        <RouterLink class="sidebar-link" :class="{ active: $route.name === 'business-profile' }"
+          to="/dashboard/profile">
+          <i class="bi bi-shop"></i>{{ $t('dashboard.businessProfile') }}
+        </RouterLink>
+        <RouterLink class="sidebar-link" :class="{ active: $route.name === 'locations' }"
+          to="/dashboard/locations">
+          <i class="bi bi-geo-alt"></i>{{ $t('dashboard.locations') }}
+        </RouterLink>
+        <RouterLink class="sidebar-link" :class="{ active: $route.name === 'owner-videos' }"
+          to="/dashboard/videos">
+          <i class="bi bi-camera-video"></i>{{ $t('dashboard.videos') }}
+        </RouterLink>
+        <RouterLink class="sidebar-link" :class="{ active: $route.name === 'subscription' }"
+          to="/dashboard/subscription">
+          <i class="bi bi-credit-card"></i>{{ $t('dashboard.subscription') }}
+        </RouterLink>
+      </div>
+    </nav>
+
+    <!-- Content area -->
+    <div class="flex-grow-1 p-4 overflow-auto">
+      <RouterView />
+    </div>
+  </div>
+</template>

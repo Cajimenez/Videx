@@ -1,0 +1,184 @@
+<template>
+  <div>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <div>
+        <h4 class="fw-bold mb-1">{{ $t('video.myVideos') }}</h4>
+        <p class="text-muted small mb-0">{{ videos.length }} video{{ videos.length !== 1 ? 's' : '' }}</p>
+      </div>
+      <button class="btn btn-videx-primary" @click="showUpload = !showUpload" v-if="bizId">
+        <i class="bi bi-cloud-upload me-2"></i>{{ $t('video.uploadVideo') }}
+      </button>
+    </div>
+
+    <div v-if="!bizId" class="alert alert-warning">
+      {{ $t('location.createProfileFirst') }}
+      <RouterLink to="/dashboard/profile" class="fw-semibold ms-1">{{ $t('dashboard.businessProfile') }}</RouterLink>
+    </div>
+
+    <!-- Upload form -->
+    <div class="videx-card p-4 mb-4" v-if="showUpload && bizId">
+      <h6 class="fw-bold mb-3"><i class="bi bi-cloud-upload me-2 text-primary"></i>{{ $t('video.uploadNew') }}</h6>
+
+      <div class="alert alert-success" v-if="uploadSuccess">{{ $t('video.uploadSuccess') }}</div>
+      <div class="alert alert-danger" v-if="uploadError">{{ uploadError }}</div>
+
+      <form @submit.prevent="handleUpload">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label fw-semibold">{{ $t('video.fileRequired') }}</label>
+            <input type="file" class="form-control" ref="fileInput" accept="video/*" required />
+            <div class="form-text">{{ $t('video.fileHint') }}</div>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label fw-semibold">{{ $t('video.titleRequired') }}</label>
+            <input type="text" class="form-control" v-model="uploadForm.title" required
+              :placeholder="$t('video.titlePlaceholder')" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">{{ $t('video.location') }}</label>
+            <select class="form-select" v-model="uploadForm.storeLocationId">
+              <option value="">{{ $t('video.allLocations') }}</option>
+              <option v-for="loc in locations" :key="loc.id" :value="loc.id">{{ loc.name }}</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">{{ $t('video.recordedAtRequired') }}</label>
+            <input type="datetime-local" class="form-control" v-model="uploadForm.recordedAt" required />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">{{ $t('video.description') }}</label>
+            <input type="text" class="form-control" v-model="uploadForm.description"
+              :placeholder="$t('video.descriptionPlaceholder')" />
+          </div>
+        </div>
+        <div class="mt-3">
+          <div class="progress mb-2" v-if="uploading" style="height:6px;">
+            <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" style="width:100%"></div>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-videx-primary px-4" :disabled="uploading">
+              <span v-if="uploading" class="spinner-border spinner-border-sm me-2"></span>
+              {{ uploading ? $t('video.uploading') : $t('video.upload') }}
+            </button>
+            <button type="button" class="btn btn-outline-secondary" @click="showUpload = false">{{ $t('video.cancel') }}</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- Videos grid -->
+    <div v-if="videoStore.loading" class="text-center py-4">
+      <div class="spinner-border text-primary"></div>
+    </div>
+    <div v-else-if="videos.length === 0 && bizId" class="text-center py-5 text-muted">
+      <i class="bi bi-camera-video display-3"></i>
+      <p class="mt-3">{{ $t('video.noVideos') }}</p>
+    </div>
+    <div v-else class="row g-3">
+      <div class="col-6 col-md-4 col-lg-3" v-for="v in videos" :key="v.id">
+        <div class="videx-card overflow-hidden h-100">
+          <div class="video-thumbnail">
+            <div class="video-thumbnail-placeholder">
+              <i class="bi bi-camera-video"></i>
+            </div>
+            <span class="badge position-absolute top-0 end-0 m-2 rounded-pill"
+              :class="v.status === 1 ? 'bg-success' : 'bg-secondary'">
+              {{ v.status === 1 ? $t('video.status.active') : $t('video.status.inactive') }}
+            </span>
+          </div>
+          <div class="p-3">
+            <p class="fw-semibold small mb-1 text-truncate" :title="v.title">{{ v.title }}</p>
+            <p class="text-muted small mb-1">
+              <i class="bi bi-geo-alt me-1"></i>{{ v.storeLocationName || $t('video.allLocationsLabel') }}
+            </p>
+            <p class="text-muted small mb-2">
+              <i class="bi bi-calendar3 me-1"></i>{{ formatDate(v.recordedAt) }}
+            </p>
+            <div class="d-flex justify-content-between align-items-center">
+              <small class="text-muted"><i class="bi bi-eye me-1"></i>{{ v.viewCount }}</small>
+              <button class="btn btn-sm btn-outline-danger py-0 px-2" @click="deleteVideo(v.id)">
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, computed, onMounted } from 'vue'
+import { useBusinessStore } from '@/stores/business'
+import { useVideoStore } from '@/stores/video'
+import { locationApi } from '@/api/locations'
+import { storeToRefs } from 'pinia'
+import { useI18n } from 'vue-i18n'
+import dayjs from 'dayjs'
+
+const bizStore = useBusinessStore()
+const videoStore = useVideoStore()
+const { myBusiness } = storeToRefs(bizStore)
+const { t } = useI18n()
+const videos = computed(() => videoStore.videos)
+
+const showUpload = ref(false)
+const uploading = ref(false)
+const uploadSuccess = ref(false)
+const uploadError = ref('')
+const fileInput = ref(null)
+const locations = ref([])
+const bizId = ref(null)
+
+const uploadForm = reactive({ title: '', description: '', storeLocationId: '', recordedAt: '' })
+
+onMounted(async () => {
+  await bizStore.fetchMy()
+  if (myBusiness.value) {
+    bizId.value = myBusiness.value.id
+    await videoStore.fetchByBusiness(bizId.value)
+    const { data } = await locationApi.getByBusiness(bizId.value)
+    locations.value = data
+  }
+})
+
+async function handleUpload() {
+  const file = fileInput.value?.files[0]
+  if (!file) return
+  uploading.value = true
+  uploadSuccess.value = false
+  uploadError.value = ''
+  try {
+    const fd = new FormData()
+    fd.append('file', file)
+    fd.append('title', uploadForm.title)
+    fd.append('description', uploadForm.description || '')
+    fd.append('businessId', bizId.value)
+    if (uploadForm.storeLocationId) fd.append('storeLocationId', uploadForm.storeLocationId)
+    fd.append('recordedAt', new Date(uploadForm.recordedAt).toISOString())
+    await videoStore.upload(fd)
+    uploadSuccess.value = true
+    showUpload.value = false
+    await videoStore.fetchByBusiness(bizId.value)
+    Object.keys(uploadForm).forEach(k => uploadForm[k] = '')
+    if (fileInput.value) fileInput.value.value = ''
+  } catch (e) {
+    uploadError.value = e.response?.data?.errors?.[0] || e.response?.data?.error || t('video.uploadFailed')
+  } finally {
+    uploading.value = false
+  }
+}
+
+async function deleteVideo(id) {
+  if (!confirm(t('video.confirmDelete'))) return
+  try {
+    await videoStore.remove(id)
+  } catch (e) {
+    alert(t('video.failedToDelete'))
+  }
+}
+
+function formatDate(date) {
+  return dayjs(date).format('MMM D, YYYY')
+}
+</script>

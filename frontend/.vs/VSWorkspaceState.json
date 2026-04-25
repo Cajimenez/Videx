@@ -1,0 +1,15 @@
+{
+  "ExpandedNodes": [
+    "",
+    "\\public",
+    "\\src",
+    "\\src\\api",
+    "\\src\\components\\layout",
+    "\\src\\components\\video",
+    "\\src\\views",
+    "\\src\\views\\client",
+    "\\src\\views\\owner"
+  ],
+  "SelectedNode": "\\src\\api\\videos.js",
+  "PreviewInSolutionExplorer": false
+}

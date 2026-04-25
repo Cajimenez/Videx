@@ -1,0 +1,151 @@
+using AutoMapper;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Videx.Application.DTOs.Video;
+using Videx.Application.Interfaces.Services;
+using Videx.Domain.Common;
+using Videx.Domain.Entities;
+using Videx.Domain.Enums;
+using Videx.Domain.Interfaces;
+
+namespace Videx.Infrastructure.Services;
+
+public class VideoService : IVideoService
+{
+    private readonly IUnitOfWork _uow;
+    private readonly IMapper _mapper;
+    private readonly IFileStorageService _storage;
+
+    public VideoService(IUnitOfWork uow, IMapper mapper, IFileStorageService storage)
+    {
+        _uow = uow;
+        _mapper = mapper;
+        _storage = storage;
+    }
+
+    public async Task<Result<VideoDto>> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        var video = await _uow.Repository<Video>().Query()
+            .Include(v => v.Business)
+            .Include(v => v.StoreLocation)
+            .FirstOrDefaultAsync(v => v.Id == id, ct);
+        if (video == null) return Result<VideoDto>.Failure("Video not found.");
+        return Result<VideoDto>.Success(_mapper.Map<VideoDto>(video));
+    }
+
+    public async Task<Result<PagedResult<VideoDto>>> GetFilteredAsync(VideoFilterDto filter, CancellationToken ct = default)
+    {
+        var query = _uow.Repository<Video>().Query()
+            .Include(v => v.Business)
+            .Include(v => v.StoreLocation)
+            .Where(v => v.Status == VideoStatus.Active);
+
+        if (filter.BusinessId.HasValue) query = query.Where(v => v.BusinessId == filter.BusinessId.Value);
+        if (filter.StoreLocationId.HasValue) query = query.Where(v => v.StoreLocationId == filter.StoreLocationId.Value);
+        if (!string.IsNullOrWhiteSpace(filter.City)) query = query.Where(v => v.StoreLocation != null && v.StoreLocation.City == filter.City);
+        if (filter.DateFrom.HasValue) query = query.Where(v => v.RecordedAt >= filter.DateFrom.Value);
+        if (filter.DateTo.HasValue) query = query.Where(v => v.RecordedAt <= filter.DateTo.Value);
+        if (!string.IsNullOrWhiteSpace(filter.SearchTerm)) query = query.Where(v => v.Title.Contains(filter.SearchTerm));
+
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .OrderByDescending(v => v.RecordedAt)
+            .Skip((filter.PageNumber - 1) * filter.PageSize)
+            .Take(filter.PageSize)
+            .ToListAsync(ct);
+
+        var dtos = _mapper.Map<List<VideoDto>>(items);
+        return Result<PagedResult<VideoDto>>.Success(PagedResult<VideoDto>.Create(dtos, total, filter.PageNumber, filter.PageSize));
+    }
+
+    public async Task<Result<IReadOnlyList<VideoDto>>> GetByBusinessIdAsync(Guid businessId, CancellationToken ct = default)
+    {
+        var videos = await _uow.Repository<Video>().Query()
+            .Include(v => v.Business)
+            .Include(v => v.StoreLocation)
+            .Where(v => v.BusinessId == businessId)
+            .OrderByDescending(v => v.RecordedAt)
+            .ToListAsync(ct);
+        return Result<IReadOnlyList<VideoDto>>.Success(_mapper.Map<List<VideoDto>>(videos));
+    }
+
+    public async Task<Result<VideoDto>> UploadAsync(IFormFile file, UploadVideoDto dto, string ownerId, CancellationToken ct = default)
+    {
+        var business = await _uow.Repository<Business>().GetByIdAsync(dto.BusinessId, ct);
+        if (business == null) return Result<VideoDto>.Failure("Business not found.");
+        if (business.OwnerId != ownerId) return Result<VideoDto>.Failure("Unauthorized.");
+
+        var storagePath = await _storage.UploadVideoAsync(file, $"videos/{dto.BusinessId}", ct);
+
+        var video = new Video
+        {
+            Title = dto.Title,
+            Description = dto.Description,
+            FileName = file.FileName,
+            StoragePath = storagePath,
+            FileSizeBytes = file.Length,
+            ContentType = file.ContentType,
+            RecordedAt = dto.RecordedAt,
+            BusinessId = dto.BusinessId,
+            StoreLocationId = dto.StoreLocationId,
+            Status = VideoStatus.Active
+        };
+
+        await _uow.Repository<Video>().AddAsync(video, ct);
+        await _uow.SaveChangesAsync(ct);
+
+        return await GetByIdAsync(video.Id, ct);
+    }
+
+    public async Task<Result<VideoDto>> UpdateAsync(Guid id, UploadVideoDto dto, string ownerId, CancellationToken ct = default)
+    {
+        var video = await _uow.Repository<Video>().Query()
+            .Include(v => v.Business)
+            .FirstOrDefaultAsync(v => v.Id == id, ct);
+        if (video == null) return Result<VideoDto>.Failure("Video not found.");
+        if (video.Business.OwnerId != ownerId) return Result<VideoDto>.Failure("Unauthorized.");
+
+        video.Title = dto.Title;
+        video.Description = dto.Description;
+        video.RecordedAt = dto.RecordedAt;
+        video.StoreLocationId = dto.StoreLocationId;
+        video.UpdatedAt = DateTime.UtcNow;
+
+        await _uow.Repository<Video>().UpdateAsync(video, ct);
+        await _uow.SaveChangesAsync(ct);
+        return await GetByIdAsync(id, ct);
+    }
+
+    public async Task<Result> DeleteAsync(Guid id, string ownerId, CancellationToken ct = default)
+    {
+        var video = await _uow.Repository<Video>().Query()
+            .Include(v => v.Business)
+            .FirstOrDefaultAsync(v => v.Id == id, ct);
+        if (video == null) return Result.Failure("Video not found.");
+        if (video.Business.OwnerId != ownerId) return Result.Failure("Unauthorized.");
+
+        video.IsDeleted = true;
+        video.UpdatedAt = DateTime.UtcNow;
+        await _uow.Repository<Video>().UpdateAsync(video, ct);
+        await _uow.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+
+    public async Task<Result> IncrementViewCountAsync(Guid id, CancellationToken ct = default)
+    {
+        var video = await _uow.Repository<Video>().GetByIdAsync(id, ct);
+        if (video == null) return Result.Failure("Video not found.");
+        video.ViewCount++;
+        await _uow.Repository<Video>().UpdateAsync(video, ct);
+        await _uow.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+
+    public async Task<Result<string>> GetVideoStreamUrlAsync(Guid id, CancellationToken ct = default)
+    {
+        var video = await _uow.Repository<Video>().GetByIdAsync(id, ct);
+        if (video == null) return Result<string>.Failure("Video not found.");
+        await IncrementViewCountAsync(id, ct);
+        return Result<string>.Success(_storage.GetPublicUrl(video.StoragePath));
+    }
+}

@@ -1,0 +1,21 @@
+﻿################################################################################
+# This .gitignore file was automatically created by Microsoft(R) Visual Studio.
+################################################################################
+
+/.github/workflows
+/.vs
+/Videx.API/bin
+/Videx.API/logs
+/Videx.API/obj
+/Videx.API.Tests/bin
+/Videx.API.Tests/obj
+/Videx.Application/bin
+/Videx.Application/obj
+/Videx.Application.Tests/bin/Debug/net9.0
+/Videx.Application.Tests/obj
+/Videx.Domain/bin
+/Videx.Domain/obj
+/Videx.Domain.Tests/bin/Debug/net9.0
+/Videx.Domain.Tests/obj
+/Videx.Infrastructure/bin
+/Videx.Infrastructure/obj
