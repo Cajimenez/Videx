@@ -1,7 +1,7 @@
 <template>
   <div class="modal fade video-player-modal" id="videoPlayerModal" tabindex="-1" ref="modalEl">
     <div class="modal-dialog modal-xl modal-dialog-centered">
-      <div class="modal-content bg-dark text-light">
+      <div class="modal-content" style="background:#0a0a12!important;border:1px solid var(--border)!important;">
 
         <!-- Header -->
         <div class="modal-header border-0 pb-1">
@@ -46,11 +46,10 @@
             </div>
 
             <!-- Right: comments -->
-            <div class="col-lg-4 border-start border-secondary d-flex flex-column"
-              style="max-height:65vh;">
-              <div class="p-3 border-bottom border-secondary">
-                <span class="fw-semibold small">
-                  <i class="bi bi-chat-dots me-2 text-primary"></i>
+            <div class="col-lg-4 d-flex flex-column" style="max-height:65vh;border-left:1px solid var(--border);">
+              <div class="p-3" style="border-bottom:1px solid var(--border);">
+                <span class="fw-semibold small" style="color:var(--text);">
+                  <i class="bi bi-chat-dots me-2" style="color:var(--gold);"></i>
                   {{ $t('comment.title') }} <span class="text-muted">({{ comments.length }})</span>
                 </span>
               </div>
@@ -81,16 +80,16 @@
               </div>
 
               <!-- Post comment input -->
-              <div class="p-3 border-top border-secondary">
+              <div class="p-3" style="border-top:1px solid var(--border);">
                 <div v-if="auth.isLoggedIn" class="d-flex gap-2 align-items-center">
                   <div class="comment-avatar-sm flex-shrink-0">{{ userInitials }}</div>
                   <div class="input-group input-group-sm">
-                    <input type="text" class="form-control bg-dark text-light border-secondary"
+                    <input type="text" class="form-control"
                       :placeholder="$t('comment.placeholder')"
                       v-model="newComment"
                       @keyup.enter="postComment"
                       maxlength="1000" />
-                    <button class="btn btn-primary btn-sm px-2"
+                    <button class="btn btn-sm px-2" style="background:var(--gold);color:#000;border:none;"
                       @click="postComment"
                       :disabled="!newComment.trim() || posting">
                       <span v-if="posting" class="spinner-border spinner-border-sm"></span>
@@ -99,7 +98,7 @@
                   </div>
                 </div>
                 <p v-else class="text-muted small mb-0 text-center">
-                  <RouterLink to="/login" class="text-primary" @click="closeModal">
+                  <RouterLink to="/login" style="color:var(--gold);" @click="closeModal">
                     {{ $t('comment.loginToComment') }}
                   </RouterLink>
                 </p>

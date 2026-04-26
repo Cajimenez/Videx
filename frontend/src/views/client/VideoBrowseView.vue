@@ -2,7 +2,7 @@
   <div class="container-fluid px-4 py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
       <div>
-        <h2 class="fw-bold mb-1">{{ $t('video.browseVideos') }}</h2>
+        <h2 class="fw-bold mb-1" style="color:#fff;">{{ $t('video.browseVideos') }}</h2>
         <p class="text-muted small mb-0">{{ pagination.totalCount || 0 }} {{ $t('video.available') }}</p>
       </div>
     </div>

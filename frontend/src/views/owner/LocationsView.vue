@@ -1,7 +1,7 @@
 <template>
   <div>
     <div class="d-flex justify-content-between align-items-center mb-4">
-      <h4 class="fw-bold mb-0">{{ $t('location.storeLocations') }}</h4>
+      <h4 class="fw-bold mb-0" style="color:#fff;">{{ $t('location.storeLocations') }}</h4>
       <button class="btn btn-videx-primary" @click="openModal()" v-if="bizId">
         <i class="bi bi-plus-lg me-2"></i>{{ $t('location.addLocation') }}
       </button>
@@ -23,14 +23,14 @@
         <div class="videx-card p-4 h-100">
           <div class="d-flex justify-content-between align-items-start mb-2">
             <div>
-              <h6 class="fw-bold mb-0">{{ loc.name }}</h6>
-              <span class="badge bg-success bg-opacity-10 text-success small">{{ $t('location.active') }}</span>
+              <h6 class="fw-bold mb-0" style="color:#fff;">{{ loc.name }}</h6>
+              <span class="badge small" style="background:rgba(52,211,153,.15);color:#34d399;">{{ $t('location.active') }}</span>
             </div>
             <div class="d-flex gap-1">
-              <button class="btn btn-sm btn-outline-primary" @click="openModal(loc)" :title="$t('location.edit')">
+              <button class="btn btn-sm loc-btn-edit" @click="openModal(loc)" :title="$t('location.edit')">
                 <i class="bi bi-pencil"></i>
               </button>
-              <button class="btn btn-sm btn-outline-danger" @click="deleteLocation(loc.id)" :title="$t('location.delete')">
+              <button class="btn btn-sm loc-btn-delete" @click="deleteLocation(loc.id)" :title="$t('location.delete')">
                 <i class="bi bi-trash"></i>
               </button>
             </div>
@@ -47,7 +47,7 @@
       <div class="modal-dialog">
         <div class="modal-content">
           <div class="modal-header border-0 pb-0">
-            <h5 class="modal-title fw-bold">{{ editing ? $t('location.editLocation') : $t('location.addLocation') }}</h5>
+            <h5 class="modal-title fw-bold" style="color:#fff;">{{ editing ? $t('location.editLocation') : $t('location.addLocation') }}</h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
           </div>
           <form @submit.prevent="saveLocation">
@@ -80,7 +80,7 @@
               </div>
             </div>
             <div class="modal-footer border-0 pt-0">
-              <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ $t('location.cancel') }}</button>
+              <button type="button" class="btn" style="background:var(--bg3);border:1px solid var(--border2);color:var(--muted);" data-bs-dismiss="modal">{{ $t('location.cancel') }}</button>
               <button type="submit" class="btn btn-videx-primary px-4" :disabled="saving">
                 <span v-if="saving" class="spinner-border spinner-border-sm me-1"></span>
                 {{ editing ? $t('location.saveChanges') : $t('location.addLocationBtn') }}
@@ -92,6 +92,19 @@
     </div>
   </div>
 </template>
+
+<style scoped>
+.loc-btn-edit {
+  background: rgba(124,58,237,.12); border: 1px solid rgba(124,58,237,.25);
+  color: var(--purple2); transition: all .2s;
+}
+.loc-btn-edit:hover { background: rgba(124,58,237,.2); color: #fff; }
+.loc-btn-delete {
+  background: rgba(220,53,69,.1); border: 1px solid rgba(220,53,69,.2);
+  color: #f87171; transition: all .2s;
+}
+.loc-btn-delete:hover { background: rgba(220,53,69,.2); color: #fff; }
+</style>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'

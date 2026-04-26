@@ -2,8 +2,8 @@
   <div class="auth-wrapper">
     <div class="auth-card">
       <div class="text-center mb-4">
-        <div class="auth-logo mb-1"><i class="bi bi-play-circle-fill me-2"></i>Videx</div>
-        <h5 class="fw-bold">{{ $t('auth.createAccountTitle') }}</h5>
+        <div class="auth-logo mb-1"><i class="bi bi-play-circle-fill me-2"></i>VidexCr</div>
+        <h5 class="fw-bold" style="color:#fff;">{{ $t('auth.createAccountTitle') }}</h5>
         <p class="text-muted small">{{ $t('auth.joinThousands') }}</p>
       </div>
 
@@ -32,9 +32,8 @@
           <label class="form-label fw-semibold">{{ $t('auth.iAm') }}</label>
           <div class="d-flex gap-3">
             <div v-for="r in roles" :key="r.value"
-              class="flex-fill p-3 rounded-3 border text-center"
-              :class="{ 'border-primary bg-primary bg-opacity-10': form.role === r.value }"
-              style="cursor:pointer"
+              class="role-card flex-fill p-3 rounded-3 text-center"
+              :class="{ 'role-card--active': form.role === r.value }"
               @click="form.role = r.value">
               <i :class="r.icon" class="d-block mb-1 fs-4"></i>
               <small class="fw-semibold">{{ $t(r.labelKey) }}</small>
@@ -57,7 +56,7 @@
 
       <p class="text-center text-muted mt-4 mb-0 small">
         {{ $t('auth.haveAccount') }}
-        <RouterLink to="/login" class="fw-semibold text-decoration-none">{{ $t('auth.signInLink') }}</RouterLink>
+        <RouterLink to="/login" class="fw-semibold text-decoration-none" style="color:var(--gold);">{{ $t('auth.signInLink') }}</RouterLink>
       </p>
     </div>
   </div>
@@ -99,3 +98,22 @@ async function handleRegister() {
   }
 }
 </script>
+
+<style scoped>
+.role-card {
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color .2s, color .2s, background .2s;
+}
+.role-card:hover {
+  border-color: rgba(240,165,0,.35);
+  color: var(--text);
+}
+.role-card--active {
+  background: rgba(240,165,0,.08);
+  border-color: var(--gold) !important;
+  color: var(--gold) !important;
+}
+</style>

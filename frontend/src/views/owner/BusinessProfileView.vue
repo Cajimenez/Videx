@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h4 class="fw-bold mb-4">{{ $t('business.profile') }}</h4>
+    <h4 class="fw-bold mb-4" style="color:#fff;">{{ $t('business.profile') }}</h4>
 
     <div v-if="!myBusiness && !showForm" class="text-center py-5">
       <i class="bi bi-shop display-3 text-muted"></i>
@@ -65,7 +65,8 @@
             <span v-if="saving" class="spinner-border spinner-border-sm me-2"></span>
             {{ myBusiness ? $t('common.saveChanges') : $t('business.createBusiness') }}
           </button>
-          <button v-if="!myBusiness" type="button" class="btn btn-outline-secondary"
+          <button v-if="!myBusiness" type="button" class="btn"
+            style="background:var(--bg3);border:1px solid var(--border2);color:var(--muted);"
             @click="showForm = false">{{ $t('common.cancel') }}</button>
         </div>
       </form>
@@ -146,14 +147,16 @@ async function uploadLogo(e) {
 .biz-logo-upload {
   width: 100px; height: 100px;
   border-radius: 50%;
-  background: #f0ebff;
+  background: rgba(240,165,0,.08);
   display: flex; align-items: center; justify-content: center;
   cursor: pointer; position: relative; overflow: hidden;
-  border: 2px dashed #c5b3f0;
+  border: 2px dashed rgba(240,165,0,.35);
+  transition: border-color .2s;
 }
+.biz-logo-upload:hover { border-color: var(--gold); }
 .logo-overlay {
   position: absolute; inset: 0;
-  background: rgba(0,0,0,0.5);
+  background: rgba(0,0,0,0.55);
   display: flex; align-items: center; justify-content: center;
   opacity: 0; transition: opacity 0.2s;
 }

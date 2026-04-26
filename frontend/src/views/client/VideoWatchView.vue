@@ -12,7 +12,7 @@
         </div>
 
         <!-- Meta -->
-        <h4 class="fw-bold mb-2">{{ video.title }}</h4>
+        <h4 class="fw-bold mb-2" style="color:#fff;">{{ video.title }}</h4>
         <div class="d-flex gap-3 flex-wrap text-muted small mb-3">
           <span><i class="bi bi-building me-1"></i>{{ video.businessName }}</span>
           <span v-if="video.storeLocationName"><i class="bi bi-geo-alt me-1"></i>{{ video.storeLocationName }}</span>
@@ -24,8 +24,8 @@
         <!-- Comments section -->
         <hr />
         <div class="comments-section">
-          <h6 class="fw-bold mb-3">
-            <i class="bi bi-chat-dots me-2 text-primary"></i>
+          <h6 class="fw-bold mb-3" style="color:#fff;">
+            <i class="bi bi-chat-dots me-2" style="color:var(--gold);"></i>
             {{ $t('comment.title') }} ({{ comments.length }})
           </h6>
 
@@ -46,13 +46,13 @@
               <div v-if="commentError" class="text-danger small mt-1">{{ commentError }}</div>
             </div>
           </div>
-          <div v-else class="alert alert-light border mb-4 small">
-            <RouterLink to="/login" class="text-primary fw-semibold">{{ $t('comment.loginToComment') }}</RouterLink>
+          <div v-else class="mb-4 small p-3 rounded-3" style="background:var(--bg2);border:1px solid var(--border);">
+            <RouterLink to="/login" style="color:var(--gold);" class="fw-semibold">{{ $t('comment.loginToComment') }}</RouterLink>
           </div>
 
           <!-- Comment list -->
           <div v-if="loadingComments" class="text-center py-3">
-            <div class="spinner-border spinner-border-sm text-primary"></div>
+            <div class="spinner-border spinner-border-sm" style="color:var(--gold);"></div>
           </div>
           <div v-else-if="comments.length === 0" class="text-muted small py-2">
             {{ $t('comment.noComments') }}
@@ -62,10 +62,10 @@
               <div class="comment-avatar flex-shrink-0">{{ c.userFullName?.[0] || '?' }}</div>
               <div class="flex-grow-1">
                 <div class="d-flex align-items-center gap-2 mb-1">
-                  <span class="fw-semibold small">{{ c.userFullName }}</span>
+                  <span class="fw-semibold small" style="color:#fff;">{{ c.userFullName }}</span>
                   <span class="text-muted" style="font-size:.75rem">{{ fromNow(c.createdAt) }}</span>
                   <button v-if="auth.user?.id === c.userId"
-                    class="btn btn-sm btn-link text-danger p-0 ms-auto"
+                    class="btn btn-sm btn-link p-0 ms-auto" style="color:#f87171;"
                     @click="deleteComment(c.id)">
                     <i class="bi bi-trash3 small"></i>
                   </button>
@@ -79,17 +79,17 @@
 
       <!-- Sidebar: related videos -->
       <div class="col-lg-4">
-        <h6 class="fw-bold mb-3">{{ $t('video.moreFrom') }} {{ video.businessName }}</h6>
+        <h6 class="fw-bold mb-3" style="color:#fff;">{{ $t('video.moreFrom') }} {{ video.businessName }}</h6>
         <div class="d-flex flex-column gap-2">
           <RouterLink :to="`/videos/${v.id}/watch`" v-for="v in relatedVideos" :key="v.id"
-            class="text-decoration-none text-dark">
+            class="text-decoration-none">
             <div class="videx-card p-2 d-flex gap-2 align-items-center hover-lift">
               <div class="flex-shrink-0 rounded-2 overflow-hidden bg-dark d-flex align-items-center justify-content-center"
                 style="width:90px;height:54px;">
                 <i class="bi bi-camera-video text-white"></i>
               </div>
               <div class="min-w-0">
-                <p class="small fw-semibold mb-0 text-truncate">{{ v.title }}</p>
+                <p class="small fw-semibold mb-0 text-truncate" style="color:#fff;">{{ v.title }}</p>
                 <small class="text-muted">{{ fromNow(v.recordedAt) }}</small>
               </div>
             </div>

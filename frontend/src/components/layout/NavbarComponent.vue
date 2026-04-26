@@ -2,7 +2,7 @@
   <nav class="navbar navbar-expand-lg navbar-videx sticky-top">
     <div class="container">
       <RouterLink class="navbar-brand" to="/">
-        <i class="bi bi-play-circle-fill me-2"></i>Videx
+        <i class="bi bi-play-circle-fill me-2" style="color:var(--gold);"></i>VidexCr
       </RouterLink>
       <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
         <span class="navbar-toggler-icon"></span>
@@ -101,7 +101,7 @@
               <RouterLink class="nav-link" to="/login">{{ $t('nav.login') }}</RouterLink>
             </li>
             <li class="nav-item">
-              <RouterLink class="btn btn-light fw-semibold px-4 py-2 rounded-pill" to="/register">
+              <RouterLink class="btn btn-videx-primary fw-semibold px-4 py-2" to="/register">
                 {{ $t('nav.getStarted') }}
               </RouterLink>
             </li>

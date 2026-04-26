@@ -2,7 +2,7 @@
   <div>
     <div class="d-flex justify-content-between align-items-center mb-4">
       <div>
-        <h4 class="fw-bold mb-1">{{ $t('video.myVideos') }}</h4>
+        <h4 class="fw-bold mb-1" style="color:#fff;">{{ $t('video.myVideos') }}</h4>
         <p class="text-muted small mb-0">{{ videos.length }} video{{ videos.length !== 1 ? 's' : '' }}</p>
       </div>
       <button class="btn btn-videx-primary" @click="showUpload = !showUpload" v-if="bizId && hasSubscription">
@@ -24,7 +24,7 @@
 
     <!-- Upload form -->
     <div class="videx-card p-4 mb-4" v-if="showUpload && bizId">
-      <h6 class="fw-bold mb-3"><i class="bi bi-cloud-upload me-2 text-primary"></i>{{ $t('video.uploadNew') }}</h6>
+      <h6 class="fw-bold mb-3" style="color:#fff;"><i class="bi bi-cloud-upload me-2" style="color:var(--purple2);"></i>{{ $t('video.uploadNew') }}</h6>
 
       <div class="alert alert-success" v-if="uploadSuccess">{{ $t('video.uploadSuccess') }}</div>
       <div class="alert alert-danger" v-if="uploadError">{{ uploadError }}</div>
@@ -67,7 +67,7 @@
               <span v-if="uploading" class="spinner-border spinner-border-sm me-2"></span>
               {{ uploading ? $t('video.uploading') : $t('video.upload') }}
             </button>
-            <button type="button" class="btn btn-outline-secondary" @click="showUpload = false">{{ $t('video.cancel') }}</button>
+            <button type="button" class="btn" style="background:var(--bg3);border:1px solid var(--border2);color:var(--muted);" @click="showUpload = false">{{ $t('video.cancel') }}</button>
           </div>
         </div>
       </form>
@@ -88,13 +88,13 @@
             <div class="video-thumbnail-placeholder">
               <i class="bi bi-camera-video"></i>
             </div>
-            <span class="badge position-absolute top-0 end-0 m-2 rounded-pill"
-              :class="v.status === 1 ? 'bg-success' : 'bg-secondary'">
+            <span class="badge position-absolute top-0 end-0 m-2 rounded-pill vid-status"
+              :class="v.status === 1 ? 'vid-status--active' : 'vid-status--inactive'">
               {{ v.status === 1 ? $t('video.status.active') : $t('video.status.inactive') }}
             </span>
           </div>
           <div class="p-3">
-            <p class="fw-semibold small mb-1 text-truncate" :title="v.title">{{ v.title }}</p>
+            <p class="fw-semibold small mb-1 text-truncate" :title="v.title" style="color:#fff;">{{ v.title }}</p>
             <p class="text-muted small mb-1">
               <i class="bi bi-geo-alt me-1"></i>{{ v.storeLocationName || $t('video.allLocationsLabel') }}
             </p>
@@ -103,7 +103,7 @@
             </p>
             <div class="d-flex justify-content-between align-items-center">
               <small class="text-muted"><i class="bi bi-eye me-1"></i>{{ v.viewCount }}</small>
-              <button class="btn btn-sm btn-outline-danger py-0 px-2" @click="deleteVideo(v.id)">
+              <button class="btn btn-sm py-0 px-2" style="background:rgba(220,53,69,.1);border:1px solid rgba(220,53,69,.2);color:#f87171;" @click="deleteVideo(v.id)">
                 <i class="bi bi-trash"></i>
               </button>
             </div>
@@ -198,3 +198,8 @@ function formatDate(date) {
   return dayjs(date).format('MMM D, YYYY')
 }
 </script>
+
+<style scoped>
+.vid-status--active   { background: rgba(52,211,153,.2); color: #34d399; }
+.vid-status--inactive { background: rgba(255,255,255,.1); color: var(--muted); }
+</style>

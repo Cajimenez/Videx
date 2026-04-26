@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h4 class="fw-bold mb-4">
+    <h4 class="fw-bold mb-4" style="color:#fff;">
       {{ $t('dashboard.welcomeBack') }}, {{ auth.user?.firstName }}
       <span class="text-muted fs-6 fw-normal ms-2">{{ greeting }}</span>
     </h4>
@@ -31,7 +31,7 @@
         <RouterLink :to="action.to" class="text-decoration-none">
           <div class="videx-card p-3 text-center h-100">
             <i :class="action.icon" class="fs-2 mb-2" :style="{ color: action.color }"></i>
-            <p class="small fw-semibold mb-0 text-dark">{{ $t(action.labelKey) }}</p>
+            <p class="small fw-semibold mb-0" style="color:var(--text);">{{ $t(action.labelKey) }}</p>
           </div>
         </RouterLink>
       </div>
@@ -74,17 +74,17 @@ const greeting = computed(() => {
 const totalViews = computed(() => videos.value.reduce((sum, v) => sum + (v.viewCount || 0), 0))
 
 const stats = computed(() => [
-  { labelKey: 'dashboard.stats.locations', value: myBusiness.value?.locationCount ?? 0, icon: 'bi bi-geo-alt-fill', bg: 'rgba(108,61,224,0.1)', color: 'var(--videx-primary)' },
-  { labelKey: 'dashboard.stats.totalVideos', value: myBusiness.value?.videoCount ?? 0, icon: 'bi bi-camera-video-fill', bg: 'rgba(245,166,35,0.1)', color: 'var(--videx-secondary)' },
-  { labelKey: 'dashboard.stats.totalViews', value: totalViews.value, icon: 'bi bi-eye-fill', bg: 'rgba(40,199,111,0.1)', color: '#28c76f' },
-  { labelKey: 'dashboard.stats.subscription', value: t('dashboard.active'), icon: 'bi bi-credit-card-fill', bg: 'rgba(23,162,184,0.1)', color: '#17a2b8' }
+  { labelKey: 'dashboard.stats.locations', value: myBusiness.value?.locationCount ?? 0, icon: 'bi bi-geo-alt-fill', bg: 'rgba(124,58,237,.12)', color: 'var(--purple2)' },
+  { labelKey: 'dashboard.stats.totalVideos', value: myBusiness.value?.videoCount ?? 0, icon: 'bi bi-camera-video-fill', bg: 'rgba(240,165,0,.12)', color: 'var(--gold)' },
+  { labelKey: 'dashboard.stats.totalViews', value: totalViews.value, icon: 'bi bi-eye-fill', bg: 'rgba(52,211,153,.12)', color: '#34d399' },
+  { labelKey: 'dashboard.stats.subscription', value: t('dashboard.active'), icon: 'bi bi-credit-card-fill', bg: 'rgba(56,189,248,.12)', color: '#38bdf8' }
 ])
 
 const quickActions = [
-  { labelKey: 'dashboard.actions.uploadVideo', to: '/dashboard/videos', icon: 'bi bi-cloud-upload', color: 'var(--videx-primary)' },
-  { labelKey: 'dashboard.actions.addLocation', to: '/dashboard/locations', icon: 'bi bi-geo-alt', color: 'var(--videx-secondary)' },
-  { labelKey: 'dashboard.actions.editProfile', to: '/dashboard/profile', icon: 'bi bi-pencil-square', color: '#28c76f' },
-  { labelKey: 'dashboard.actions.subscription', to: '/dashboard/subscription', icon: 'bi bi-credit-card', color: '#17a2b8' }
+  { labelKey: 'dashboard.actions.uploadVideo', to: '/dashboard/videos', icon: 'bi bi-cloud-upload', color: 'var(--purple2)' },
+  { labelKey: 'dashboard.actions.addLocation', to: '/dashboard/locations', icon: 'bi bi-geo-alt', color: 'var(--gold)' },
+  { labelKey: 'dashboard.actions.editProfile', to: '/dashboard/profile', icon: 'bi bi-pencil-square', color: '#34d399' },
+  { labelKey: 'dashboard.actions.subscription', to: '/dashboard/subscription', icon: 'bi bi-credit-card', color: '#38bdf8' }
 ]
 
 onMounted(async () => {

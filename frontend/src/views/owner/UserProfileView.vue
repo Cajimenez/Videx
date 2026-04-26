@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h4 class="fw-bold mb-4">{{ $t('userProfile.title') }}</h4>
+    <h4 class="fw-bold mb-4" style="color:#fff;">{{ $t('userProfile.title') }}</h4>
 
     <div class="videx-card p-4" style="max-width:520px;">
       <div class="alert alert-success alert-dismissible" v-if="successMsg">
@@ -20,9 +20,9 @@
           </div>
         </div>
         <input type="file" ref="pictureInput" accept="image/*" class="d-none" @change="onPictureSelected" />
-        <div class="fw-semibold">{{ auth.user?.firstName }} {{ auth.user?.lastName }}</div>
+        <div class="fw-semibold" style="color:#fff;">{{ auth.user?.firstName }} {{ auth.user?.lastName }}</div>
         <small class="text-muted">{{ auth.user?.email }}</small>
-        <span class="badge bg-primary rounded-pill ms-2 small">{{ auth.user?.role }}</span>
+        <span class="badge rounded-pill ms-2 small" style="background:rgba(124,58,237,.2);color:var(--purple2);">{{ auth.user?.role }}</span>
         <div class="text-muted mt-1" style="font-size:.72rem;">{{ $t('userProfile.clickAvatarToChange') }}</div>
       </div>
 
@@ -43,7 +43,7 @@
         <!-- Notification email -->
         <div class="mb-3">
           <label class="form-label fw-semibold">
-            <i class="bi bi-bell me-1 text-primary"></i>{{ $t('userProfile.notificationEmail') }}
+            <i class="bi bi-bell me-1" style="color:var(--gold);"></i>{{ $t('userProfile.notificationEmail') }}
           </label>
           <input type="email" class="form-control" v-model="form.notificationEmail"
             :placeholder="auth.user?.email" />

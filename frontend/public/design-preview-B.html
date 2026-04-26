@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Design B — Aurora SaaS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:      #ffffff;
+    --bg2:     #fafafa;
+    --bg3:     #f3f0ff;
+    --primary: #5b3df5;
+    --primary2:#7c5ff7;
+    --accent:  #00d4aa;
+    --dark:    #0f0a2e;
+    --text:    #1a1535;
+    --muted:   #6b6b8a;
+    --border:  #e8e5f5;
+    --radius:  16px;
+  }
+  body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+
+  /* ── NAVBAR ── */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(255,255,255,.92);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2.5rem;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 68px;
+  }
+  .nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .brand-icon {
+    width: 38px; height: 38px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--primary), #a855f7);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; color: #fff;
+    box-shadow: 0 4px 16px rgba(91,61,245,.35);
+  }
+  .brand-name { font-size: 1.25rem; font-weight: 800; color: var(--dark); letter-spacing: -.5px; }
+  .nav-links { display: flex; gap: 2rem; list-style: none; }
+  .nav-links a { color: var(--muted); text-decoration: none; font-size: .875rem; font-weight: 600; transition: color .2s; }
+  .nav-links a:hover { color: var(--primary); }
+  .nav-right { display: flex; align-items: center; gap: 1rem; }
+  .lang-btn { background: var(--bg3); border: none; color: var(--primary); font-weight: 700; font-size: .8rem; padding: 6px 14px; border-radius: 8px; cursor: pointer; }
+  .btn-nav { padding: 10px 22px; border-radius: 50px; font-size: .85rem; font-weight: 700; cursor: pointer; border: none; transition: all .2s; }
+  .btn-login { background: transparent; border: 2px solid var(--border); color: var(--text); }
+  .btn-login:hover { border-color: var(--primary); color: var(--primary); }
+  .btn-cta { background: linear-gradient(135deg, var(--primary), #a855f7); color: #fff; box-shadow: 0 6px 24px rgba(91,61,245,.3); }
+  .btn-cta:hover { transform: translateY(-1px); box-shadow: 0 10px 32px rgba(91,61,245,.4); }
+  .user-pill { display:flex; align-items:center; gap:8px; padding:5px 14px 5px 5px; border-radius:50px; border:2px solid var(--border); cursor:pointer; }
+  .user-pill .ava { width:30px; height:30px; border-radius:50%; background:linear-gradient(135deg,var(--primary),#a855f7); display:flex; align-items:center; justify-content:center; font-size:.75rem; font-weight:800; color:#fff; }
+  .user-pill span { font-size:.82rem; font-weight:600; color:var(--text); }
+
+  /* ── HERO ── */
+  .hero {
+    padding: 6rem 2.5rem 4rem;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 4rem; align-items: center;
+    max-width: 1200px; margin: 0 auto;
+  }
+  .hero-content {}
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--bg3); border: 1px solid rgba(91,61,245,.2);
+    border-radius: 50px; padding: 6px 16px; font-size: .78rem; font-weight: 700;
+    color: var(--primary); margin-bottom: 1.5rem;
+  }
+  .hero-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .hero h1 { font-size: clamp(2.4rem, 4vw, 3.8rem); font-weight: 800; line-height: 1.1; letter-spacing: -1.5px; margin-bottom: 1.2rem; color: var(--dark); }
+  .hero h1 .highlight {
+    background: linear-gradient(135deg, var(--primary), #a855f7);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .hero p { font-size: 1.05rem; color: var(--muted); line-height: 1.8; margin-bottom: 2rem; }
+  .hero-btns { display: flex; gap: 1rem; flex-wrap: wrap; }
+  .btn-hero-main {
+    padding: 14px 32px; border-radius: 50px; font-size: .95rem; font-weight: 700;
+    background: linear-gradient(135deg, var(--primary), #a855f7); color: #fff; border: none;
+    cursor: pointer; transition: all .2s; box-shadow: 0 8px 28px rgba(91,61,245,.3);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .btn-hero-main:hover { transform: translateY(-2px); box-shadow: 0 12px 40px rgba(91,61,245,.45); }
+  .btn-hero-sec {
+    padding: 14px 32px; border-radius: 50px; font-size: .95rem; font-weight: 700;
+    background: #fff; border: 2px solid var(--border); color: var(--text);
+    cursor: pointer; transition: all .2s; display: flex; align-items: center; gap: 8px;
+  }
+  .btn-hero-sec:hover { border-color: var(--primary); color: var(--primary); }
+  .hero-trust { display: flex; align-items: center; gap: 12px; margin-top: 1.5rem; }
+  .trust-avatars { display: flex; }
+  .trust-avatars div { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #fff; background: linear-gradient(135deg,#5b3df5,#a855f7); margin-left: -8px; display:flex;align-items:center;justify-content:center; font-size:.65rem; color:#fff; font-weight:700; }
+  .trust-avatars div:first-child { margin-left: 0; }
+  .trust-text { font-size: .8rem; color: var(--muted); }
+  .trust-text strong { color: var(--dark); }
+
+  /* HERO VISUAL */
+  .hero-visual {
+    background: linear-gradient(135deg, var(--bg3), #ede9fe);
+    border-radius: 24px; padding: 2rem;
+    border: 1px solid var(--border);
+    box-shadow: 0 24px 80px rgba(91,61,245,.12);
+  }
+  .dash-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:1.5rem; }
+  .dash-title { font-size:1rem; font-weight:800; color:var(--dark); }
+  .dash-badge { background:rgba(0,212,170,.15); color:#009975; font-size:.72rem; font-weight:700; padding:4px 12px; border-radius:50px; }
+  .dash-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:1rem; }
+  .dash-stat { background:#fff; border-radius:12px; padding:1rem; border:1px solid var(--border); }
+  .dash-stat-num { font-size:1.6rem; font-weight:900; color:var(--dark); letter-spacing:-1px; }
+  .dash-stat-label { font-size:.72rem; color:var(--muted); font-weight:600; }
+  .dash-video { background:#fff; border-radius:12px; border:1px solid var(--border); overflow:hidden; }
+  .dash-video-thumb { height:80px; background:linear-gradient(135deg,var(--dark),#2d1a6e); display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,.2); font-size:2rem; }
+  .dash-video-info { padding:.75rem 1rem; }
+  .dash-video-title { font-size:.8rem; font-weight:700; color:var(--dark); }
+  .dash-video-sub { font-size:.7rem; color:var(--muted); }
+  .mini-videos { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  .mini-video { background:#fff; border-radius:10px; border:1px solid var(--border); }
+  .mini-thumb { height:52px; border-radius:10px 10px 0 0; background:linear-gradient(135deg,#1a0a4e,#2d1a6e); display:flex; align-items:center; justify-content:center; font-size:1.1rem; color:rgba(255,255,255,.3); }
+  .mini-label { font-size:.65rem; color:var(--muted); padding:6px 8px; font-weight:600; }
+
+  /* ── STATS ── */
+  .stats-bar { background: linear-gradient(135deg, var(--primary), #a855f7); padding: 3rem 2.5rem; }
+  .stats-inner { max-width:1200px; margin:0 auto; display:grid; grid-template-columns:repeat(4,1fr); gap:2rem; text-align:center; }
+  .stat-num { font-size:2.5rem; font-weight:900; color:#fff; letter-spacing:-1px; }
+  .stat-label { font-size:.8rem; color:rgba(255,255,255,.65); font-weight:600; margin-top:4px; letter-spacing:.5px; }
+
+  /* ── SECTION ── */
+  .section { padding: 6rem 2.5rem; max-width: 1200px; margin: 0 auto; }
+  .section-tag { display:inline-flex; align-items:center; gap:6px; background:var(--bg3); border-radius:50px; padding:5px 14px; font-size:.72rem; font-weight:700; color:var(--primary); margin-bottom:1rem; }
+  .section-title { font-size: clamp(1.8rem, 3vw, 2.6rem); font-weight: 800; line-height: 1.2; letter-spacing: -1px; color: var(--dark); margin-bottom: .5rem; }
+  .section-sub { color: var(--muted); font-size: .95rem; }
+
+  /* ── VIDEO CARDS ── */
+  .video-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 1.5rem; margin-top: 3rem; }
+  .vcard {
+    border-radius: var(--radius); overflow: hidden;
+    border: 1px solid var(--border); background: #fff;
+    transition: all .3s; cursor: pointer;
+    box-shadow: 0 4px 20px rgba(0,0,0,.04);
+  }
+  .vcard:hover { transform: translateY(-6px); box-shadow: 0 20px 60px rgba(91,61,245,.15); border-color: rgba(91,61,245,.3); }
+  .vcard-thumb { height: 180px; position: relative; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .vcard-thumb .bg1 { background: linear-gradient(135deg, #1a0a4e, #4a1a8e); }
+  .vcard-thumb .bg2 { background: linear-gradient(135deg, #0a2820, #0a4a3a); }
+  .vcard-thumb .bg3 { background: linear-gradient(135deg, #2a1a00, #4a2a00); }
+  .thumb-icon { font-size: 2.5rem; opacity: .25; color: #fff; }
+  .vcard-play {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(91,61,245,.15); opacity: 0; transition: all .2s;
+  }
+  .vcard:hover .vcard-play { opacity: 1; }
+  .play-btn { width:52px; height:52px; border-radius:50%; background:var(--primary); display:flex; align-items:center; justify-content:center; color:#fff; font-size:1.1rem; box-shadow:0 8px 24px rgba(91,61,245,.5); }
+  .vcard-tag { position:absolute; top:12px; left:12px; background:rgba(91,61,245,.9); color:#fff; font-size:.68rem; font-weight:700; padding:4px 10px; border-radius:8px; }
+  .vcard-time { position:absolute; bottom:12px; right:12px; background:rgba(0,0,0,.7); color:#fff; font-size:.68rem; font-weight:700; padding:3px 8px; border-radius:6px; }
+  .vcard-body { padding: 1.2rem; }
+  .vcard-biz { display:flex; align-items:center; gap:6px; margin-bottom:8px; }
+  .biz-dot { width:6px; height:6px; border-radius:50%; background:var(--accent); }
+  .biz-name { font-size:.72rem; color:var(--accent); font-weight:700; }
+  .vcard-title { font-size:.9rem; font-weight:700; color:var(--dark); margin-bottom:8px; }
+  .vcard-meta { font-size:.75rem; color:var(--muted); display:flex; gap:12px; }
+
+  /* ── FEATURES ── */
+  .bg-light { background: var(--bg2); }
+  .features-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 1.5rem; margin-top: 3rem; }
+  .feat {
+    background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 2rem; transition: all .2s; cursor: default;
+  }
+  .feat:hover { box-shadow: 0 12px 40px rgba(91,61,245,.1); transform: translateY(-3px); border-color: rgba(91,61,245,.2); }
+  .feat-icon-wrap {
+    width: 52px; height: 52px; border-radius: 14px; margin-bottom: 1.2rem;
+    display: flex; align-items: center; justify-content: center; font-size: 1.4rem;
+  }
+  .feat h3 { font-size:.95rem; font-weight:800; color:var(--dark); margin-bottom:8px; }
+  .feat p { font-size:.82rem; color:var(--muted); line-height:1.7; }
+
+  /* ── PRICING ── */
+  .pricing-card {
+    max-width: 860px; margin: 3rem auto 0;
+    background: linear-gradient(135deg, var(--dark), #2d1a6e);
+    border-radius: 28px; padding: 3.5rem;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 4rem; align-items: center;
+    box-shadow: 0 32px 80px rgba(91,61,245,.35);
+  }
+  .price-num { font-size: 4.5rem; font-weight: 900; color: #fff; letter-spacing: -3px; }
+  .price-num sup { font-size: 2rem; vertical-align: super; }
+  .price-num span { font-size: 1.2rem; font-weight: 400; color: rgba(255,255,255,.5); }
+  .price-tag { font-size:.8rem; font-weight:700; color:var(--accent); letter-spacing:2px; text-transform:uppercase; margin-bottom:1rem; }
+  .price-desc { color:rgba(255,255,255,.6); font-size:.85rem; margin-top:.5rem; }
+  .price-features { list-style:none; display:flex; flex-direction:column; gap:14px; }
+  .price-features li { display:flex; align-items:center; gap:12px; font-size:.9rem; color:rgba(255,255,255,.85); }
+  .check { width:22px; height:22px; border-radius:50%; background:rgba(0,212,170,.2); border:1px solid var(--accent); display:flex; align-items:center; justify-content:center; color:var(--accent); font-size:.7rem; flex-shrink:0; }
+  .btn-pricing {
+    display:block; width:100%; padding:16px; margin-top:2rem;
+    background:linear-gradient(135deg, var(--accent), #00a885);
+    color:#fff; border:none; border-radius:14px; font-size:1rem; font-weight:800;
+    cursor:pointer; text-align:center; transition:all .2s;
+    box-shadow:0 8px 24px rgba(0,212,170,.3);
+  }
+  .btn-pricing:hover { transform:translateY(-2px); box-shadow:0 12px 32px rgba(0,212,170,.5); }
+
+  /* ── FOOTER ── */
+  footer { background: var(--dark); padding: 4rem 2.5rem 2rem; color: rgba(255,255,255,.6); }
+  .footer-inner { max-width:1200px; margin:0 auto; display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:3rem; }
+  .footer-brand { font-size:1.2rem; font-weight:800; color:#fff; margin-bottom:1rem; }
+  .footer-desc { font-size:.82rem; line-height:1.8; }
+  .footer-col h4 { font-size:.75rem; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:rgba(255,255,255,.35); margin-bottom:1rem; }
+  .footer-col a { display:block; font-size:.82rem; color:rgba(255,255,255,.5); text-decoration:none; margin-bottom:8px; transition:color .2s; }
+  .footer-col a:hover { color:#fff; }
+  .footer-bottom { max-width:1200px; margin:2rem auto 0; padding-top:1.5rem; border-top:1px solid rgba(255,255,255,.08); display:flex; justify-content:space-between; align-items:center; font-size:.78rem; }
+
+  .design-label {
+    position: fixed; top: 76px; right: 16px; z-index: 999;
+    background: linear-gradient(135deg, var(--primary), #a855f7); color: #fff; font-size: .75rem; font-weight: 800;
+    padding: 8px 18px; border-radius: 50px; letter-spacing: 1px;
+    box-shadow: 0 4px 20px rgba(91,61,245,.45);
+  }
+</style>
+</head>
+<body>
+
+<div class="design-label">DESIGN B — AURORA</div>
+
+<!-- NAVBAR -->
+<nav>
+  <a href="#" class="nav-brand">
+    <div class="brand-icon"><i class="bi bi-play-circle-fill"></i></div>
+    <span class="brand-name">VidexCr</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#">Businesses</a></li>
+    <li><a href="#">Browse Videos</a></li>
+    <li><a href="#">Pricing</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="lang-btn">EN</button>
+    <button class="btn-nav btn-login">Log in</button>
+    <button class="btn-nav btn-cta">Get Started →</button>
+    <div class="user-pill"><div class="ava">CA</div><span>Carlos</span><i class="bi bi-chevron-down" style="font-size:.65rem; color:var(--muted);"></i></div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div style="background: linear-gradient(180deg, var(--bg3) 0%, var(--bg) 100%);">
+<section class="hero">
+  <div class="hero-content">
+    <div class="hero-badge"><div class="dot"></div> Live — 500+ businesses worldwide</div>
+    <h1>Business surveillance<br /><span class="highlight">made simple</span> &amp; powerful</h1>
+    <p>Upload, organize, and share your security footage across all locations. Your clients access exactly what they need — nothing more, nothing less.</p>
+    <div class="hero-btns">
+      <button class="btn-hero-main"><i class="bi bi-rocket-takeoff"></i> Start free trial</button>
+      <button class="btn-hero-sec"><i class="bi bi-play-circle"></i> Watch demo</button>
+    </div>
+    <div class="hero-trust">
+      <div class="trust-avatars">
+        <div>JM</div><div>AL</div><div>CR</div><div>+</div>
+      </div>
+      <div class="trust-text">Trusted by <strong>500+ businesses</strong> in Latin America</div>
+    </div>
+  </div>
+  <div class="hero-visual">
+    <div class="dash-header">
+      <div class="dash-title">📊 Business Dashboard</div>
+      <span class="dash-badge">● Live</span>
+    </div>
+    <div class="dash-grid">
+      <div class="dash-stat"><div class="dash-stat-num">24</div><div class="dash-stat-label">Videos today</div></div>
+      <div class="dash-stat"><div class="dash-stat-num">3</div><div class="dash-stat-label">Locations</div></div>
+    </div>
+    <div class="dash-video" style="margin-bottom:12px;">
+      <div class="dash-video-thumb"><i class="bi bi-camera-video"></i></div>
+      <div class="dash-video-info">
+        <div class="dash-video-title">Main entrance — Morning shift</div>
+        <div class="dash-video-sub">Branch 1 · 2:34 · 1.2K views</div>
+      </div>
+    </div>
+    <div class="mini-videos">
+      <div class="mini-video"><div class="mini-thumb"><i class="bi bi-camera-video"></i></div><div class="mini-label">Parking</div></div>
+      <div class="mini-video"><div class="mini-thumb"><i class="bi bi-camera-video"></i></div><div class="mini-label">Lobby</div></div>
+      <div class="mini-video"><div class="mini-thumb"><i class="bi bi-camera-video"></i></div><div class="mini-label">Storage</div></div>
+    </div>
+  </div>
+</section>
+</div>
+
+<!-- STATS -->
+<div class="stats-bar">
+  <div class="stats-inner">
+    <div><div class="stat-num">500+</div><div class="stat-label">Active Businesses</div></div>
+    <div><div class="stat-num">10K+</div><div class="stat-label">Videos Stored</div></div>
+    <div><div class="stat-num">50K+</div><div class="stat-label">Monthly Views</div></div>
+    <div><div class="stat-num">99.9%</div><div class="stat-label">Uptime</div></div>
+  </div>
+</div>
+
+<!-- VIDEOS -->
+<div class="section">
+  <div style="display:flex; justify-content:space-between; align-items:end; flex-wrap:wrap; gap:1rem; margin-bottom:0;">
+    <div>
+      <div class="section-tag"><i class="bi bi-camera-video me-1"></i> Browse footage</div>
+      <h2 class="section-title">Latest security videos</h2>
+      <p class="section-sub">Explore surveillance footage from verified businesses.</p>
+    </div>
+    <button style="padding:10px 22px; border-radius:50px; background:var(--bg3); border:none; color:var(--primary); font-weight:700; font-size:.85rem; cursor:pointer;">View all →</button>
+  </div>
+  <div class="video-grid">
+    <div class="vcard">
+      <div class="vcard-thumb bg1"><i class="bi bi-camera-video thumb-icon"></i><div class="vcard-play"><div class="play-btn"><i class="bi bi-play-fill"></i></div></div><span class="vcard-tag">Downtown</span><span class="vcard-time">02:34</span></div>
+      <div class="vcard-body"><div class="vcard-biz"><div class="biz-dot"></div><div class="biz-name">Café Moderno</div></div><div class="vcard-title">Main entrance — Morning shift</div><div class="vcard-meta"><span><i class="bi bi-eye me-1"></i>1.2K</span><span><i class="bi bi-calendar3 me-1"></i>Apr 24</span></div></div>
+    </div>
+    <div class="vcard">
+      <div class="vcard-thumb bg2"><i class="bi bi-camera-video thumb-icon"></i><div class="vcard-play"><div class="play-btn"><i class="bi bi-play-fill"></i></div></div><span class="vcard-tag">Branch 2</span><span class="vcard-time">05:12</span></div>
+      <div class="vcard-body"><div class="vcard-biz"><div class="biz-dot"></div><div class="biz-name">TechStore CR</div></div><div class="vcard-title">Parking lot — Night security</div><div class="vcard-meta"><span><i class="bi bi-eye me-1"></i>847</span><span><i class="bi bi-calendar3 me-1"></i>Apr 23</span></div></div>
+    </div>
+    <div class="vcard">
+      <div class="vcard-thumb bg3"><i class="bi bi-camera-video thumb-icon"></i><div class="vcard-play"><div class="play-btn"><i class="bi bi-play-fill"></i></div></div><span class="vcard-tag">Lobby</span><span class="vcard-time">01:08</span></div>
+      <div class="vcard-body"><div class="vcard-biz"><div class="biz-dot"></div><div class="biz-name">Hotel Vista</div></div><div class="vcard-title">Reception area — Afternoon</div><div class="vcard-meta"><span><i class="bi bi-eye me-1"></i>2.1K</span><span><i class="bi bi-calendar3 me-1"></i>Apr 22</span></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<div class="bg-light">
+<div class="section">
+  <div style="text-align:center; max-width:520px; margin:0 auto 0;">
+    <div class="section-tag"><i class="bi bi-stars me-1"></i> Features</div>
+    <h2 class="section-title">Built for serious businesses</h2>
+    <p class="section-sub">Everything you need to manage security footage at scale.</p>
+  </div>
+  <div class="features-grid">
+    <div class="feat"><div class="feat-icon-wrap" style="background:#f0f0ff;"><span>📍</span></div><h3>Multi-location support</h3><p>Manage cameras and footage across all your branches from one dashboard.</p></div>
+    <div class="feat"><div class="feat-icon-wrap" style="background:#f0fff8;"><span>🔍</span></div><h3>Advanced filtering</h3><p>Find any moment by date, time, city, or keyword in seconds.</p></div>
+    <div class="feat"><div class="feat-icon-wrap" style="background:#fff8f0;"><span>🔒</span></div><h3>Role-based access</h3><p>Owners and clients each see exactly what they should. JWT-secured.</p></div>
+    <div class="feat"><div class="feat-icon-wrap" style="background:#f0f8ff;"><span>⚡</span></div><h3>Instant streaming</h3><p>Watch footage directly in the browser. No plugins, no downloads.</p></div>
+    <div class="feat"><div class="feat-icon-wrap" style="background:#fff0f8;"><span>🔔</span></div><h3>Smart notifications</h3><p>Get email alerts for new comments and subscription renewals.</p></div>
+    <div class="feat"><div class="feat-icon-wrap" style="background:#f8f0ff;"><span>📊</span></div><h3>Analytics</h3><p>Track views, engagement, and activity across every location.</p></div>
+  </div>
+</div>
+</div>
+
+<!-- PRICING -->
+<div class="section" style="text-align:center;">
+  <div class="section-tag" style="display:inline-flex;"><i class="bi bi-credit-card me-1"></i> Pricing</div>
+  <h2 class="section-title">One plan, everything included</h2>
+  <p class="section-sub" style="max-width:400px; margin:.5rem auto;">No hidden fees. No long contracts. Just results.</p>
+  <div class="pricing-card">
+    <div>
+      <div class="price-tag">Monthly Plan</div>
+      <div class="price-num"><sup>$</sup>40<span>/mo</span></div>
+      <p class="price-desc">Billed monthly. Cancel anytime.</p>
+      <button class="btn-pricing">Subscribe with PayPal →</button>
+    </div>
+    <ul class="price-features">
+      <li><div class="check"><i class="bi bi-check-lg"></i></div> Unlimited video uploads</li>
+      <li><div class="check"><i class="bi bi-check-lg"></i></div> All store locations included</li>
+      <li><div class="check"><i class="bi bi-check-lg"></i></div> Advanced date/time filtering</li>
+      <li><div class="check"><i class="bi bi-check-lg"></i></div> Business dashboard & analytics</li>
+      <li><div class="check"><i class="bi bi-check-lg"></i></div> Email notifications</li>
+      <li><div class="check"><i class="bi bi-check-lg"></i></div> Priority support</li>
+    </ul>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <div><div class="footer-brand">VidexCr</div><p class="footer-desc">The business video surveillance platform.<br />Secure, organized, always accessible.</p></div>
+    <div class="footer-col"><h4>Platform</h4><a href="#">Businesses</a><a href="#">Browse Videos</a><a href="#">Pricing</a></div>
+    <div class="footer-col"><h4>Company</h4><a href="#">About</a><a href="#">Contact</a><a href="#">Blog</a></div>
+    <div class="footer-col"><h4>Legal</h4><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Security</a></div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2026 VidexCr. All rights reserved.</span>
+    <div style="display:flex;gap:1rem;"><a href="#" style="color:rgba(255,255,255,.4); font-size:1.1rem;"><i class="bi bi-twitter-x"></i></a><a href="#" style="color:rgba(255,255,255,.4); font-size:1.1rem;"><i class="bi bi-linkedin"></i></a></div>
+  </div>
+</footer>
+</body>
+</html>

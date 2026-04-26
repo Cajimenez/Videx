@@ -5,8 +5,8 @@
       <div class="col-12 col-md-3">
         <label class="form-label small fw-semibold text-muted">{{ $t('video.filters.searchLabel') }}</label>
         <div class="input-group">
-          <span class="input-group-text bg-light border-end-0">
-            <i class="bi bi-search text-muted"></i>
+          <span class="input-group-text">
+            <i class="bi bi-search"></i>
           </span>
           <input type="text" class="form-control border-start-0 ps-0"
             :placeholder="$t('video.filters.search')"
@@ -47,7 +47,7 @@
 
       <!-- Clear -->
       <div class="col-12 col-md-1">
-        <button class="btn btn-outline-secondary w-100" @click="clearFilters" :title="$t('video.filters.clear')">
+        <button class="btn w-100" style="background:var(--bg3);border:1px solid var(--border2);color:var(--muted);" @click="clearFilters" :title="$t('video.filters.clear')">
           <i class="bi bi-x-lg"></i>
         </button>
       </div>
@@ -56,9 +56,9 @@
     <!-- Active filter chips -->
     <div class="d-flex flex-wrap gap-2 mt-3" v-if="activeChips.length">
       <span v-for="chip in activeChips" :key="chip.key"
-        class="badge rounded-pill bg-primary bg-opacity-10 text-primary px-3 py-2 d-flex align-items-center gap-1">
+        class="filter-chip d-flex align-items-center gap-1 px-3 py-1 rounded-pill">
         {{ chip.label }}
-        <button class="btn-close btn-close-sm ms-1" style="font-size:.6rem" @click="removeFilter(chip.key)"></button>
+        <button class="chip-close" @click="removeFilter(chip.key)"><i class="bi bi-x"></i></button>
       </span>
     </div>
   </div>
@@ -144,3 +144,18 @@ function clearFilters() {
   emit('filter', {})
 }
 </script>
+
+<style scoped>
+.filter-chip {
+  background: rgba(240,165,0,.1);
+  border: 1px solid rgba(240,165,0,.25);
+  color: var(--gold);
+  font-size: .8rem; font-weight: 600;
+}
+.chip-close {
+  background: none; border: none; padding: 0;
+  color: var(--gold); line-height: 1; cursor: pointer;
+  opacity: .7;
+}
+.chip-close:hover { opacity: 1; }
+</style>

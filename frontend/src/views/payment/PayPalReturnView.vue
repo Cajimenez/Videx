@@ -1,23 +1,31 @@
 <template>
-  <div class="container py-5 text-center">
-    <div v-if="loading">
-      <div class="spinner-border text-primary mb-3"></div>
-      <p>{{ $t('subscription.confirmingSubscription') }}</p>
-    </div>
-    <div v-else-if="success" class="text-success">
-      <i class="bi bi-check-circle-fill display-1 mb-3 d-block"></i>
-      <h3>{{ $t('subscription.subscriptionActivated') }}</h3>
-      <RouterLink to="/dashboard/subscription" class="btn btn-primary mt-3">
-        {{ $t('dashboard.subscription') }}
-      </RouterLink>
-    </div>
-    <div v-else class="text-danger">
-      <i class="bi bi-x-circle-fill display-1 mb-3 d-block"></i>
-      <h3>{{ $t('subscription.failed') }}</h3>
-      <p>{{ error }}</p>
-      <RouterLink to="/dashboard/subscription" class="btn btn-outline-secondary mt-3">
-        {{ $t('subscription.subscribeNow') }}
-      </RouterLink>
+  <div class="paypal-return-wrap">
+    <div class="paypal-return-card">
+      <div v-if="loading" class="text-center">
+        <div class="spinner-border mb-3" style="color:var(--gold);"></div>
+        <p class="text-muted">{{ $t('subscription.confirmingSubscription') }}</p>
+      </div>
+      <div v-else-if="success" class="text-center">
+        <div class="return-icon return-icon--success mb-3">
+          <i class="bi bi-check-lg"></i>
+        </div>
+        <h3 class="fw-bold mb-2" style="color:#fff;">{{ $t('subscription.subscriptionActivated') }}</h3>
+        <p class="text-muted mb-4">Your plan is now active. Start uploading videos!</p>
+        <RouterLink to="/dashboard/subscription" class="btn btn-videx-primary px-5 fw-bold">
+          {{ $t('dashboard.subscription') }}
+        </RouterLink>
+      </div>
+      <div v-else class="text-center">
+        <div class="return-icon return-icon--error mb-3">
+          <i class="bi bi-x-lg"></i>
+        </div>
+        <h3 class="fw-bold mb-2" style="color:#fff;">{{ $t('subscription.failed') }}</h3>
+        <p class="text-muted mb-4">{{ error }}</p>
+        <RouterLink to="/dashboard/subscription" class="btn px-5 fw-bold"
+          style="background:var(--bg3);border:1px solid var(--border2);color:var(--text);">
+          {{ $t('subscription.subscribeNow') }}
+        </RouterLink>
+      </div>
     </div>
   </div>
 </template>
@@ -58,3 +66,37 @@ onMounted(async () => {
   }
 })
 </script>
+
+<style scoped>
+.paypal-return-wrap {
+  min-height: 60vh;
+  display: flex; align-items: center; justify-content: center;
+  padding: 60px 20px;
+}
+.paypal-return-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 3rem 2.5rem;
+  max-width: 460px;
+  width: 100%;
+  box-shadow: 0 24px 80px rgba(0,0,0,.5);
+}
+.return-icon {
+  width: 80px; height: 80px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2.2rem;
+  margin: 0 auto;
+}
+.return-icon--success {
+  background: rgba(52,211,153,.12);
+  border: 2px solid rgba(52,211,153,.3);
+  color: #34d399;
+}
+.return-icon--error {
+  background: rgba(220,53,69,.12);
+  border: 2px solid rgba(220,53,69,.25);
+  color: #f87171;
+}
+</style>

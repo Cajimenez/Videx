@@ -35,7 +35,7 @@
       <!-- Logout button at the bottom -->
       <div class="px-2 pb-3">
         <hr class="my-2" />
-        <button class="sidebar-link w-100 border-0 text-danger bg-transparent" @click="handleLogout">
+        <button class="sidebar-link w-100 border-0 sidebar-logout bg-transparent" @click="handleLogout">
           <i class="bi bi-box-arrow-right"></i>{{ $t('nav.logout') }}
         </button>
       </div>
@@ -60,3 +60,13 @@ function handleLogout() {
   router.push('/')
 }
 </script>
+
+<style scoped>
+.sidebar-logout {
+  color: #f87171 !important;
+}
+.sidebar-logout:hover {
+  background: rgba(220,53,69,.08) !important;
+  color: #ff6b6b !important;
+}
+</style>

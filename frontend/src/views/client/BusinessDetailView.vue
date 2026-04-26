@@ -5,11 +5,11 @@
         <div class="biz-logo-lg flex-shrink-0">
           <img v-if="business.logoUrl" :src="getMediaUrl(business.logoUrl)" alt="logo"
             class="w-100 h-100 rounded-circle" style="object-fit:cover" />
-          <i v-else class="bi bi-shop fs-1 text-primary"></i>
+          <i v-else class="bi bi-shop fs-1" style="color:var(--gold);"></i>
         </div>
         <div class="flex-grow-1">
-          <h2 class="fw-bold mb-1">{{ business.name }}</h2>
-          <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill mb-2">{{ business.category }}</span>
+          <h2 class="fw-bold mb-1" style="color:#fff;">{{ business.name }}</h2>
+          <span class="badge bg-primary bg-opacity-10 rounded-pill mb-2">{{ business.category }}</span>
           <p class="text-muted mb-2">{{ business.description }}</p>
           <div class="d-flex gap-3 flex-wrap small text-muted">
             <span v-if="business.website"><i class="bi bi-globe me-1"></i>{{ business.website }}</span>
@@ -21,7 +21,7 @@
       </div>
     </div>
 
-    <h4 class="fw-bold mb-3">{{ $t('business.latestVideos') }}</h4>
+    <h4 class="fw-bold mb-3" style="color:#fff;">{{ $t('business.latestVideos') }}</h4>
     <div class="row g-4" v-if="videos.length">
       <div class="col-6 col-md-4 col-lg-3" v-for="v in videos" :key="v.id">
         <VideoCard :video="v" @watch="watchVideo" />
@@ -74,7 +74,8 @@ function watchVideo(video) {
 <style scoped>
 .biz-logo-lg {
   width: 100px; height: 100px;
-  background: #f0ebff;
+  background: rgba(240,165,0,.1);
+  border: 1px solid rgba(240,165,0,.2);
   border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   overflow: hidden;

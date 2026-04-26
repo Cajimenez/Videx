@@ -16,7 +16,7 @@
 
     <!-- Info -->
     <div class="p-3">
-      <h6 class="fw-bold mb-1 text-truncate" :title="video.title">{{ video.title }}</h6>
+      <h6 class="fw-bold mb-1 text-truncate" :title="video.title" style="color:#fff;">{{ video.title }}</h6>
 
       <div class="d-flex align-items-center gap-2 mb-1">
         <div class="biz-avatar-sm">{{ video.businessName?.[0] || '?' }}</div>
@@ -70,20 +70,21 @@ function formatViews(count) {
 <style scoped>
 .video-card {
   cursor: pointer;
-  border-radius: 12px;
+  border-radius: var(--radius);
   overflow: hidden;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0,0,0,.08);
-  transition: transform .15s ease, box-shadow .15s ease;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
 }
 .video-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 6px 20px rgba(0,0,0,.14);
+  transform: translateY(-6px);
+  border-color: rgba(240,165,0,.3);
+  box-shadow: 0 20px 60px rgba(0,0,0,.5);
 }
 .video-thumbnail {
   position: relative;
   aspect-ratio: 16/9;
-  background: #1a1a2e;
+  background: var(--bg3);
   overflow: hidden;
 }
 .video-thumbnail img {
@@ -95,29 +96,29 @@ function formatViews(count) {
 .video-thumbnail-placeholder {
   width: 100%; height: 100%;
   display: flex; align-items: center; justify-content: center;
-  font-size: 2rem; color: #6c757d;
-  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+  background: linear-gradient(135deg, var(--bg3) 0%, var(--bg4) 100%);
 }
-.video-thumbnail-placeholder i { color: rgba(255,255,255,.3); }
+.video-thumbnail-placeholder i { font-size: 2rem; color: var(--border2); }
 .play-overlay {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(0,0,0,.25);
+  background: rgba(0,0,0,.45);
   opacity: 0; transition: opacity .2s ease;
 }
 .video-card:hover .play-overlay { opacity: 1; }
 .play-btn {
-  width: 48px; height: 48px;
-  background: rgba(255,255,255,.9);
+  width: 52px; height: 52px;
+  background: var(--gold);
   border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  font-size: 1.2rem;
-  color: #7c3aed;
-  transform: scale(.8); transition: transform .2s ease;
+  font-size: 1.25rem;
+  color: #000;
+  transform: scale(.85); transition: transform .2s ease;
+  box-shadow: 0 6px 20px var(--gold-glow);
 }
 .video-card:hover .play-btn { transform: scale(1); }
 .biz-avatar-sm {
-  width: 20px; height: 20px;
+  width: 22px; height: 22px;
   background: var(--videx-gradient);
   border-radius: 50%;
   display: flex; align-items: center; justify-content: center;

@@ -5,8 +5,8 @@
       <!-- ── Login form ─────────────────────────────────────────── -->
       <template v-if="!showForgot">
         <div class="text-center mb-4">
-          <div class="auth-logo mb-1"><i class="bi bi-play-circle-fill me-2"></i>Videx</div>
-          <h5 class="fw-bold">{{ $t('auth.welcomeBack') }}</h5>
+          <div class="auth-logo mb-1"><i class="bi bi-play-circle-fill me-2"></i>VidexCr</div>
+          <h5 class="fw-bold" style="color:#fff;">{{ $t('auth.welcomeBack') }}</h5>
           <p class="text-muted small">{{ $t('auth.signIn') }}</p>
         </div>
 
@@ -23,7 +23,7 @@
             <div class="input-group">
               <input :type="showPass ? 'text' : 'password'" class="form-control form-control-lg"
                 v-model="form.password" placeholder="••••••••" required />
-              <button type="button" class="btn btn-outline-secondary" @click="showPass = !showPass">
+              <button type="button" class="btn" style="background:var(--bg4);border:1px solid var(--border2);color:var(--muted);" @click="showPass = !showPass">
                 <i :class="showPass ? 'bi bi-eye-slash' : 'bi bi-eye'"></i>
               </button>
             </div>
@@ -45,14 +45,14 @@
 
         <p class="text-center text-muted mt-4 mb-0 small">
           {{ $t('auth.noAccount') }}
-          <RouterLink to="/register" class="fw-semibold text-decoration-none">{{ $t('auth.createOne') }}</RouterLink>
+          <RouterLink to="/register" class="fw-semibold text-decoration-none" style="color:var(--gold);">{{ $t('auth.createOne') }}</RouterLink>
         </p>
       </template>
 
       <!-- ── Forgot-password panel ──────────────────────────────── -->
       <template v-else>
         <div class="text-center mb-4">
-          <div class="auth-logo mb-1"><i class="bi bi-play-circle-fill me-2"></i>Videx</div>
+          <div class="auth-logo mb-1"><i class="bi bi-play-circle-fill me-2"></i>VidexCr</div>
           <div class="forgot-icon mb-3">
             <i class="bi bi-envelope-lock"></i>
           </div>
@@ -169,10 +169,10 @@ async function handleForgotPassword() {
 
 <style scoped>
 .forgot-link {
-  color: var(--videx-primary, #6c63ff);
+  color: var(--gold);
   font-size: .825rem;
 }
 .forgot-link:hover { text-decoration: underline !important; }
 
-.forgot-icon { font-size: 2.8rem; color: #6c63ff; }
+.forgot-icon { font-size: 2.8rem; color: var(--purple2); }
 </style>

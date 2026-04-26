@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Design C — Navy Command</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy:    #050d1f;
+    --navy2:   #0c1a35;
+    --navy3:   #122044;
+    --navy4:   #1a2d5a;
+    --cyan:    #38bdf8;
+    --cyan2:   #7dd3fc;
+    --violet:  #818cf8;
+    --green:   #34d399;
+    --text:    #e2e8f0;
+    --muted:   #64748b;
+    --border:  rgba(56,189,248,.1);
+    --border2: rgba(255,255,255,.06);
+    --radius:  12px;
+  }
+  body { font-family: 'Space Grotesk', sans-serif; background: var(--navy); color: var(--text); line-height: 1.6; }
+
+  /* ── NAVBAR ── */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(5,13,31,.9);
+    backdrop-filter: blur(24px) saturate(1.5);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 64px;
+  }
+  .nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .brand-icon {
+    width: 34px; height: 34px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; color: var(--navy);
+  }
+  .brand-name { font-size: 1.15rem; font-weight: 700; color: #fff; letter-spacing: -.3px; }
+  .nav-links { display: flex; gap: 2rem; list-style: none; }
+  .nav-links a { color: var(--muted); text-decoration: none; font-size: .85rem; font-weight: 500; transition: color .2s; }
+  .nav-links a:hover { color: var(--cyan); }
+  .nav-right { display: flex; align-items: center; gap: 1rem; }
+  .lang-pill { background: var(--navy3); border: 1px solid var(--border); color: var(--cyan); font-size: .78rem; font-weight: 700; padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+  .btn-ghost-nav { background: transparent; border: 1px solid var(--border2); color: var(--text); font-size: .82rem; font-weight: 600; padding: 8px 18px; border-radius: 8px; cursor: pointer; transition: all .2s; }
+  .btn-ghost-nav:hover { border-color: var(--cyan); color: var(--cyan); }
+  .btn-cyan { background: var(--cyan); color: var(--navy); font-size: .82rem; font-weight: 700; padding: 8px 20px; border-radius: 8px; cursor: pointer; border: none; transition: all .2s; }
+  .btn-cyan:hover { background: var(--cyan2); }
+  .user-badge { display:flex; align-items:center; gap:8px; padding:4px 12px 4px 4px; border-radius:50px; border:1px solid var(--border); cursor:pointer; }
+  .user-ava { width:28px; height:28px; border-radius:50%; background:linear-gradient(135deg,var(--cyan),var(--violet)); display:flex; align-items:center; justify-content:center; font-size:.7rem; font-weight:700; color:var(--navy); }
+  .user-badge span { font-size:.8rem; font-weight:600; color:var(--text); }
+
+  /* ── HERO ── */
+  .hero-wrap { position: relative; overflow: hidden; }
+  .hero-wrap::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(56,189,248,.12) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 90% 80%, rgba(129,140,248,.08) 0%, transparent 50%);
+  }
+  .grid-bg {
+    position: absolute; inset: 0; pointer-events: none; opacity: .035;
+    background-image: linear-gradient(rgba(56,189,248,1) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,1) 1px, transparent 1px);
+    background-size: 50px 50px;
+  }
+  .hero { max-width: 1100px; margin: 0 auto; padding: 6rem 2rem 5rem; position: relative; z-index: 1; }
+  .hero-eyebrow { display:flex; align-items:center; gap:8px; margin-bottom:1.5rem; }
+  .eyebrow-line { height:1px; width:40px; background:var(--cyan); }
+  .eyebrow-text { font-size:.72rem; font-weight:700; color:var(--cyan); letter-spacing:3px; text-transform:uppercase; }
+  .hero h1 {
+    font-size: clamp(2.5rem, 5vw, 4.5rem);
+    font-weight: 700; line-height: 1.08; letter-spacing: -2px;
+    margin-bottom: 1.5rem;
+  }
+  .hero h1 .c { color: var(--cyan); }
+  .hero h1 .v { color: var(--violet); }
+  .hero-sub { font-size: 1.05rem; color: var(--muted); max-width: 520px; margin-bottom: 2.5rem; line-height: 1.8; }
+  .hero-actions { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+  .btn-hero { padding: 14px 32px; border-radius: 10px; font-size: .95rem; font-weight: 700; cursor: pointer; transition: all .2s; border: none; }
+  .btn-hero-primary { background: var(--cyan); color: var(--navy); box-shadow: 0 0 0 0 rgba(56,189,248,.4); }
+  .btn-hero-primary:hover { box-shadow: 0 0 40px rgba(56,189,248,.3); transform: translateY(-1px); }
+  .btn-hero-secondary { background: transparent; border: 1px solid var(--border2); color: var(--text); }
+  .btn-hero-secondary:hover { border-color: var(--cyan); color: var(--cyan); }
+  .hero-stat-row { display: flex; gap: 2.5rem; margin-top: 3.5rem; padding-top: 2.5rem; border-top: 1px solid var(--border2); }
+  .hero-stat-item { }
+  .hero-stat-num { font-size: 1.8rem; font-weight: 700; color: var(--cyan); letter-spacing: -1px; }
+  .hero-stat-lbl { font-size: .75rem; color: var(--muted); font-weight: 500; margin-top: 2px; }
+
+  /* TERMINAL CARD */
+  .terminal {
+    background: var(--navy2); border: 1px solid var(--border); border-radius: 14px;
+    overflow: hidden; margin: 0 2rem 4rem; max-width: 1100px; margin-left: auto; margin-right: auto;
+    box-shadow: 0 0 0 1px rgba(56,189,248,.05), 0 32px 80px rgba(0,0,0,.4);
+  }
+  .terminal-bar { background: var(--navy3); padding: .75rem 1.2rem; display: flex; align-items: center; gap: .5rem; border-bottom: 1px solid var(--border2); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .terminal-title { font-size:.75rem; color:var(--muted); font-weight:600; margin-left:.5rem; }
+  .terminal-body { padding: 1.5rem 2rem; display: grid; grid-template-columns: 1fr 2fr; gap: 2rem; }
+  .sidebar-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; font-size:.82rem; font-weight:600; cursor:pointer; transition:all .2s; margin-bottom:4px; }
+  .sidebar-item.active { background: rgba(56,189,248,.1); color: var(--cyan); border: 1px solid rgba(56,189,248,.2); }
+  .sidebar-item:not(.active) { color: var(--muted); }
+  .sidebar-item:not(.active):hover { color: var(--text); }
+  .dash-area { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+  .dash-kpi { background: var(--navy3); border: 1px solid var(--border2); border-radius: 10px; padding: 1.2rem; }
+  .dash-kpi .num { font-size: 1.6rem; font-weight: 700; color: var(--cyan); letter-spacing: -1px; }
+  .dash-kpi .lbl { font-size: .7rem; color: var(--muted); font-weight: 600; margin-top: 2px; }
+  .dash-chart { grid-column: span 3; background: var(--navy3); border: 1px solid var(--border2); border-radius: 10px; padding: 1.2rem; height: 90px; position: relative; overflow: hidden; }
+  .chart-title { font-size:.7rem; color:var(--muted); font-weight:600; margin-bottom:.75rem; }
+  .chart-bars { display: flex; align-items: flex-end; gap: 6px; height: 50px; }
+  .bar { flex: 1; border-radius: 4px 4px 0 0; background: rgba(56,189,248,.2); transition: all .2s; }
+  .bar:hover { background: var(--cyan); }
+  .bar.hi { background: var(--cyan); }
+
+  /* ── SECTION ── */
+  .section { max-width: 1100px; margin: 0 auto; padding: 5rem 2rem; }
+  .s-tag { display:inline-flex; align-items:center; gap:6px; font-size:.72rem; font-weight:700; color:var(--cyan); letter-spacing:2px; text-transform:uppercase; margin-bottom:.75rem; }
+  .s-tag::before { content:''; width:20px; height:1px; background:var(--cyan); }
+  .s-title { font-size: clamp(1.8rem, 3vw, 2.5rem); font-weight: 700; letter-spacing: -1px; margin-bottom:.5rem; }
+  .s-sub { color: var(--muted); font-size: .95rem; }
+
+  /* ── VIDEO CARDS ── */
+  .video-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 1.2rem; margin-top: 2.5rem; }
+  .vcard {
+    background: var(--navy2); border: 1px solid var(--border2); border-radius: var(--radius);
+    overflow: hidden; transition: all .3s; cursor: pointer;
+  }
+  .vcard:hover { border-color: rgba(56,189,248,.3); transform: translateY(-4px); box-shadow: 0 16px 48px rgba(0,0,0,.4), 0 0 0 1px rgba(56,189,248,.1); }
+  .vcard-thumb { height: 160px; position: relative; background: var(--navy3); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .thumb-glow { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); width: 80px; height: 80px; border-radius: 50%; background: rgba(56,189,248,.15); filter: blur(20px); }
+  .vcard-icon { font-size: 2rem; color: var(--border); position: relative; z-index: 1; }
+  .vcard-play { position:absolute; inset:0; background:rgba(56,189,248,.08); display:flex; align-items:center; justify-content:center; opacity:0; transition:.2s; }
+  .vcard:hover .vcard-play { opacity: 1; }
+  .play-btn { width:48px; height:48px; border-radius:50%; background:var(--cyan); display:flex; align-items:center; justify-content:center; color:var(--navy); font-size:1rem; }
+  .vcard-loc { position:absolute; top:10px; left:10px; background:rgba(5,13,31,.8); border:1px solid var(--border); border-radius:6px; padding:3px 10px; font-size:.68rem; font-weight:700; color:var(--cyan2); }
+  .vcard-dur { position:absolute; bottom:10px; right:10px; background:rgba(5,13,31,.9); border-radius:6px; padding:2px 8px; font-size:.68rem; color:var(--text); font-weight:600; }
+  .vcard-body { padding: 1rem; }
+  .vcard-title { font-size:.88rem; font-weight:700; color:var(--text); margin-bottom:8px; }
+  .vcard-meta { font-size:.73rem; color:var(--muted); display:flex; gap:10px; }
+  .meta-item { display:flex; align-items:center; gap:4px; }
+
+  /* ── FEATURES GRID ── */
+  .feat-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 1px; background: var(--border2); border: 1px solid var(--border2); border-radius: 16px; overflow: hidden; margin-top: 2.5rem; }
+  .feat { background: var(--navy2); padding: 2rem; transition: background .2s; }
+  .feat:hover { background: var(--navy3); }
+  .feat-num { font-size: 2rem; font-weight: 700; color: rgba(56,189,248,.15); letter-spacing: -1px; margin-bottom: .75rem; font-variant-numeric: tabular-nums; }
+  .feat h3 { font-size: .95rem; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+  .feat p { font-size: .82rem; color: var(--muted); line-height: 1.7; }
+  .feat-tag { display:inline-block; font-size:.65rem; font-weight:700; padding:3px 10px; border-radius:4px; margin-top:12px; letter-spacing:1px; text-transform:uppercase; }
+
+  /* ── PRICING ── */
+  .pricing-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 2.5rem; }
+  .price-card {
+    background: var(--navy2); border: 1px solid var(--border2); border-radius: 16px; padding: 2.5rem;
+    transition: border-color .2s;
+  }
+  .price-card.featured {
+    background: linear-gradient(135deg, rgba(56,189,248,.08), rgba(129,140,248,.05));
+    border-color: rgba(56,189,248,.3);
+    box-shadow: 0 0 60px rgba(56,189,248,.06);
+  }
+  .price-badge { font-size:.68rem; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--cyan); margin-bottom:1.5rem; }
+  .price-num { font-size:3.5rem; font-weight:700; color:#fff; letter-spacing:-2px; }
+  .price-num sup { font-size:1.5rem; vertical-align:super; color:var(--cyan); }
+  .price-num sub { font-size:1rem; color:var(--muted); font-weight:400; letter-spacing:0; }
+  .price-desc { font-size:.82rem; color:var(--muted); margin:.5rem 0 1.5rem; }
+  .divider { height:1px; background:var(--border2); margin:1.5rem 0; }
+  .feat-list { list-style:none; display:flex; flex-direction:column; gap:12px; }
+  .feat-list li { font-size:.85rem; display:flex; align-items:center; gap:10px; color:var(--text); }
+  .check-cyan { color:var(--cyan); font-size:.8rem; }
+  .btn-price {
+    display:block; width:100%; margin-top:2rem; padding:13px;
+    border-radius:10px; font-size:.9rem; font-weight:700; cursor:pointer; border:none;
+    text-align:center; transition:all .2s;
+  }
+  .btn-price-main { background:var(--cyan); color:var(--navy); }
+  .btn-price-main:hover { background:var(--cyan2); }
+  .btn-price-sec { background:transparent; border:1px solid var(--border2); color:var(--muted); }
+  .btn-price-sec:hover { border-color:var(--cyan); color:var(--cyan); }
+
+  /* ── FOOTER ── */
+  footer { border-top: 1px solid var(--border2); padding: 3rem 2rem 1.5rem; }
+  .footer-inner { max-width:1100px; margin:0 auto; display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:3rem; }
+  .footer-brand { display:flex; align-items:center; gap:8px; margin-bottom:1rem; }
+  .footer-brand-icon { width:28px; height:28px; border-radius:6px; background:linear-gradient(135deg,var(--cyan),var(--violet)); display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--navy); }
+  .footer-brand-name { font-size:1rem; font-weight:700; color:#fff; }
+  .footer-desc { font-size:.8rem; color:var(--muted); line-height:1.8; }
+  .footer-col h4 { font-size:.7rem; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:rgba(255,255,255,.25); margin-bottom:1rem; }
+  .footer-col a { display:block; font-size:.8rem; color:var(--muted); text-decoration:none; margin-bottom:8px; transition:color .2s; }
+  .footer-col a:hover { color:var(--cyan); }
+  .footer-bottom { max-width:1100px; margin:2rem auto 0; padding-top:1.5rem; border-top:1px solid var(--border2); display:flex; justify-content:space-between; align-items:center; font-size:.75rem; color:var(--muted); }
+
+  .design-label {
+    position: fixed; top: 72px; right: 16px; z-index: 999;
+    background: var(--cyan); color: var(--navy); font-size: .75rem; font-weight: 800;
+    padding: 8px 18px; border-radius: 8px; letter-spacing: 1px;
+    box-shadow: 0 4px 20px rgba(56,189,248,.4);
+  }
+</style>
+</head>
+<body>
+
+<div class="design-label">DESIGN C — NAVY COMMAND</div>
+
+<!-- NAVBAR -->
+<nav>
+  <a href="#" class="nav-brand">
+    <div class="brand-icon"><i class="bi bi-play-fill"></i></div>
+    <span class="brand-name">VidexCr</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#">Businesses</a></li>
+    <li><a href="#">Browse Videos</a></li>
+    <li><a href="#">Dashboard</a></li>
+  </ul>
+  <div class="nav-right">
+    <span class="lang-pill">EN</span>
+    <button class="btn-ghost-nav">Log in</button>
+    <button class="btn-cyan">Get Started</button>
+    <div class="user-badge"><div class="user-ava">CA</div><span>Carlos</span><i class="bi bi-chevron-down" style="font-size:.6rem;color:var(--muted);"></i></div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero-wrap">
+  <div class="grid-bg"></div>
+  <div class="hero">
+    <div class="hero-eyebrow"><div class="eyebrow-line"></div><span class="eyebrow-text">Business Security Platform</span></div>
+    <h1>Security footage,<br /><span class="c">organized</span> and<br /><span class="v">always accessible</span></h1>
+    <p class="hero-sub">The command center for your business surveillance. Multi-location, role-based access, smart filters — all in one platform.</p>
+    <div class="hero-actions">
+      <button class="btn-hero btn-hero-primary">Start for free <i class="bi bi-arrow-right ms-2"></i></button>
+      <button class="btn-hero btn-hero-secondary"><i class="bi bi-play-circle me-2"></i> Watch demo</button>
+    </div>
+    <div class="hero-stat-row">
+      <div class="hero-stat-item"><div class="hero-stat-num">500+</div><div class="hero-stat-lbl">Active businesses</div></div>
+      <div class="hero-stat-item"><div class="hero-stat-num">10K+</div><div class="hero-stat-lbl">Videos stored</div></div>
+      <div class="hero-stat-item"><div class="hero-stat-num">99.9%</div><div class="hero-stat-lbl">Uptime SLA</div></div>
+      <div class="hero-stat-item"><div class="hero-stat-num">50K+</div><div class="hero-stat-lbl">Monthly views</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- TERMINAL MOCK -->
+<div class="terminal">
+  <div class="terminal-bar">
+    <div class="dot" style="background:#ff5f57;"></div>
+    <div class="dot" style="background:#febc2e;"></div>
+    <div class="dot" style="background:#28c840;"></div>
+    <span class="terminal-title">VidexCr Dashboard — Business Owner</span>
+  </div>
+  <div class="terminal-body">
+    <div>
+      <div class="sidebar-item active"><i class="bi bi-grid me-2"></i> Overview</div>
+      <div class="sidebar-item"><i class="bi bi-camera-video me-2"></i> Videos</div>
+      <div class="sidebar-item"><i class="bi bi-geo-alt me-2"></i> Locations</div>
+      <div class="sidebar-item"><i class="bi bi-credit-card me-2"></i> Subscription</div>
+      <div class="sidebar-item"><i class="bi bi-person me-2"></i> My Profile</div>
+    </div>
+    <div class="dash-area">
+      <div class="dash-kpi"><div class="num">24</div><div class="lbl">Videos today</div></div>
+      <div class="dash-kpi"><div class="num">3</div><div class="lbl">Locations</div></div>
+      <div class="dash-kpi"><div class="num">1.2K</div><div class="lbl">Views / week</div></div>
+      <div class="dash-chart">
+        <div class="chart-title">VIEWS THIS WEEK</div>
+        <div class="chart-bars">
+          <div class="bar" style="height:40%;"></div>
+          <div class="bar" style="height:65%;"></div>
+          <div class="bar" style="height:30%;"></div>
+          <div class="bar hi" style="height:85%;"></div>
+          <div class="bar" style="height:60%;"></div>
+          <div class="bar" style="height:75%;"></div>
+          <div class="bar" style="height:45%;"></div>
+          <div class="bar" style="height:55%;"></div>
+          <div class="bar hi" style="height:90%;"></div>
+          <div class="bar" style="height:70%;"></div>
+          <div class="bar" style="height:50%;"></div>
+          <div class="bar" style="height:80%;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- VIDEOS -->
+<div class="section">
+  <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:1rem;">
+    <div>
+      <div class="s-tag">Browse footage</div>
+      <h2 class="s-title">Latest security videos</h2>
+      <p class="s-sub">Footage from verified businesses — filtered and organized.</p>
+    </div>
+    <button class="btn-ghost-nav">View all →</button>
+  </div>
+  <div class="video-grid">
+    <div class="vcard">
+      <div class="vcard-thumb"><div class="thumb-glow"></div><i class="bi bi-camera-video vcard-icon"></i><div class="vcard-play"><div class="play-btn"><i class="bi bi-play-fill"></i></div></div><span class="vcard-loc">Downtown</span><span class="vcard-dur">02:34</span></div>
+      <div class="vcard-body"><div class="vcard-title">Main entrance — Morning shift</div><div class="vcard-meta"><div class="meta-item"><i class="bi bi-eye"></i> 1.2K</div><div class="meta-item"><i class="bi bi-calendar3"></i> Apr 24</div><div class="meta-item"><i class="bi bi-building"></i> Café Moderno</div></div></div>
+    </div>
+    <div class="vcard">
+      <div class="vcard-thumb"><div class="thumb-glow" style="background:rgba(129,140,248,.15);"></div><i class="bi bi-camera-video vcard-icon"></i><div class="vcard-play"><div class="play-btn"><i class="bi bi-play-fill"></i></div></div><span class="vcard-loc">Branch 2</span><span class="vcard-dur">05:12</span></div>
+      <div class="vcard-body"><div class="vcard-title">Parking lot — Night security</div><div class="vcard-meta"><div class="meta-item"><i class="bi bi-eye"></i> 847</div><div class="meta-item"><i class="bi bi-calendar3"></i> Apr 23</div><div class="meta-item"><i class="bi bi-building"></i> TechStore CR</div></div></div>
+    </div>
+    <div class="vcard">
+      <div class="vcard-thumb"><div class="thumb-glow" style="background:rgba(52,211,153,.15);"></div><i class="bi bi-camera-video vcard-icon"></i><div class="vcard-play"><div class="play-btn"><i class="bi bi-play-fill"></i></div></div><span class="vcard-loc">Lobby</span><span class="vcard-dur">01:08</span></div>
+      <div class="vcard-body"><div class="vcard-title">Reception area — Afternoon</div><div class="vcard-meta"><div class="meta-item"><i class="bi bi-eye"></i> 2.1K</div><div class="meta-item"><i class="bi bi-calendar3"></i> Apr 22</div><div class="meta-item"><i class="bi bi-building"></i> Hotel Vista</div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<div style="background:var(--navy2); border-top:1px solid var(--border2); border-bottom:1px solid var(--border2);">
+<div class="section">
+  <div style="text-align:center; max-width:500px; margin:0 auto 0;">
+    <div class="s-tag" style="margin:0 auto 1rem;">Platform capabilities</div>
+    <h2 class="s-title">Built for the command</h2>
+    <p class="s-sub">Enterprise-grade features, startup-friendly pricing.</p>
+  </div>
+  <div class="feat-grid">
+    <div class="feat"><div class="feat-num">01</div><h3>Multi-location management</h3><p>One dashboard for all your branches. Switch between locations instantly, with no context switching.</p><span class="feat-tag" style="background:rgba(56,189,248,.1);color:var(--cyan);">Core</span></div>
+    <div class="feat"><div class="feat-num">02</div><h3>Advanced filtering</h3><p>Find any moment by date, time, city, or keyword. Millisecond-fast across thousands of videos.</p><span class="feat-tag" style="background:rgba(129,140,248,.1);color:var(--violet);">Search</span></div>
+    <div class="feat"><div class="feat-num">03</div><h3>Role-based access control</h3><p>Business owners see everything. Clients see only what they're authorized to. JWT-secured, always.</p><span class="feat-tag" style="background:rgba(52,211,153,.1);color:var(--green);">Security</span></div>
+    <div class="feat"><div class="feat-num">04</div><h3>Smart notifications</h3><p>Email alerts for new comments, subscription events, and activity on your videos. Configurable per user.</p><span class="feat-tag" style="background:rgba(56,189,248,.1);color:var(--cyan);">Alerts</span></div>
+  </div>
+</div>
+</div>
+
+<!-- PRICING -->
+<div class="section">
+  <div class="s-tag">Pricing</div>
+  <h2 class="s-title">Simple, transparent pricing</h2>
+  <p class="s-sub">No hidden fees. No long contracts.</p>
+  <div class="pricing-wrap">
+    <div class="price-card featured">
+      <div class="price-badge">★ Monthly Plan</div>
+      <div class="price-num"><sup>$</sup>40<sub>/mo</sub></div>
+      <p class="price-desc">Billed monthly. Cancel anytime.</p>
+      <div class="divider"></div>
+      <ul class="feat-list">
+        <li><i class="bi bi-check-lg check-cyan"></i> Unlimited video uploads</li>
+        <li><i class="bi bi-check-lg check-cyan"></i> All store locations included</li>
+        <li><i class="bi bi-check-lg check-cyan"></i> Advanced date/time filtering</li>
+        <li><i class="bi bi-check-lg check-cyan"></i> Business dashboard & analytics</li>
+        <li><i class="bi bi-check-lg check-cyan"></i> Email notifications</li>
+        <li><i class="bi bi-check-lg check-cyan"></i> Priority support</li>
+      </ul>
+      <button class="btn-price btn-price-main">Subscribe with PayPal →</button>
+    </div>
+    <div class="price-card">
+      <div style="font-size:.8rem; color:var(--muted); font-weight:600; margin-bottom:2rem;">Why VidexCr?</div>
+      <div style="display:flex;flex-direction:column;gap:1.5rem;">
+        <div><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;"><i class="bi bi-shield-check" style="color:var(--cyan);"></i><span style="font-size:.9rem;font-weight:700;color:var(--text);">Enterprise security</span></div><p style="font-size:.8rem;color:var(--muted);padding-left:24px;">JWT authentication, role-based access, encrypted storage.</p></div>
+        <div><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;"><i class="bi bi-lightning-charge" style="color:var(--cyan);"></i><span style="font-size:.9rem;font-weight:700;color:var(--text);">Easy setup</span></div><p style="font-size:.8rem;color:var(--muted);padding-left:24px;">Up and running in minutes. No hardware, no installation.</p></div>
+        <div><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;"><i class="bi bi-headset" style="color:var(--cyan);"></i><span style="font-size:.9rem;font-weight:700;color:var(--text);">Dedicated support</span></div><p style="font-size:.8rem;color:var(--muted);padding-left:24px;">Real humans who know your setup. Always available.</p></div>
+      </div>
+      <button class="btn-price btn-price-sec">Contact sales</button>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <div><div class="footer-brand"><div class="footer-brand-icon"><i class="bi bi-play-fill"></i></div><span class="footer-brand-name">VidexCr</span></div><p class="footer-desc">The business video surveillance platform.<br />Secure, organized, always accessible.</p></div>
+    <div class="footer-col"><h4>Platform</h4><a href="#">Businesses</a><a href="#">Browse Videos</a><a href="#">Dashboard</a></div>
+    <div class="footer-col"><h4>Company</h4><a href="#">About</a><a href="#">Contact</a><a href="#">Blog</a></div>
+    <div class="footer-col"><h4>Legal</h4><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Security</a></div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2026 VidexCr. All rights reserved.</span>
+    <div style="display:flex;gap:1rem;font-size:1rem;"><a href="#" style="color:var(--muted);"><i class="bi bi-twitter-x"></i></a><a href="#" style="color:var(--muted);"><i class="bi bi-linkedin"></i></a><a href="#" style="color:var(--muted);"><i class="bi bi-github"></i></a></div>
+  </div>
+</footer>
+</body>
+</html>
