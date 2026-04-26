@@ -12,15 +12,16 @@ export const useAuthStore = defineStore('auth', () => {
   const isClient = computed(() => user.value?.role === 'Client')
 
   function setAuth(authData) {
-    token.value = authData.token
+    if (authData.token) token.value = authData.token
     user.value = {
       id: authData.userId,
       email: authData.email,
       firstName: authData.firstName,
       lastName: authData.lastName,
-      role: authData.role
+      role: authData.role,
+      profilePictureUrl: authData.profilePictureUrl ?? user.value?.profilePictureUrl ?? null
     }
-    localStorage.setItem('videx_token', authData.token)
+    if (authData.token) localStorage.setItem('videx_token', authData.token)
     localStorage.setItem('videx_user', JSON.stringify(user.value))
   }
 

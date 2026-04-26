@@ -13,13 +13,13 @@
           <ul class="list-unstyled">
             <li><RouterLink class="text-muted text-decoration-none small" to="/businesses">{{ $t('footer.businesses') }}</RouterLink></li>
             <li><RouterLink class="text-muted text-decoration-none small" to="/videos">{{ $t('footer.browseVideos') }}</RouterLink></li>
-            <li><RouterLink class="text-muted text-decoration-none small" to="/register">{{ $t('footer.getStarted') }}</RouterLink></li>
+            <li v-if="!auth.isLoggedIn"><RouterLink class="text-muted text-decoration-none small" to="/register">{{ $t('footer.getStarted') }}</RouterLink></li>
           </ul>
         </div>
         <div class="col-md-4 mb-3">
           <h6 class="fw-semibold mb-3">{{ $t('footer.pricing') }}</h6>
           <p class="text-muted small">{{ $t('footer.pricingDesc') }}</p>
-          <RouterLink class="btn btn-sm btn-outline-light" to="/register">{{ $t('footer.startToday') }}</RouterLink>
+          <RouterLink v-if="!auth.isLoggedIn" class="btn btn-sm btn-outline-light" to="/register">{{ $t('footer.startToday') }}</RouterLink>
         </div>
       </div>
       <hr class="border-secondary">
@@ -29,5 +29,7 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/auth'
+const auth = useAuthStore()
 const year = new Date().getFullYear()
 </script>

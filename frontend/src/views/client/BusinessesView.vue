@@ -28,7 +28,7 @@
         <RouterLink :to="`/businesses/${biz.id}`" class="text-decoration-none">
           <div class="videx-card p-4 h-100 text-center">
             <div class="biz-logo-circle mb-3 mx-auto">
-              <img v-if="biz.logoUrl" :src="biz.logoUrl" alt="logo"
+              <img v-if="biz.logoUrl" :src="getMediaUrl(biz.logoUrl)" alt="logo"
                 class="w-100 h-100 rounded-circle" style="object-fit:cover" />
               <i v-else class="bi bi-shop fs-2 text-primary"></i>
             </div>
@@ -52,6 +52,7 @@
 import { ref, onMounted } from 'vue'
 import { useBusinessStore } from '@/stores/business'
 import { storeToRefs } from 'pinia'
+import { getMediaUrl } from '@/utils/media'
 
 const bizStore = useBusinessStore()
 const { businesses, loading } = storeToRefs(bizStore)

@@ -78,7 +78,8 @@ public class BusinessController : ControllerBase
     public async Task<IActionResult> UploadLogo(Guid id, IFormFile file, CancellationToken ct)
     {
         if (file == null || file.Length == 0) return BadRequest("No file provided.");
-        var logoUrl = await _storage.UploadImageAsync(file, "logos", ct);
+        var rawPath = await _storage.UploadImageAsync(file, "logos", ct);
+        var logoUrl = _storage.GetPublicUrl(rawPath);   // e.g. /uploads/logos/uuid.jpg
         var result = await _businessService.UpdateLogoAsync(id, logoUrl, UserId, ct);
         if (!result.IsSuccess) return BadRequest(new { error = result.Error });
         return Ok(result.Value);

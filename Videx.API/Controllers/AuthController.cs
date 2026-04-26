@@ -34,4 +34,12 @@ public class AuthController : ControllerBase
         await _authService.LogoutAsync(userId, ct);
         return NoContent();
     }
+
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto, CancellationToken ct)
+    {
+        await _authService.ForgotPasswordAsync(dto, ct);
+        // Always 200 — never reveal whether the email exists
+        return Ok(new { message = "If this email is registered you will receive a temporary password shortly." });
+    }
 }

@@ -15,12 +15,14 @@ public class VideoService : IVideoService
     private readonly IUnitOfWork _uow;
     private readonly IMapper _mapper;
     private readonly IFileStorageService _storage;
+    private readonly ISubscriptionService _subscriptionService;
 
-    public VideoService(IUnitOfWork uow, IMapper mapper, IFileStorageService storage)
+    public VideoService(IUnitOfWork uow, IMapper mapper, IFileStorageService storage, ISubscriptionService subscriptionService)
     {
         _uow = uow;
         _mapper = mapper;
         _storage = storage;
+        _subscriptionService = subscriptionService;
     }
 
     public async Task<Result<VideoDto>> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -35,10 +37,17 @@ public class VideoService : IVideoService
 
     public async Task<Result<PagedResult<VideoDto>>> GetFilteredAsync(VideoFilterDto filter, CancellationToken ct = default)
     {
+        // Only show videos from businesses with active subscriptions
+        var activeBusinessIds = await _uow.Repository<Subscription>().Query()
+            .Where(s => s.Status == SubscriptionStatus.Active)
+            .Select(s => s.BusinessId)
+            .Distinct()
+            .ToListAsync(ct);
+
         var query = _uow.Repository<Video>().Query()
             .Include(v => v.Business)
             .Include(v => v.StoreLocation)
-            .Where(v => v.Status == VideoStatus.Active);
+            .Where(v => v.Status == VideoStatus.Active && activeBusinessIds.Contains(v.BusinessId));
 
         if (filter.BusinessId.HasValue) query = query.Where(v => v.BusinessId == filter.BusinessId.Value);
         if (filter.StoreLocationId.HasValue) query = query.Where(v => v.StoreLocationId == filter.StoreLocationId.Value);
@@ -74,6 +83,11 @@ public class VideoService : IVideoService
         var business = await _uow.Repository<Business>().GetByIdAsync(dto.BusinessId, ct);
         if (business == null) return Result<VideoDto>.Failure("Business not found.");
         if (business.OwnerId != ownerId) return Result<VideoDto>.Failure("Unauthorized.");
+
+        // Enforce active subscription requirement
+        var hasSubscription = await _subscriptionService.HasActiveSubscriptionAsync(dto.BusinessId, ct);
+        if (!hasSubscription)
+            return Result<VideoDto>.Failure("An active subscription is required to upload videos.");
 
         var storagePath = await _storage.UploadVideoAsync(file, $"videos/{dto.BusinessId}", ct);
 

@@ -18,6 +18,7 @@ import BusinessProfileView from '@/views/owner/BusinessProfileView.vue'
 import LocationsView from '@/views/owner/LocationsView.vue'
 import VideosView from '@/views/owner/VideosView.vue'
 import SubscriptionView from '@/views/owner/SubscriptionView.vue'
+import UserProfileView from '@/views/owner/UserProfileView.vue'
 
 const routes = [
   // Public
@@ -40,7 +41,8 @@ const routes = [
       { path: 'profile', name: 'business-profile', component: BusinessProfileView },
       { path: 'locations', name: 'locations', component: LocationsView },
       { path: 'videos', name: 'owner-videos', component: VideosView },
-      { path: 'subscription', name: 'subscription', component: SubscriptionView }
+      { path: 'subscription', name: 'subscription', component: SubscriptionView },
+      { path: 'user-profile', name: 'user-profile', component: UserProfileView }
     ]
   }
 ]

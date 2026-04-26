@@ -9,4 +9,5 @@ public interface IAuthService
     Task<Result<AuthResponseDto>> LoginAsync(LoginDto dto, CancellationToken ct = default);
     Task<Result<AuthResponseDto>> RefreshTokenAsync(string refreshToken, CancellationToken ct = default);
     Task<Result> LogoutAsync(string userId, CancellationToken ct = default);
+    Task<Result> ForgotPasswordAsync(ForgotPasswordDto dto, CancellationToken ct = default);
 }

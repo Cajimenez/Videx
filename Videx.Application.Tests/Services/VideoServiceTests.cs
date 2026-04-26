@@ -11,6 +11,7 @@ using Videx.Domain.Enums;
 using Videx.Domain.Interfaces;
 using Videx.Infrastructure.Services;
 using Xunit;
+using Videx.Domain.Common;
 
 namespace Videx.Application.Tests.Services;
 
@@ -18,6 +19,7 @@ public class VideoServiceTests
 {
     private readonly Mock<IUnitOfWork> _uowMock;
     private readonly Mock<IFileStorageService> _storageMock;
+    private readonly Mock<ISubscriptionService> _subscriptionMock;
     private readonly IMapper _mapper;
     private readonly VideoService _service;
     private readonly Mock<IRepository<Video>> _repoMock;
@@ -26,6 +28,7 @@ public class VideoServiceTests
     {
         _uowMock = new Mock<IUnitOfWork>();
         _storageMock = new Mock<IFileStorageService>();
+        _subscriptionMock = new Mock<ISubscriptionService>();
         _repoMock = new Mock<IRepository<Video>>();
 
         var config = new MapperConfiguration(cfg =>
@@ -35,7 +38,11 @@ public class VideoServiceTests
         _mapper = config.CreateMapper();
 
         _uowMock.Setup(u => u.Repository<Video>()).Returns(_repoMock.Object);
-        _service = new VideoService(_uowMock.Object, _mapper, _storageMock.Object);
+        // Default: subscription active
+        _subscriptionMock.Setup(s => s.HasActiveSubscriptionAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        _service = new VideoService(_uowMock.Object, _mapper, _storageMock.Object, _subscriptionMock.Object);
     }
 
     [Fact]
@@ -58,13 +65,26 @@ public class VideoServiceTests
     public async Task GetFilteredAsync_ReturnsPagedResult()
     {
         // Arrange
+        var bizId = Guid.NewGuid();
         var videos = new List<Video>
         {
             new Video { Id = Guid.NewGuid(), Title = "Test", Status = VideoStatus.Active, RecordedAt = DateTime.UtcNow,
-                Business = new Business { Name = "Biz" } }
+                BusinessId = bizId, Business = new Business { Id = bizId, Name = "Biz" } }
         };
-        var mockQueryable = videos.AsQueryable().BuildMock();
-        _repoMock.Setup(r => r.Query()).Returns(mockQueryable);
+        var subscriptions = new List<Subscription>
+        {
+            new Subscription { BusinessId = bizId, Status = SubscriptionStatus.Active }
+        };
+
+        var mockVideoQueryable = videos.AsQueryable().BuildMock();
+        var mockSubQueryable = subscriptions.AsQueryable().BuildMock();
+
+        var subRepoMock = new Mock<IRepository<Subscription>>();
+        subRepoMock.Setup(r => r.Query()).Returns(mockSubQueryable);
+
+        _repoMock.Setup(r => r.Query()).Returns(mockVideoQueryable);
+        _uowMock.Setup(u => u.Repository<Video>()).Returns(_repoMock.Object);
+        _uowMock.Setup(u => u.Repository<Subscription>()).Returns(subRepoMock.Object);
 
         var filter = new VideoFilterDto();
 

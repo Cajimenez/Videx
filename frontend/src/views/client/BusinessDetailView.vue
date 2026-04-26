@@ -3,7 +3,7 @@
     <div class="videx-card p-4 mb-4">
       <div class="d-flex align-items-center gap-4 flex-wrap">
         <div class="biz-logo-lg flex-shrink-0">
-          <img v-if="business.logoUrl" :src="business.logoUrl" alt="logo"
+          <img v-if="business.logoUrl" :src="getMediaUrl(business.logoUrl)" alt="logo"
             class="w-100 h-100 rounded-circle" style="object-fit:cover" />
           <i v-else class="bi bi-shop fs-1 text-primary"></i>
         </div>
@@ -46,6 +46,7 @@ import { businessApi } from '@/api/businesses'
 import { videoApi } from '@/api/videos'
 import VideoCard from '@/components/video/VideoCard.vue'
 import VideoPlayerModal from '@/components/video/VideoPlayerModal.vue'
+import { getMediaUrl } from '@/utils/media'
 
 const route = useRoute()
 const business = ref(null)

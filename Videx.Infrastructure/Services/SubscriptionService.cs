@@ -2,6 +2,7 @@ using AutoMapper;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Videx.Application.DTOs.Subscription;
 using Videx.Application.Interfaces.Services;
 using Videx.Domain.Common;
@@ -18,6 +19,8 @@ public class SubscriptionService : ISubscriptionService
     private readonly IPaymentServiceFactory? _paymentFactory;
     private readonly UserManager<ApplicationUser>? _userManager;
     private readonly IConfiguration? _config;
+    private readonly IEmailService? _email;
+    private readonly ILogger<SubscriptionService>? _logger;
 
     private string PlanName => _config?["Plan:Name"] ?? "Monthly";
     private decimal PlanAmount => decimal.TryParse(_config?["Plan:Amount"], System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var a) ? a : 40.00m;
@@ -29,13 +32,17 @@ public class SubscriptionService : ISubscriptionService
         IMapper mapper,
         IPaymentServiceFactory? paymentFactory = null,
         UserManager<ApplicationUser>? userManager = null,
-        IConfiguration? config = null)
+        IConfiguration? config = null,
+        IEmailService? email = null,
+        ILogger<SubscriptionService>? logger = null)
     {
-        _uow = uow;
-        _mapper = mapper;
+        _uow            = uow;
+        _mapper         = mapper;
         _paymentFactory = paymentFactory;
-        _userManager = userManager;
-        _config = config;
+        _userManager    = userManager;
+        _config         = config;
+        _email          = email;
+        _logger         = logger;
     }
 
     public async Task<Result<SubscriptionDto>> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -87,6 +94,9 @@ public class SubscriptionService : ISubscriptionService
 
         await _uow.Repository<Subscription>().AddAsync(subscription, ct);
         await _uow.SaveChangesAsync(ct);
+
+        await SendSubscriptionConfirmationAsync(subscription, userId, ct);
+
         return await GetByIdAsync(subscription.Id, ct);
     }
 
@@ -204,6 +214,9 @@ public class SubscriptionService : ISubscriptionService
 
         await _uow.Repository<Subscription>().UpdateAsync(sub, ct);
         await _uow.SaveChangesAsync(ct);
+
+        await SendSubscriptionConfirmationAsync(sub, sub.UserId, ct);
+
         return Result.Success();
     }
 
@@ -253,6 +266,100 @@ public class SubscriptionService : ISubscriptionService
     }
 
     public async Task<bool> HasActiveSubscriptionAsync(Guid businessId, CancellationToken ct = default)
-        => await _uow.Repository<Subscription>().Query()
-            .AnyAsync(s => s.BusinessId == businessId && s.Status == SubscriptionStatus.Active, ct);
+    {
+        var now = DateTime.UtcNow;
+        return await _uow.Repository<Subscription>().Query()
+            .AnyAsync(s => s.BusinessId == businessId
+                        && s.Status == SubscriptionStatus.Active
+                        && (!s.NextBillingDate.HasValue || s.NextBillingDate.Value > now), ct);
+    }
+
+    // ── Email helpers ────────────────────────────────────────────────────────
+
+    private async Task SendSubscriptionConfirmationAsync(Subscription sub, string userId, CancellationToken ct)
+    {
+        if (_email == null || _userManager == null) return;
+        try
+        {
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user == null || string.IsNullOrEmpty(user.Email)) return;
+
+            var name     = $"{user.FirstName} {user.LastName}".Trim();
+            if (string.IsNullOrEmpty(name)) name = user.Email;
+
+            var nextBilling = sub.NextBillingDate?.ToString("MMMM dd, yyyy") ?? "N/A";
+
+            await _email.SendAsync(
+                user.Email,
+                "Your Videx subscription is now active!",
+                BuildSubscriptionConfirmationEmail(name, sub.PlanName, sub.Amount, sub.Currency, nextBilling),
+                ct);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Error sending subscription confirmation email for subscription {SubId}", sub.Id);
+        }
+    }
+
+    private static string BuildSubscriptionConfirmationEmail(
+        string userName, string planName, decimal amount, string currency, string nextBilling) => $"""
+        <!DOCTYPE html>
+        <html>
+        <body style="font-family:Arial,sans-serif;background:#f5f5f5;margin:0;padding:20px;">
+          <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08);">
+            <div style="background:linear-gradient(135deg,#6c63ff,#4facfe);padding:28px 32px;">
+              <h1 style="color:#fff;margin:0;font-size:22px;">🎉 Subscription Activated</h1>
+            </div>
+            <div style="padding:28px 32px;">
+              <p style="color:#333;font-size:15px;">Hi <strong>{userName}</strong>,</p>
+              <p style="color:#555;font-size:14px;line-height:1.6;">
+                Thank you for subscribing to Videx! Your <strong>{planName}</strong> plan is now active.
+              </p>
+              <table style="width:100%;border-collapse:collapse;margin:20px 0;">
+                <tr>
+                  <td style="padding:10px 0;color:#777;font-size:13px;border-bottom:1px solid #eee;">Plan</td>
+                  <td style="padding:10px 0;color:#333;font-size:13px;font-weight:600;text-align:right;border-bottom:1px solid #eee;">{planName}</td>
+                </tr>
+                <tr>
+                  <td style="padding:10px 0;color:#777;font-size:13px;border-bottom:1px solid #eee;">Amount</td>
+                  <td style="padding:10px 0;color:#333;font-size:13px;font-weight:600;text-align:right;border-bottom:1px solid #eee;">{amount:F2} {currency}</td>
+                </tr>
+                <tr>
+                  <td style="padding:10px 0;color:#777;font-size:13px;">Next billing date</td>
+                  <td style="padding:10px 0;color:#333;font-size:13px;font-weight:600;text-align:right;">{nextBilling}</td>
+                </tr>
+              </table>
+              <p style="color:#555;font-size:14px;">You can manage your subscription from your Videx dashboard at any time.</p>
+            </div>
+            <div style="background:#f5f5f5;padding:16px 32px;text-align:center;">
+              <p style="color:#aaa;font-size:12px;margin:0;">&copy; {DateTime.UtcNow.Year} Videx. All rights reserved.</p>
+            </div>
+          </div>
+        </body>
+        </html>
+        """;
+
+    public async Task<int> ExpireOverdueSubscriptionsAsync(CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+
+        var overdue = await _uow.Repository<Subscription>().Query()
+            .Where(s => s.Status == SubscriptionStatus.Active
+                     && s.NextBillingDate.HasValue
+                     && s.NextBillingDate.Value <= now)
+            .ToListAsync(ct);
+
+        if (overdue.Count == 0) return 0;
+
+        foreach (var sub in overdue)
+        {
+            sub.Status = SubscriptionStatus.Expired;
+            sub.EndDate = sub.NextBillingDate ?? now;
+            sub.UpdatedAt = now;
+            await _uow.Repository<Subscription>().UpdateAsync(sub, ct);
+        }
+
+        await _uow.SaveChangesAsync(ct);
+        return overdue.Count;
+    }
 }

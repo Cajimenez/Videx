@@ -11,8 +11,10 @@ public class ApplicationUser : IdentityUser
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public bool IsDeleted { get; set; } = false;
     public bool IsActive { get; set; } = true;
+    public string? ProfilePictureUrl { get; set; }
 
     // Navigation properties
     public Business? Business { get; set; }
     public ICollection<Subscription> Subscriptions { get; set; } = new List<Subscription>();
+    public ICollection<Comment> Comments { get; set; } = new List<Comment>();
 }

@@ -16,32 +16,86 @@
             <RouterLink class="nav-link" to="/videos">{{ $t('nav.browseVideos') }}</RouterLink>
           </li>
         </ul>
+
         <ul class="navbar-nav ms-auto align-items-center gap-2">
+          <!-- Language toggle -->
           <li class="nav-item">
             <button class="btn btn-sm btn-outline-light rounded-pill px-3" @click="toggleLocale">
               {{ locale === 'es' ? 'EN' : 'ES' }}
             </button>
           </li>
+
           <template v-if="auth.isLoggedIn">
+            <!-- Dashboard link (business owners) -->
             <li class="nav-item" v-if="auth.isBusinessOwner">
               <RouterLink class="nav-link" to="/dashboard">
                 <i class="bi bi-grid-3x3-gap me-1"></i>{{ $t('nav.dashboard') }}
               </RouterLink>
             </li>
-            <li class="nav-item dropdown">
-              <a class="nav-link dropdown-toggle d-flex align-items-center gap-2" href="#" data-bs-toggle="dropdown">
-                <div class="avatar-circle">{{ initials }}</div>
-                {{ auth.user?.firstName }}
-              </a>
-              <ul class="dropdown-menu dropdown-menu-end">
-                <li><span class="dropdown-item-text text-muted small">{{ auth.user?.email }}</span></li>
-                <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item" href="#" @click.prevent="handleLogout">
-                  <i class="bi bi-box-arrow-right me-2"></i>{{ $t('nav.logout') }}
-                </a></li>
-              </ul>
+
+            <!-- User dropdown — pure Vue, no Bootstrap JS dependency -->
+            <li class="nav-item position-relative" ref="dropdownRef">
+              <button
+                class="btn nav-link d-flex align-items-center gap-2 py-1 px-2 user-toggle"
+                @click.stop="toggleDropdown"
+                type="button"
+              >
+                <div class="nav-avatar">
+                  <img v-if="avatarUrl" :src="avatarUrl" :alt="auth.user?.firstName" class="nav-avatar-img" />
+                  <span v-else class="nav-avatar-initials">{{ initials }}</span>
+                </div>
+                <span class="d-none d-lg-inline text-white">{{ auth.user?.firstName }}</span>
+                <i class="bi bi-chevron-down text-white chevron" :class="{ rotated: open }" style="font-size:.7rem;"></i>
+              </button>
+
+              <!-- Dropdown panel -->
+              <div v-show="open" class="user-dropdown-menu shadow-lg">
+                <!-- User info header -->
+                <div class="px-3 py-3 d-flex align-items-center gap-3 border-bottom">
+                  <div class="dropdown-avatar">
+                    <img v-if="avatarUrl" :src="avatarUrl" :alt="auth.user?.firstName" class="dropdown-avatar-img" />
+                    <span v-else class="dropdown-avatar-initials">{{ initials }}</span>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="fw-semibold small text-dark text-truncate">
+                      {{ auth.user?.firstName }} {{ auth.user?.lastName }}
+                    </div>
+                    <div class="text-muted text-truncate" style="font-size:.72rem;">
+                      {{ auth.user?.email }}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- My Profile -->
+                <RouterLink v-if="auth.isBusinessOwner"
+                  class="user-dropdown-item"
+                  to="/dashboard/user-profile"
+                  @click="open = false">
+                  <i class="bi bi-person-circle text-primary"></i>
+                  {{ $t('nav.myProfile') }}
+                </RouterLink>
+
+                <!-- Dashboard -->
+                <RouterLink v-if="auth.isBusinessOwner"
+                  class="user-dropdown-item"
+                  to="/dashboard"
+                  @click="open = false">
+                  <i class="bi bi-grid-3x3-gap text-secondary"></i>
+                  {{ $t('nav.dashboard') }}
+                </RouterLink>
+
+                <div v-if="auth.isBusinessOwner" class="border-top mx-2 my-1"></div>
+
+                <!-- Logout -->
+                <button class="user-dropdown-item text-danger w-100 border-0 bg-transparent text-start"
+                  @click="handleLogout">
+                  <i class="bi bi-box-arrow-right"></i>
+                  {{ $t('nav.logout') }}
+                </button>
+              </div>
             </li>
           </template>
+
           <template v-else>
             <li class="nav-item">
               <RouterLink class="nav-link" to="/login">{{ $t('nav.login') }}</RouterLink>
@@ -59,21 +113,49 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { getMediaUrl } from '@/utils/media'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
 const { locale } = useI18n()
+
+const open = ref(false)
+const dropdownRef = ref(null)
 
 const initials = computed(() => {
   if (!auth.user) return ''
   return `${auth.user.firstName?.[0] || ''}${auth.user.lastName?.[0] || ''}`.toUpperCase()
 })
 
+const avatarUrl = computed(() => {
+  const url = auth.user?.profilePictureUrl
+  return url ? getMediaUrl(url) : null
+})
+
+function toggleDropdown() {
+  open.value = !open.value
+}
+
+// Close when clicking anywhere outside the dropdown
+function onClickOutside(e) {
+  if (dropdownRef.value && !dropdownRef.value.contains(e.target)) {
+    open.value = false
+  }
+}
+
+// Close on route change (navigation via RouterLink or programmatic)
+watch(route, () => { open.value = false })
+
+onMounted(() => document.addEventListener('click', onClickOutside))
+onBeforeUnmount(() => document.removeEventListener('click', onClickOutside))
+
 function handleLogout() {
+  open.value = false
   auth.logout()
   router.push('/')
 }
@@ -85,16 +167,71 @@ function toggleLocale() {
 </script>
 
 <style scoped>
-.avatar-circle {
-  width: 32px; height: 32px;
-  background: rgba(255,255,255,0.2);
+/* Toggle button */
+.user-toggle {
+  background: transparent;
+  border: none;
+  outline: none;
+  cursor: pointer;
+}
+.user-toggle:focus { box-shadow: none; }
+
+.chevron { transition: transform .2s ease; }
+.chevron.rotated { transform: rotate(180deg); }
+
+/* Small avatar in the navbar */
+.nav-avatar {
+  width: 34px; height: 34px;
   border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: rgba(255,255,255,.2);
+  border: 2px solid rgba(255,255,255,.35);
   display: flex; align-items: center; justify-content: center;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #fff;
 }
-.navbar-toggler-icon {
-  filter: invert(1);
+.nav-avatar-img  { width: 100%; height: 100%; object-fit: cover; }
+.nav-avatar-initials { font-size: .72rem; font-weight: 700; color: #fff; line-height: 1; }
+
+/* Dropdown panel */
+.user-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 230px;
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+  z-index: 9999;
+  border: 1px solid rgba(0,0,0,.08);
 }
+
+/* Avatar inside dropdown header */
+.dropdown-avatar {
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--videx-gradient);
+  display: flex; align-items: center; justify-content: center;
+}
+.dropdown-avatar-img    { width: 100%; height: 100%; object-fit: cover; }
+.dropdown-avatar-initials { font-size: .85rem; font-weight: 700; color: #fff; }
+
+/* Menu items */
+.user-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  font-size: .875rem;
+  color: #1a1a2e;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .12s;
+}
+.user-dropdown-item:hover { background: #f3f0ff; }
+.user-dropdown-item.text-danger { color: #dc3545 !important; }
+.user-dropdown-item.text-danger:hover { background: #fff0f0; }
+
+.navbar-toggler-icon { filter: invert(1); }
 </style>

@@ -13,6 +13,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Video> Videos => Set<Video>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Comment> Comments => Set<Comment>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -73,6 +74,18 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.Property(x => x.Amount).HasColumnType("decimal(18,2)");
             e.HasOne(x => x.Subscription).WithMany(x => x.Payments)
                 .HasForeignKey(x => x.SubscriptionId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => !x.IsDeleted);
+        });
+
+        // Comment
+        builder.Entity<Comment>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Content).IsRequired().HasMaxLength(1000);
+            e.HasOne(x => x.User).WithMany(x => x.Comments)
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Video).WithMany(x => x.Comments)
+                .HasForeignKey(x => x.VideoId).OnDelete(DeleteBehavior.Cascade);
             e.HasQueryFilter(x => !x.IsDeleted);
         });
     }

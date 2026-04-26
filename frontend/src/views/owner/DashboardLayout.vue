@@ -2,7 +2,7 @@
   <div class="d-flex" style="min-height: calc(100vh - 70px);">
     <!-- Sidebar -->
     <nav class="dashboard-sidebar d-none d-md-flex flex-column flex-shrink-0">
-      <div class="px-2 mt-2">
+      <div class="px-2 mt-2 flex-grow-1">
         <div class="text-muted fw-semibold text-uppercase px-2 mb-2"
           style="font-size:0.68rem;letter-spacing:.1em;">
           {{ $t('dashboard.menu') }}
@@ -26,6 +26,18 @@
           to="/dashboard/subscription">
           <i class="bi bi-credit-card"></i>{{ $t('dashboard.subscription') }}
         </RouterLink>
+        <RouterLink class="sidebar-link" :class="{ active: $route.name === 'user-profile' }"
+          to="/dashboard/user-profile">
+          <i class="bi bi-person-circle"></i>{{ $t('dashboard.userProfile') }}
+        </RouterLink>
+      </div>
+
+      <!-- Logout button at the bottom -->
+      <div class="px-2 pb-3">
+        <hr class="my-2" />
+        <button class="sidebar-link w-100 border-0 text-danger bg-transparent" @click="handleLogout">
+          <i class="bi bi-box-arrow-right"></i>{{ $t('nav.logout') }}
+        </button>
       </div>
     </nav>
 
@@ -35,3 +47,16 @@
     </div>
   </div>
 </template>
+
+<script setup>
+import { useAuthStore } from '@/stores/auth'
+import { useRouter } from 'vue-router'
+
+const auth = useAuthStore()
+const router = useRouter()
+
+function handleLogout() {
+  auth.logout()
+  router.push('/')
+}
+</script>

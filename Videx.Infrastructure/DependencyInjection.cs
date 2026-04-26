@@ -6,6 +6,7 @@ using Videx.Application.Interfaces.Services;
 using Videx.Domain.Entities;
 using Videx.Domain.Interfaces;
 using Videx.Infrastructure.Data;
+using Videx.Infrastructure.Jobs;
 using Videx.Infrastructure.Repositories;
 using Videx.Infrastructure.Services;
 
@@ -43,6 +44,9 @@ public static class DependencyInjection
         services.AddScoped<IVideoService, VideoService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
+        services.AddScoped<ICommentService, CommentService>();
+        services.AddScoped<IUserProfileService, UserProfileService>();
+        services.AddScoped<IEmailService, SmtpEmailService>();
 
         // HttpClient factories
         services.AddHttpClient("PayPal");
@@ -53,6 +57,9 @@ public static class DependencyInjection
 
         // Memory cache for refresh tokens
         services.AddMemoryCache();
+
+        // Background jobs
+        services.AddHostedService<SubscriptionExpirationJob>();
 
         return services;
     }

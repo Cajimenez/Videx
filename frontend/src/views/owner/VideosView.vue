@@ -5,7 +5,7 @@
         <h4 class="fw-bold mb-1">{{ $t('video.myVideos') }}</h4>
         <p class="text-muted small mb-0">{{ videos.length }} video{{ videos.length !== 1 ? 's' : '' }}</p>
       </div>
-      <button class="btn btn-videx-primary" @click="showUpload = !showUpload" v-if="bizId">
+      <button class="btn btn-videx-primary" @click="showUpload = !showUpload" v-if="bizId && hasSubscription">
         <i class="bi bi-cloud-upload me-2"></i>{{ $t('video.uploadVideo') }}
       </button>
     </div>
@@ -13,6 +13,13 @@
     <div v-if="!bizId" class="alert alert-warning">
       {{ $t('location.createProfileFirst') }}
       <RouterLink to="/dashboard/profile" class="fw-semibold ms-1">{{ $t('dashboard.businessProfile') }}</RouterLink>
+    </div>
+    <div v-else-if="!hasSubscription" class="alert alert-warning d-flex align-items-center gap-2">
+      <i class="bi bi-lock-fill fs-5"></i>
+      <div>
+        {{ $t('video.subscriptionRequired') }}
+        <RouterLink to="/dashboard/subscription" class="fw-semibold ms-1">{{ $t('dashboard.subscription') }}</RouterLink>
+      </div>
     </div>
 
     <!-- Upload form -->
@@ -112,6 +119,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useBusinessStore } from '@/stores/business'
 import { useVideoStore } from '@/stores/video'
 import { locationApi } from '@/api/locations'
+import { subscriptionApi } from '@/api/subscriptions'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import dayjs from 'dayjs'
@@ -129,6 +137,7 @@ const uploadError = ref('')
 const fileInput = ref(null)
 const locations = ref([])
 const bizId = ref(null)
+const hasSubscription = ref(false)
 
 const uploadForm = reactive({ title: '', description: '', storeLocationId: '', recordedAt: '' })
 
@@ -139,6 +148,13 @@ onMounted(async () => {
     await videoStore.fetchByBusiness(bizId.value)
     const { data } = await locationApi.getByBusiness(bizId.value)
     locations.value = data
+    // Check subscription status
+    try {
+      const { data: subs } = await subscriptionApi.getMy()
+      hasSubscription.value = subs.some(s => s.status === 0)
+    } catch {
+      hasSubscription.value = false
+    }
   }
 })
 

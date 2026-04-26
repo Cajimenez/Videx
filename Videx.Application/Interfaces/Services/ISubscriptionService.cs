@@ -30,4 +30,10 @@ public interface ISubscriptionService
     /// Updates a subscription's status by its external provider ID (used by webhooks).
     /// </summary>
     Task<Result> UpdateStatusByExternalIdAsync(string externalSubscriptionId, SubscriptionStatus status, CancellationToken ct = default);
+
+    /// <summary>
+    /// Marks every Active subscription whose NextBillingDate has passed as Expired.
+    /// Called by the background expiration job. Returns the number of subscriptions expired.
+    /// </summary>
+    Task<int> ExpireOverdueSubscriptionsAsync(CancellationToken ct = default);
 }

@@ -12,6 +12,13 @@ vi.mock('@/api/locations', () => ({
   }
 }))
 
+// Subscription mock — default to active so the upload button is visible in most tests
+vi.mock('@/api/subscriptions', () => ({
+  subscriptionApi: {
+    getMy: vi.fn().mockResolvedValue({ data: [{ id: 'sub-1', status: 0 }] }),
+  }
+}))
+
 function makeI18n() {
   return createI18n({ legacy: false, locale: 'en', fallbackLocale: 'en', messages: { en, es } })
 }

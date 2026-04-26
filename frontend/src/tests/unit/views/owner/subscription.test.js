@@ -9,7 +9,7 @@ import es from '@/i18n/es'
 vi.mock('@/api/subscriptions', () => ({
   subscriptionApi: {
     getMy: vi.fn().mockResolvedValue({ data: [] }),
-    create: vi.fn().mockResolvedValue({ data: {} }),
+    initiate: vi.fn().mockResolvedValue({ data: { approvalUrl: 'https://paypal.com/approve' } }),
     cancel: vi.fn().mockResolvedValue({}),
   }
 }))
@@ -72,12 +72,18 @@ describe('SubscriptionView', () => {
     const wrapper = mountSub({ id: 'biz-1', name: 'My Biz' })
     await flushPromises()
     expect(wrapper.text()).toContain('$40')
-    expect(wrapper.text()).toContain('Subscribe Now')
+    // PayPal flow — button says "Subscribe with PayPal"
+    expect(wrapper.text()).toContain('Subscribe with PayPal')
   })
 
-  it('calls subscriptionApi.create on subscribe', async () => {
+  it('calls subscriptionApi.initiate on PayPal subscribe', async () => {
     subscriptionApi.getMy.mockResolvedValue({ data: [] })
-    subscriptionApi.create.mockResolvedValue({ data: {} })
+    subscriptionApi.initiate.mockResolvedValue({
+      data: { approvalUrl: 'https://paypal.com/approve' }
+    })
+    // Prevent actual navigation
+    vi.stubGlobal('location', { href: '' })
+
     const wrapper = mountSub({ id: 'biz-1', name: 'My Biz' })
     await flushPromises()
 
@@ -85,11 +91,14 @@ describe('SubscriptionView', () => {
     await subscribeBtn.trigger('click')
     await flushPromises()
 
-    expect(subscriptionApi.create).toHaveBeenCalledWith({
-      businessId: 'biz-1',
-      paymentMethod: expect.any(String),
-      paymentToken: null,
-    })
+    expect(subscriptionApi.initiate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        businessId: 'biz-1',
+        paymentMethod: 'PayPal',
+        paymentToken: null,
+      })
+    )
+    vi.unstubAllGlobals()
   })
 
   it('calls subscriptionApi.cancel after confirm', async () => {

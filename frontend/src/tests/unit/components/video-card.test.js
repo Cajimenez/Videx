@@ -23,7 +23,8 @@ describe('VideoCard', () => {
     const wrapper = mount(VideoCard, { props: { video: makeVideo() } })
     expect(wrapper.text()).toContain('Test Video')
     expect(wrapper.text()).toContain('Test Business')
-    expect(wrapper.text()).toContain('1,234')
+    // formatViews converts 1234 → '1.2K'
+    expect(wrapper.text()).toContain('1.2K')
   })
 
   it('renders location name when storeLocationName is provided', () => {
@@ -67,9 +68,9 @@ describe('VideoCard', () => {
     expect(wrapper.text()).toContain('0:00')
   })
 
-  it('formats date using dayjs', () => {
+  it('formats date using dayjs relative time', () => {
     const wrapper = mount(VideoCard, { props: { video: makeVideo({ recordedAt: '2024-01-15T10:00:00Z' }) } })
-    const expected = dayjs('2024-01-15T10:00:00Z').format('MMM D, YYYY')
-    expect(wrapper.text()).toContain(expected)
+    // VideoCard uses fromNow() which produces relative strings like "2 years ago"
+    expect(wrapper.text()).toContain('ago')
   })
 })

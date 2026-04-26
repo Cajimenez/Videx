@@ -21,7 +21,7 @@
       <!-- Logo upload -->
       <div class="mb-4 text-center" v-if="myBusiness">
         <div class="biz-logo-upload mx-auto mb-2" @click="logoInput?.click()">
-          <img v-if="myBusiness.logoUrl" :src="myBusiness.logoUrl" alt="logo"
+          <img v-if="myBusiness.logoUrl" :src="getMediaUrl(myBusiness.logoUrl)" alt="logo"
             class="w-100 h-100 rounded-circle" style="object-fit:cover" />
           <i v-else class="bi bi-camera fs-2 text-muted"></i>
           <div class="logo-overlay"><i class="bi bi-upload text-white fs-5"></i></div>
@@ -79,6 +79,7 @@ import { useBusinessStore } from '@/stores/business'
 import { businessApi } from '@/api/businesses'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
+import { getMediaUrl } from '@/utils/media'
 
 const bizStore = useBusinessStore()
 const { myBusiness } = storeToRefs(bizStore)
