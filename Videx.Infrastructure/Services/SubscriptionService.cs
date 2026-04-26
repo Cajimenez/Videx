@@ -287,10 +287,11 @@ public class SubscriptionService : ISubscriptionService
             var name     = $"{user.FirstName} {user.LastName}".Trim();
             if (string.IsNullOrEmpty(name)) name = user.Email;
 
-            var nextBilling = sub.NextBillingDate?.ToString("MMMM dd, yyyy") ?? "N/A";
+            var nextBilling   = sub.NextBillingDate?.ToString("MMMM dd, yyyy") ?? "N/A";
+            var emailTarget   = user.NotificationEmail ?? user.Email;
 
             await _email.SendAsync(
-                user.Email,
+                emailTarget,
                 "Your Videx subscription is now active!",
                 BuildSubscriptionConfirmationEmail(name, sub.PlanName, sub.Amount, sub.Currency, nextBilling),
                 ct);

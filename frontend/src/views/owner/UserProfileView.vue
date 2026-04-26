@@ -9,7 +9,7 @@
       </div>
       <div class="alert alert-danger" v-if="errorMsg">{{ errorMsg }}</div>
 
-      <!-- Avatar with change-picture button -->
+      <!-- Avatar -->
       <div class="text-center mb-4">
         <div class="avatar-wrap mx-auto mb-3" @click="triggerFileInput" :title="$t('userProfile.changePicture')">
           <img v-if="currentAvatarUrl" :src="currentAvatarUrl" class="avatar-img" alt="avatar" />
@@ -19,8 +19,7 @@
             <i v-else class="bi bi-camera-fill fs-5 text-white"></i>
           </div>
         </div>
-        <input type="file" ref="pictureInput" accept="image/*"
-          class="d-none" @change="onPictureSelected" />
+        <input type="file" ref="pictureInput" accept="image/*" class="d-none" @change="onPictureSelected" />
         <div class="fw-semibold">{{ auth.user?.firstName }} {{ auth.user?.lastName }}</div>
         <small class="text-muted">{{ auth.user?.email }}</small>
         <span class="badge bg-primary rounded-pill ms-2 small">{{ auth.user?.role }}</span>
@@ -28,7 +27,9 @@
       </div>
 
       <form @submit.prevent="handleSubmit">
-        <div class="row g-3">
+
+        <!-- Name -->
+        <div class="row g-3 mb-3">
           <div class="col-6">
             <label class="form-label fw-semibold">{{ $t('auth.firstName') }} *</label>
             <input type="text" class="form-control" v-model="form.firstName" required />
@@ -37,6 +38,16 @@
             <label class="form-label fw-semibold">{{ $t('auth.lastName') }} *</label>
             <input type="text" class="form-control" v-model="form.lastName" required />
           </div>
+        </div>
+
+        <!-- Notification email -->
+        <div class="mb-3">
+          <label class="form-label fw-semibold">
+            <i class="bi bi-bell me-1 text-primary"></i>{{ $t('userProfile.notificationEmail') }}
+          </label>
+          <input type="email" class="form-control" v-model="form.notificationEmail"
+            :placeholder="auth.user?.email" />
+          <div class="form-text">{{ $t('userProfile.notificationEmailHint') }}</div>
         </div>
 
         <hr class="my-4" />
@@ -74,22 +85,23 @@ import { useI18n } from 'vue-i18n'
 const auth = useAuthStore()
 const { t } = useI18n()
 
-const saving = ref(false)
+const saving         = ref(false)
 const uploadingPicture = ref(false)
-const successMsg = ref('')
-const errorMsg = ref('')
-const pictureInput = ref(null)
+const successMsg     = ref('')
+const errorMsg       = ref('')
+const pictureInput   = ref(null)
 
 const form = reactive({
-  firstName: '',
-  lastName: '',
-  currentPassword: '',
-  newPassword: ''
+  firstName:         '',
+  lastName:          '',
+  notificationEmail: '',
+  currentPassword:   '',
+  newPassword:       ''
 })
 
 const initials = computed(() => {
   const f = auth.user?.firstName?.[0] || ''
-  const l = auth.user?.lastName?.[0] || ''
+  const l = auth.user?.lastName?.[0]  || ''
   return `${f}${l}`.toUpperCase() || '?'
 })
 
@@ -99,8 +111,9 @@ const currentAvatarUrl = computed(() => {
 })
 
 onMounted(() => {
-  form.firstName = auth.user?.firstName || ''
-  form.lastName = auth.user?.lastName || ''
+  form.firstName         = auth.user?.firstName         || ''
+  form.lastName          = auth.user?.lastName          || ''
+  form.notificationEmail = auth.user?.notificationEmail || ''
 })
 
 function triggerFileInput() {
@@ -115,46 +128,47 @@ async function onPictureSelected(event) {
   try {
     const { data } = await userProfileApi.uploadPicture(file)
     auth.setAuth({
-      userId: data.userId,
-      email: data.email,
-      firstName: data.firstName,
-      lastName: data.lastName,
-      role: data.role,
-      profilePictureUrl: data.profilePictureUrl
+      userId:            data.userId,
+      email:             data.email,
+      firstName:         data.firstName,
+      lastName:          data.lastName,
+      role:              data.role,
+      profilePictureUrl: data.profilePictureUrl,
+      notificationEmail: data.notificationEmail,
     })
     successMsg.value = t('userProfile.pictureUpdated')
   } catch (e) {
     errorMsg.value = e.response?.data?.error || t('userProfile.pictureUploadFailed')
   } finally {
     uploadingPicture.value = false
-    // reset so the same file can be re-selected
     if (pictureInput.value) pictureInput.value.value = ''
   }
 }
 
 async function handleSubmit() {
-  saving.value = true
+  saving.value     = true
   successMsg.value = ''
-  errorMsg.value = ''
+  errorMsg.value   = ''
   try {
     const { data } = await userProfileApi.update({
-      firstName: form.firstName,
-      lastName: form.lastName,
-      currentPassword: form.currentPassword || null,
-      newPassword: form.newPassword || null
+      firstName:         form.firstName,
+      lastName:          form.lastName,
+      notificationEmail: form.notificationEmail || null,
+      currentPassword:   form.currentPassword || null,
+      newPassword:       form.newPassword     || null,
     })
     auth.setAuth({
-      token: auth.token,
-      refreshToken: '',
-      userId: data.userId,
-      email: data.email,
-      firstName: data.firstName,
-      lastName: data.lastName,
-      role: data.role,
-      profilePictureUrl: data.profilePictureUrl
+      token:             auth.token,
+      userId:            data.userId,
+      email:             data.email,
+      firstName:         data.firstName,
+      lastName:          data.lastName,
+      role:              data.role,
+      profilePictureUrl: data.profilePictureUrl,
+      notificationEmail: data.notificationEmail,
     })
     form.currentPassword = ''
-    form.newPassword = ''
+    form.newPassword     = ''
     successMsg.value = t('userProfile.savedSuccessfully')
   } catch (e) {
     errorMsg.value = e.response?.data?.error || t('userProfile.failedToSave')

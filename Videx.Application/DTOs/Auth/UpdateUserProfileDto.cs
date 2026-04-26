@@ -4,5 +4,6 @@ public record UpdateUserProfileDto(
     string FirstName,
     string LastName,
     string? CurrentPassword,
-    string? NewPassword
+    string? NewPassword,
+    string? NotificationEmail = null
 );

@@ -329,6 +329,8 @@ export default {
     pictureUpdated: 'Profile picture updated!',
     pictureUploadFailed: 'Failed to upload picture.',
     changePicture: 'Change profile picture',
+    notificationEmail: 'Notification email',
+    notificationEmailHint: 'Notifications will be sent here. Leave blank to use your account email.',
   },
   footer: {
     tagline: 'Security video management platform for modern businesses.',

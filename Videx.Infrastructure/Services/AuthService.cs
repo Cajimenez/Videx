@@ -67,7 +67,7 @@ public class AuthService : IAuthService
 
         return Result<AuthResponseDto>.Success(new AuthResponseDto(
             token, refreshToken, user.Id, user.Email!, user.FirstName, user.LastName,
-            dto.Role, _jwtTokenService.GetAccessTokenExpiry()));
+            dto.Role, _jwtTokenService.GetAccessTokenExpiry(), user.ProfilePictureUrl));
     }
 
     public async Task<Result<AuthResponseDto>> LoginAsync(LoginDto dto, CancellationToken ct = default)
@@ -89,7 +89,7 @@ public class AuthService : IAuthService
 
         return Result<AuthResponseDto>.Success(new AuthResponseDto(
             token, refreshToken, user.Id, user.Email!, user.FirstName, user.LastName,
-            role, _jwtTokenService.GetAccessTokenExpiry()));
+            role, _jwtTokenService.GetAccessTokenExpiry(), user.ProfilePictureUrl));
     }
 
     public async Task<Result<AuthResponseDto>> RefreshTokenAsync(string refreshToken, CancellationToken ct = default)

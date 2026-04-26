@@ -13,6 +13,9 @@ public class ApplicationUser : IdentityUser
     public bool IsActive { get; set; } = true;
     public string? ProfilePictureUrl { get; set; }
 
+    /// <summary>Optional email used for notifications (falls back to Email if not set).</summary>
+    public string? NotificationEmail { get; set; }
+
     // Navigation properties
     public Business? Business { get; set; }
     public ICollection<Subscription> Subscriptions { get; set; } = new List<Subscription>();

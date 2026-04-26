@@ -30,8 +30,11 @@ public class UserProfileService : IUserProfileService
         var user = await _userManager.FindByIdAsync(userId);
         if (user == null) return Result<UserProfileDto>.Failure("User not found.");
 
-        user.FirstName = dto.FirstName.Trim();
-        user.LastName = dto.LastName.Trim();
+        user.FirstName        = dto.FirstName.Trim();
+        user.LastName         = dto.LastName.Trim();
+        user.NotificationEmail = string.IsNullOrWhiteSpace(dto.NotificationEmail)
+                                    ? null
+                                    : dto.NotificationEmail.Trim();
         user.UpdatedAt = DateTime.UtcNow;
 
         if (!string.IsNullOrWhiteSpace(dto.NewPassword))
@@ -87,6 +90,7 @@ public class UserProfileService : IUserProfileService
         user.FirstName,
         user.LastName,
         user.Role,
-        user.ProfilePictureUrl
+        user.ProfilePictureUrl,
+        user.NotificationEmail
     );
 }

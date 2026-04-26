@@ -14,12 +14,13 @@ export const useAuthStore = defineStore('auth', () => {
   function setAuth(authData) {
     if (authData.token) token.value = authData.token
     user.value = {
-      id: authData.userId,
-      email: authData.email,
-      firstName: authData.firstName,
-      lastName: authData.lastName,
-      role: authData.role,
-      profilePictureUrl: authData.profilePictureUrl ?? user.value?.profilePictureUrl ?? null
+      id:                authData.userId,
+      email:             authData.email,
+      firstName:         authData.firstName,
+      lastName:          authData.lastName,
+      role:              authData.role,
+      profilePictureUrl: authData.profilePictureUrl ?? user.value?.profilePictureUrl ?? null,
+      notificationEmail: authData.notificationEmail  ?? user.value?.notificationEmail ?? null,
     }
     if (authData.token) localStorage.setItem('videx_token', authData.token)
     localStorage.setItem('videx_user', JSON.stringify(user.value))

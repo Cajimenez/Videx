@@ -106,9 +106,10 @@ public class CommentService : ICommentService
             {
                 var ownerName = $"{owner.FirstName} {owner.LastName}".Trim();
                 if (string.IsNullOrEmpty(ownerName)) ownerName = owner.Email;
+                var ownerEmailTarget = owner.NotificationEmail ?? owner.Email;
 
                 await _email.SendAsync(
-                    owner.Email,
+                    ownerEmailTarget,
                     $"New comment on your video — {videoTitle}",
                     BuildOwnerCommentEmail(ownerName, commenterName, videoTitle, comment.Content),
                     ct);
@@ -132,9 +133,10 @@ public class CommentService : ICommentService
 
                 var prevUserName = $"{prevUser.FirstName} {prevUser.LastName}".Trim();
                 if (string.IsNullOrEmpty(prevUserName)) prevUserName = prevUser.Email;
+                var prevEmailTarget = prevUser.NotificationEmail ?? prevUser.Email;
 
                 await _email.SendAsync(
-                    prevUser.Email,
+                    prevEmailTarget,
                     $"New comment on a video you participated in — {videoTitle}",
                     BuildPreviousCommenterEmail(prevUserName, commenterName, videoTitle, comment.Content),
                     ct);

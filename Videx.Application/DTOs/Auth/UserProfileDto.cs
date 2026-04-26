@@ -6,5 +6,6 @@ public record UserProfileDto(
     string FirstName,
     string LastName,
     string Role,
-    string? ProfilePictureUrl
+    string? ProfilePictureUrl,
+    string? NotificationEmail = null
 );

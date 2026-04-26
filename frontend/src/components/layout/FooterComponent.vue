@@ -23,7 +23,7 @@
         </div>
       </div>
       <hr class="border-secondary">
-      <p class="text-muted small text-center mb-0">&copy; {{ year }} Videx. {{ $t('footer.rights') }}</p>
+      <p class="text-white-50 small text-center mb-0">&copy; {{ year }} VidexCr. {{ $t('footer.rights') }}</p>
     </div>
   </footer>
 </template>

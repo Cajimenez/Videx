@@ -8,5 +8,6 @@ public record AuthResponseDto(
     string FirstName,
     string LastName,
     string Role,
-    DateTime ExpiresAt
+    DateTime ExpiresAt,
+    string? ProfilePictureUrl = null
 );

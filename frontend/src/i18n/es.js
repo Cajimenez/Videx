@@ -329,6 +329,8 @@ export default {
     pictureUpdated: '¡Foto de perfil actualizada!',
     pictureUploadFailed: 'Error al subir la foto.',
     changePicture: 'Cambiar foto de perfil',
+    notificationEmail: 'Correo de notificaciones',
+    notificationEmailHint: 'Las notificaciones se enviarán aquí. Deja en blanco para usar el correo de tu cuenta.',
   },
   footer: {
     tagline: 'Plataforma de gestión de videos de seguridad para negocios modernos.',
