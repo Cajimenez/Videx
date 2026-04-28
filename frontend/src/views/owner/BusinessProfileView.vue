@@ -91,7 +91,18 @@ const successMsg = ref('')
 const errorMsg = ref('')
 const logoInput = ref(null)
 
-const categories = ['Restaurant', 'Retail Store', 'Warehouse', 'Office', 'Hotel', 'Gym', 'Pharmacy', 'Supermarket', 'Other']
+const categories = [
+  // General
+  'Restaurant', 'Retail Store', 'Warehouse', 'Office', 'Hotel', 'Gym',
+  'Pharmacy', 'Supermarket', 'Bar / Nightclub', 'School', 'Parking Lot',
+  // Sports venues
+  'Padel Court', 'Soccer 5 Field', 'Soccer 7 Field', 'Full Soccer Field',
+  'Basketball Court', 'Tennis Court', 'Volleyball Court', 'Baseball Field',
+  'Swimming Pool', 'Gym / CrossFit', 'Martial Arts / Boxing',
+  'Bowling Alley', 'Sports Complex',
+  // Other
+  'Other',
+]
 
 const form = reactive({ name: '', description: '', category: 'Restaurant', website: '', phone: '', email: '' })
 
