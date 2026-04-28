@@ -66,6 +66,8 @@ public class BusinessService : IBusinessService
 
         var business = _mapper.Map<Business>(dto);
         business.OwnerId = ownerId;
+        business.TrialStartDate = DateTime.UtcNow;
+        business.TrialEndsAt = DateTime.UtcNow.AddDays(7);
         await _uow.Repository<Business>().AddAsync(business, ct);
         await _uow.SaveChangesAsync(ct);
 

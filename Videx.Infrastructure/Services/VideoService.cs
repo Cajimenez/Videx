@@ -84,10 +84,11 @@ public class VideoService : IVideoService
         if (business == null) return Result<VideoDto>.Failure("Business not found.");
         if (business.OwnerId != ownerId) return Result<VideoDto>.Failure("Unauthorized.");
 
-        // Enforce active subscription requirement
+        // Allow upload if active subscription OR active free trial
         var hasSubscription = await _subscriptionService.HasActiveSubscriptionAsync(dto.BusinessId, ct);
-        if (!hasSubscription)
-            return Result<VideoDto>.Failure("An active subscription is required to upload videos.");
+        var isTrialActive = business.TrialEndsAt.HasValue && business.TrialEndsAt.Value > DateTime.UtcNow;
+        if (!hasSubscription && !isTrialActive)
+            return Result<VideoDto>.Failure("An active subscription or free trial is required to upload videos.");
 
         var storagePath = await _storage.UploadVideoAsync(file, $"videos/{dto.BusinessId}", ct);
 

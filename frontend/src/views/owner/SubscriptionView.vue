@@ -62,6 +62,32 @@
 
     <!-- No subscription — choose plan -->
     <div v-else>
+      <!-- Trial status banner -->
+      <div v-if="isTrialActive" class="videx-card p-4 mb-4" style="max-width:600px;border:1px solid rgba(240,165,0,.3)!important;background:linear-gradient(135deg,rgba(240,165,0,.07),rgba(124,58,237,.05));">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div class="rounded-circle d-flex align-items-center justify-content-center"
+            style="width:48px;height:48px;background:rgba(240,165,0,.15);">
+            <i class="bi bi-clock-history fs-4" style="color:var(--gold);"></i>
+          </div>
+          <div>
+            <span class="badge rounded-pill mb-1" style="background:rgba(240,165,0,.15);color:var(--gold);border:1px solid rgba(240,165,0,.3);">Free Trial</span>
+            <h5 class="fw-bold mb-0" style="color:#fff;">{{ trialDaysLeft }} day{{ trialDaysLeft !== 1 ? 's' : '' }} remaining</h5>
+          </div>
+        </div>
+        <div class="progress mb-3" style="height:6px;background:rgba(255,255,255,.1);">
+          <div class="progress-bar" :style="{ width: trialProgressPct + '%', background: 'var(--gold)' }"></div>
+        </div>
+        <p class="text-muted small mb-0">Your free trial ends on <strong style="color:#fff;">{{ formatDate(trialEndsAt) }}</strong>. Subscribe before it expires to keep uploading videos.</p>
+      </div>
+
+      <div v-else-if="trialEndsAt" class="alert d-flex gap-2 mb-4"
+        style="background:rgba(220,53,69,.1);border:1px solid rgba(220,53,69,.2);color:#f87171;">
+        <i class="bi bi-exclamation-triangle-fill fs-5 mt-1"></i>
+        <div>
+          <strong>Your free trial has expired.</strong> Subscribe now to continue uploading videos.
+        </div>
+      </div>
+
       <p class="text-muted mb-4">{{ $t('subscription.noSubscription') }}</p>
       <div class="row g-4 justify-content-start">
         <div class="col-md-6 col-lg-5">
@@ -99,7 +125,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useBusinessStore } from '@/stores/business'
 import { useAuthStore } from '@/stores/auth'
 import { subscriptionApi } from '@/api/subscriptions'
@@ -117,6 +143,18 @@ const subscribing = ref(false)
 const loading = ref(true)
 const bizId = ref(null)
 const paymentError = ref('')
+const isTrialActive = ref(false)
+const trialEndsAt = ref(null)
+const trialDaysLeft = computed(() => {
+  if (!trialEndsAt.value) return 0
+  return Math.max(0, Math.ceil((new Date(trialEndsAt.value) - new Date()) / (1000 * 60 * 60 * 24)))
+})
+const trialProgressPct = computed(() => {
+  if (!trialEndsAt.value) return 0
+  const total = 7
+  const remaining = trialDaysLeft.value
+  return Math.round((remaining / total) * 100)
+})
 
 const featureKeys = [
   'subscription.features.unlimitedVideos',
@@ -129,7 +167,11 @@ const featureKeys = [
 
 onMounted(async () => {
   await bizStore.fetchMy()
-  if (myBusiness.value) bizId.value = myBusiness.value.id
+  if (myBusiness.value) {
+    bizId.value = myBusiness.value.id
+    isTrialActive.value = myBusiness.value.isTrialActive ?? false
+    trialEndsAt.value = myBusiness.value.trialEndsAt ?? null
+  }
   await loadSubscription()
   loading.value = false
 })

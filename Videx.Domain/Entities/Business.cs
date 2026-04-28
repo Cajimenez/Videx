@@ -12,6 +12,11 @@ public class Business : BaseEntity
     public bool IsActive { get; set; } = true;
     public bool IsVerified { get; set; } = false;
 
+    // Free trial
+    public DateTime? TrialStartDate { get; set; }
+    public DateTime? TrialEndsAt { get; set; }
+    public bool IsTrialActive => TrialEndsAt.HasValue && TrialEndsAt.Value > DateTime.UtcNow;
+
     // Owner
     public string OwnerId { get; set; } = string.Empty;
     public ApplicationUser Owner { get; set; } = null!;

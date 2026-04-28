@@ -23,7 +23,10 @@ public class BusinessMappingProfile : Profile
                 s.OwnerId,
                 s.StoreLocations != null ? s.StoreLocations.Count : 0,
                 s.Videos != null ? s.Videos.Count : 0,
-                s.CreatedAt
+                s.CreatedAt,
+                s.TrialStartDate,
+                s.TrialEndsAt,
+                s.IsTrialActive
             ));
 
         CreateMap<CreateBusinessDto, Business>()

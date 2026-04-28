@@ -14,5 +14,8 @@ public record BusinessDto(
     string OwnerId,
     int LocationCount,
     int VideoCount,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    DateTime? TrialStartDate,
+    DateTime? TrialEndsAt,
+    bool IsTrialActive
 );

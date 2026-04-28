@@ -5,16 +5,26 @@
         <h4 class="fw-bold mb-1" style="color:#fff;">{{ $t('video.myVideos') }}</h4>
         <p class="text-muted small mb-0">{{ videos.length }} video{{ videos.length !== 1 ? 's' : '' }}</p>
       </div>
-      <button class="btn btn-videx-primary" @click="showUpload = !showUpload" v-if="bizId && hasSubscription">
+      <button class="btn btn-videx-primary" @click="showUpload = !showUpload" v-if="bizId && canUpload">
         <i class="bi bi-cloud-upload me-2"></i>{{ $t('video.uploadVideo') }}
       </button>
+    </div>
+
+    <!-- Trial banner -->
+    <div v-if="bizId && isTrialActive" class="alert d-flex align-items-center gap-2 mb-3"
+      style="background:rgba(240,165,0,.1);border:1px solid rgba(240,165,0,.3);color:#f0a500;">
+      <i class="bi bi-clock-history fs-5"></i>
+      <div>
+        <strong>Free trial active</strong> — {{ trialDaysLeft }} day{{ trialDaysLeft !== 1 ? 's' : '' }} remaining.
+        <RouterLink to="/dashboard/subscription" class="fw-semibold ms-1" style="color:var(--gold);">Subscribe to keep access →</RouterLink>
+      </div>
     </div>
 
     <div v-if="!bizId" class="alert alert-warning">
       {{ $t('location.createProfileFirst') }}
       <RouterLink to="/dashboard/profile" class="fw-semibold ms-1">{{ $t('dashboard.businessProfile') }}</RouterLink>
     </div>
-    <div v-else-if="!hasSubscription" class="alert alert-warning d-flex align-items-center gap-2">
+    <div v-else-if="!canUpload" class="alert alert-warning d-flex align-items-center gap-2">
       <i class="bi bi-lock-fill fs-5"></i>
       <div>
         {{ $t('video.subscriptionRequired') }}
@@ -138,6 +148,13 @@ const fileInput = ref(null)
 const locations = ref([])
 const bizId = ref(null)
 const hasSubscription = ref(false)
+const isTrialActive = ref(false)
+const trialEndsAt = ref(null)
+const trialDaysLeft = computed(() => {
+  if (!trialEndsAt.value) return 0
+  return Math.max(0, Math.ceil((new Date(trialEndsAt.value) - new Date()) / (1000 * 60 * 60 * 24)))
+})
+const canUpload = computed(() => hasSubscription.value || isTrialActive.value)
 
 const uploadForm = reactive({ title: '', description: '', storeLocationId: '', recordedAt: '' })
 
@@ -145,6 +162,8 @@ onMounted(async () => {
   await bizStore.fetchMy()
   if (myBusiness.value) {
     bizId.value = myBusiness.value.id
+    isTrialActive.value = myBusiness.value.isTrialActive ?? false
+    trialEndsAt.value = myBusiness.value.trialEndsAt ?? null
     await videoStore.fetchByBusiness(bizId.value)
     const { data } = await locationApi.getByBusiness(bizId.value)
     locations.value = data
