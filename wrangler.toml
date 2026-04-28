@@ -1,8 +1,8 @@
 name = "videxcr"
 compatibility_date = "2024-04-05"
 routes = [
-  { pattern = "videxcr.com/*", custom_domain = true },
-  { pattern = "www.videxcr.com/*", custom_domain = true }
+  { pattern = "videxcr.com", custom_domain = true },
+  { pattern = "www.videxcr.com", custom_domain = true }
 ]
 
 [assets]
