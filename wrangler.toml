@@ -1,0 +1,10 @@
+name = "videxcr"
+compatibility_date = "2024-04-05"
+routes = [
+  { pattern = "videxcr.com/*", custom_domain = true },
+  { pattern = "www.videxcr.com/*", custom_domain = true }
+]
+
+[assets]
+directory = "./frontend/dist"
+not_found_handling = "single-page-application"

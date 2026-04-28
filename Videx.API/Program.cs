@@ -84,7 +84,9 @@ builder.Services.AddCors(options =>
             "http://localhost:5173",
             "http://localhost:3000",
             "http://localhost:8080",
-            "https://videxcr.cajimenez7.workers.dev"
+            "https://videxcr.cajimenez7.workers.dev",
+            "https://videxcr.com",
+            "https://www.videxcr.com"
         )
         .AllowAnyMethod()
         .AllowAnyHeader()
