@@ -84,7 +84,7 @@ builder.Services.AddCors(options =>
             "http://localhost:5173",
             "http://localhost:3000",
             "http://localhost:8080",
-            "https://videx.pages.dev"  // Cloudflare Pages — update with real URL after deploy
+            "https://videxcr.cajimenez7.workers.dev"
         )
         .AllowAnyMethod()
         .AllowAnyHeader()
