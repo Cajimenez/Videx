@@ -113,9 +113,17 @@
             </p>
             <div class="d-flex justify-content-between align-items-center">
               <small class="text-muted"><i class="bi bi-eye me-1"></i>{{ v.viewCount }}</small>
-              <button class="btn btn-sm py-0 px-2" style="background:rgba(220,53,69,.1);border:1px solid rgba(220,53,69,.2);color:#f87171;" @click="deleteVideo(v.id)">
-                <i class="bi bi-trash"></i>
-              </button>
+              <div class="d-flex gap-1">
+                <button class="btn btn-sm py-0 px-2"
+                  style="background:rgba(240,165,0,.1);border:1px solid rgba(240,165,0,.2);color:var(--gold);"
+                  @click="downloadVideo(v)" :disabled="downloadingId === v.id" :title="$t('video.download')">
+                  <span v-if="downloadingId === v.id" class="spinner-border spinner-border-sm" style="width:.7rem;height:.7rem;"></span>
+                  <i v-else class="bi bi-download"></i>
+                </button>
+                <button class="btn btn-sm py-0 px-2" style="background:rgba(220,53,69,.1);border:1px solid rgba(220,53,69,.2);color:#f87171;" @click="deleteVideo(v.id)">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -130,6 +138,7 @@ import { useBusinessStore } from '@/stores/business'
 import { useVideoStore } from '@/stores/video'
 import { locationApi } from '@/api/locations'
 import { subscriptionApi } from '@/api/subscriptions'
+import { videoApi } from '@/api/videos'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import dayjs from 'dayjs'
@@ -201,6 +210,30 @@ async function handleUpload() {
     uploadError.value = e.response?.data?.errors?.[0] || e.response?.data?.error || t('video.uploadFailed')
   } finally {
     uploading.value = false
+  }
+}
+
+const downloadingId = ref(null)
+
+async function downloadVideo(v) {
+  if (downloadingId.value) return
+  downloadingId.value = v.id
+  try {
+    const { data } = await videoApi.getStreamUrl(v.id)
+    const response = await fetch(data.url)
+    const blob = await response.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = v.fileName || `${v.title}.mp4`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  } catch (e) {
+    alert(t('video.downloadFailed') || 'Download failed.')
+  } finally {
+    downloadingId.value = null
   }
 }
 

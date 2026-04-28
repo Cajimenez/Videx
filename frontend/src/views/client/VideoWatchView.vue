@@ -12,7 +12,16 @@
         </div>
 
         <!-- Meta -->
-        <h4 class="fw-bold mb-2" style="color:#fff;">{{ video.title }}</h4>
+        <div class="d-flex justify-content-between align-items-start mb-2 gap-3 flex-wrap">
+          <h4 class="fw-bold mb-0" style="color:#fff;">{{ video.title }}</h4>
+          <button class="btn btn-sm flex-shrink-0"
+            style="background:rgba(240,165,0,.12);border:1px solid rgba(240,165,0,.3);color:var(--gold);"
+            @click="downloadVideo" :disabled="downloading">
+            <span v-if="downloading" class="spinner-border spinner-border-sm me-1"></span>
+            <i v-else class="bi bi-download me-1"></i>
+            {{ downloading ? 'Downloading...' : 'Download' }}
+          </button>
+        </div>
         <div class="d-flex gap-3 flex-wrap text-muted small mb-3">
           <span><i class="bi bi-building me-1"></i>{{ video.businessName }}</span>
           <span v-if="video.storeLocationName"><i class="bi bi-geo-alt me-1"></i>{{ video.storeLocationName }}</span>
@@ -126,6 +135,7 @@ const loadingComments = ref(false)
 const newComment = ref('')
 const posting = ref(false)
 const commentError = ref('')
+const downloading = ref(false)
 
 const userInitials = computed(() => {
   const f = auth.user?.firstName?.[0] || ''
@@ -179,6 +189,27 @@ async function deleteComment(id) {
     await commentApi.delete(id)
     comments.value = comments.value.filter(c => c.id !== id)
   } catch { /* ignore */ }
+}
+
+async function downloadVideo() {
+  if (!streamUrl.value || downloading.value) return
+  downloading.value = true
+  try {
+    const response = await fetch(streamUrl.value)
+    const blob = await response.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = video.value.fileName || `${video.value.title}.mp4`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  } catch (e) {
+    console.error('Download failed', e)
+  } finally {
+    downloading.value = false
+  }
 }
 
 function formatDate(date) {
