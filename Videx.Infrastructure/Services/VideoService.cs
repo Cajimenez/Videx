@@ -37,17 +37,24 @@ public class VideoService : IVideoService
 
     public async Task<Result<PagedResult<VideoDto>>> GetFilteredAsync(VideoFilterDto filter, CancellationToken ct = default)
     {
-        // Only show videos from businesses with active subscriptions
-        var activeBusinessIds = await _uow.Repository<Subscription>().Query()
+        // Show videos from businesses with active subscription OR active free trial
+        var subscribedBusinessIds = await _uow.Repository<Subscription>().Query()
             .Where(s => s.Status == SubscriptionStatus.Active)
             .Select(s => s.BusinessId)
             .Distinct()
             .ToListAsync(ct);
 
+        var trialBusinessIds = await _uow.Repository<Business>().Query()
+            .Where(b => b.TrialEndsAt != null && b.TrialEndsAt > DateTime.UtcNow)
+            .Select(b => b.Id)
+            .ToListAsync(ct);
+
+        var visibleBusinessIds = subscribedBusinessIds.Union(trialBusinessIds).ToList();
+
         var query = _uow.Repository<Video>().Query()
             .Include(v => v.Business)
             .Include(v => v.StoreLocation)
-            .Where(v => v.Status == VideoStatus.Active && activeBusinessIds.Contains(v.BusinessId));
+            .Where(v => v.Status == VideoStatus.Active && visibleBusinessIds.Contains(v.BusinessId));
 
         if (filter.BusinessId.HasValue) query = query.Where(v => v.BusinessId == filter.BusinessId.Value);
         if (filter.StoreLocationId.HasValue) query = query.Where(v => v.StoreLocationId == filter.StoreLocationId.Value);
