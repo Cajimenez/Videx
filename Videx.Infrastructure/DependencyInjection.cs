@@ -59,9 +59,15 @@ public static class DependencyInjection
         }
         services.AddScoped<ICommentService, CommentService>();
         services.AddScoped<IUserProfileService, UserProfileService>();
-        services.AddScoped<IEmailService, SmtpEmailService>();
+        // Email — use Resend HTTP API when host is smtp.resend.com, otherwise standard SMTP
+        var smtpHost = config["Email:Smtp:Host"] ?? string.Empty;
+        if (smtpHost.Contains("resend.com", StringComparison.OrdinalIgnoreCase))
+            services.AddScoped<IEmailService, ResendEmailService>();
+        else
+            services.AddScoped<IEmailService, SmtpEmailService>();
 
         // HttpClient factories
+        services.AddHttpClient("Resend");
         services.AddHttpClient("PayPal");
 
         // Payment services
