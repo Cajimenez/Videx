@@ -2,22 +2,42 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
+using Serilog.Events;
 using System.Text;
 using Videx.Application;
 using Videx.Infrastructure;
 using Videx.API;
+using Videx.API.Logging;
 using Videx.API.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Serilog
-Log.Logger = new LoggerConfiguration()
+// ── Serilog ────────────────────────────────────────────────────────────────
+var betterStackToken = builder.Configuration["Logging:BetterStack:SourceToken"];
+
+var logConfig = new LoggerConfiguration()
     .ReadFrom.Configuration(builder.Configuration)
     .Enrich.FromLogContext()
-    .WriteTo.Console()
-    .WriteTo.File("logs/videx-.log", rollingInterval: RollingInterval.Day)
-    .CreateLogger();
+    .Enrich.WithProperty("Application", "Videx")
+    .Enrich.WithProperty("Environment", builder.Environment.EnvironmentName)
+    .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}")
+    .WriteTo.File(
+        path: "logs/videx-.log",
+        rollingInterval: RollingInterval.Day,
+        retainedFileCountLimit: 14,
+        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {Message:lj}{NewLine}{Exception}");
 
+// Add Better Stack sink only when source token is configured
+if (!string.IsNullOrWhiteSpace(betterStackToken))
+{
+    logConfig.WriteTo.Http(
+        requestUri: "https://in.logs.betterstack.com",
+        queueLimitBytes: null,
+        httpClient: new BetterStackHttpClient(betterStackToken),
+        restrictedToMinimumLevel: LogEventLevel.Information);
+}
+
+Log.Logger = logConfig.CreateLogger();
 builder.Host.UseSerilog();
 
 // Services

@@ -43,7 +43,20 @@ public static class DependencyInjection
         services.AddScoped<IStoreLocationService, StoreLocationService>();
         services.AddScoped<IVideoService, VideoService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
-        services.AddScoped<IFileStorageService, LocalFileStorageService>();
+        // Storage — switch via Storage:Provider in config ("Local" | "R2" | "AzureBlob")
+        var storageProvider = config["Storage:Provider"] ?? "Local";
+        switch (storageProvider.ToUpperInvariant())
+        {
+            case "R2":
+                services.AddScoped<IFileStorageService, R2StorageService>();
+                break;
+            case "AZUREBLOB":
+                services.AddScoped<IFileStorageService, AzureBlobStorageService>();
+                break;
+            default:
+                services.AddScoped<IFileStorageService, LocalFileStorageService>();
+                break;
+        }
         services.AddScoped<ICommentService, CommentService>();
         services.AddScoped<IUserProfileService, UserProfileService>();
         services.AddScoped<IEmailService, SmtpEmailService>();
