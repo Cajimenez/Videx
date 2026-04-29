@@ -36,7 +36,7 @@ const gifs = ref([])
 const loading = ref(false)
 let debounceTimer = null
 
-const GIPHY_KEY = 'dc6zaTOxFJmzC' // Giphy public beta key
+const GIPHY_KEY = 'EFXBSphYKFLeHjgCPljHPIubZEfubRIa'
 
 async function search() {
   if (!query.value.trim()) return
