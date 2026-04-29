@@ -63,7 +63,11 @@
                   {{ $t('comment.noComments') }}
                 </p>
                 <div v-for="c in comments" :key="c.id" class="d-flex gap-2">
-                  <div class="comment-avatar-sm flex-shrink-0">{{ c.userFullName?.[0] || '?' }}</div>
+                  <div class="comment-avatar-sm flex-shrink-0">
+                    <img v-if="c.userProfilePictureUrl" :src="getMediaUrl(c.userProfilePictureUrl)"
+                      class="w-100 h-100 rounded-circle" style="object-fit:cover;" />
+                    <span v-else>{{ c.userFullName?.[0] || '?' }}</span>
+                  </div>
                   <div class="flex-grow-1 min-w-0">
                     <div class="d-flex align-items-center gap-2 mb-1">
                       <span class="fw-semibold small text-light">{{ c.userFullName }}</span>
@@ -74,30 +78,46 @@
                         <i class="bi bi-trash3" style="font-size:.7rem"></i>
                       </button>
                     </div>
-                    <p class="mb-0 small text-light text-break">{{ c.content }}</p>
+                    <img v-if="c.isGif" :src="c.content" class="rounded-2 mt-1" style="max-width:180px;max-height:130px;" />
+                    <p v-else class="mb-0 small text-light text-break" style="white-space:pre-wrap;">{{ c.content }}</p>
                   </div>
                 </div>
               </div>
 
               <!-- Post comment input -->
-              <div class="p-3" style="border-top:1px solid var(--border);">
+              <div class="p-3 position-relative" style="border-top:1px solid var(--border);">
                 <div v-if="auth.isLoggedIn" class="d-flex gap-2 align-items-center">
-                  <div class="comment-avatar-sm flex-shrink-0">{{ userInitials }}</div>
-                  <div class="input-group input-group-sm">
+                  <div class="comment-avatar-sm flex-shrink-0">
+                    <img v-if="auth.user?.profilePictureUrl" :src="getMediaUrl(auth.user.profilePictureUrl)"
+                      class="w-100 h-100 rounded-circle" style="object-fit:cover;" />
+                    <span v-else>{{ userInitials }}</span>
+                  </div>
+                  <div class="input-group input-group-sm flex-grow-1">
                     <input type="text" class="form-control"
                       :placeholder="$t('comment.placeholder')"
                       v-model="newComment"
                       @keyup.enter="postComment"
                       maxlength="1000" />
+                    <button class="btn btn-sm px-2" style="background:var(--bg3);border:1px solid var(--border2);color:var(--muted);"
+                      type="button" @click.stop="toggleEmoji" title="Emoji">😊</button>
+                    <button class="btn btn-sm px-2" style="background:var(--bg3);border:1px solid var(--border2);color:var(--gold);font-weight:700;font-size:.7rem;"
+                      type="button" @click.stop="toggleGif" title="GIF">GIF</button>
                     <button class="btn btn-sm px-2" style="background:var(--gold);color:#000;border:none;"
-                      @click="postComment"
-                      :disabled="!newComment.trim() || posting">
+                      @click="postComment" :disabled="!newComment.trim() || posting">
                       <span v-if="posting" class="spinner-border spinner-border-sm"></span>
                       <i v-else class="bi bi-send-fill"></i>
                     </button>
                   </div>
                 </div>
-                <p v-else class="text-muted small mb-0 text-center">
+                <!-- Emoji picker -->
+                <div v-if="showEmoji" class="picker-popup-modal" v-click-outside="closeEmoji">
+                  <EmojiPicker @select="insertEmoji" />
+                </div>
+                <!-- GIF picker -->
+                <div v-if="showGif" class="picker-popup-modal" v-click-outside="closeGif">
+                  <GifPicker @select="sendGif" />
+                </div>
+                <p v-if="!auth.isLoggedIn" class="text-muted small mb-0 text-center">
                   <RouterLink to="/login" style="color:var(--gold);" @click="closeModal">
                     {{ $t('comment.loginToComment') }}
                   </RouterLink>
@@ -121,6 +141,9 @@ import relativeTime from 'dayjs/plugin/relativeTime'
 import { videoApi } from '@/api/videos'
 import { commentApi } from '@/api/comments'
 import { useAuthStore } from '@/stores/auth'
+import { getMediaUrl } from '@/utils/media'
+import EmojiPicker from '@/components/comments/EmojiPicker.vue'
+import GifPicker from '@/components/comments/GifPicker.vue'
 
 dayjs.extend(relativeTime)
 
@@ -136,7 +159,37 @@ const loadingComments = ref(false)
 const newComment = ref('')
 const posting = ref(false)
 const commentError = ref('')
+const showEmoji = ref(false)
+const showGif = ref(false)
 let modalInstance = null
+
+function toggleEmoji() { showEmoji.value = !showEmoji.value; showGif.value = false }
+function toggleGif() { showGif.value = !showGif.value; showEmoji.value = false }
+function closeEmoji() { showEmoji.value = false }
+function closeGif() { showGif.value = false }
+function insertEmoji(emoji) { newComment.value += emoji }
+
+async function sendGif(url) {
+  showGif.value = false
+  posting.value = true
+  commentError.value = ''
+  try {
+    const { data } = await commentApi.create({ videoId: props.video.id, content: url, isGif: true })
+    comments.value.unshift(data)
+  } catch (e) {
+    commentError.value = e.response?.data?.error || 'Failed to post GIF.'
+  } finally {
+    posting.value = false
+  }
+}
+
+const vClickOutside = {
+  mounted(el, binding) {
+    el._clickOutside = (e) => { if (!el.contains(e.target)) binding.value(e) }
+    document.addEventListener('click', el._clickOutside)
+  },
+  unmounted(el) { document.removeEventListener('click', el._clickOutside) }
+}
 
 const userInitials = computed(() => {
   const f = auth.user?.firstName?.[0] || ''
@@ -242,5 +295,16 @@ function fromNow(date) {
   display: flex; align-items: center; justify-content: center;
   font-size: .65rem; font-weight: 700; color: #fff;
   flex-shrink: 0;
+  overflow: hidden;
+}
+.picker-popup-modal {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 1060;
+  display: flex;
+  justify-content: flex-end;
+  padding-right: 12px;
 }
 </style>
