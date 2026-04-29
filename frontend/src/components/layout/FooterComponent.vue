@@ -28,6 +28,19 @@
             {{ $t('footer.startToday') }}
           </RouterLink>
         </div>
+
+        <!-- Support -->
+        <div>
+          <h6 class="footer-heading">{{ $t('footer.support') }}</h6>
+          <ul class="footer-links">
+            <li>
+              <a href="mailto:support@videxcr.com">
+                <i class="bi bi-envelope me-1"></i>support@videxcr.com
+              </a>
+            </li>
+          </ul>
+          <p class="footer-price-desc mt-2">{{ $t('footer.supportDesc') }}</p>
+        </div>
       </div>
 
       <div class="footer-bottom">
@@ -57,7 +70,7 @@ const year = new Date().getFullYear()
 }
 .footer-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
   gap: 3rem;
   margin-bottom: 3rem;
 }

@@ -351,5 +351,7 @@ export default {
     pricingDesc: '$40/mes — Todas las funciones incluidas',
     startToday: 'Comenzar hoy',
     taglineShort: 'La plataforma de videovigilancia para negocios.',
+    support: 'Soporte',
+    supportDesc: '¿Preguntas o problemas? Estamos aquí para ayudarte.',
   },
 }

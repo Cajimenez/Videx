@@ -351,5 +351,7 @@ export default {
     pricingDesc: '$40/month — All features included',
     startToday: 'Start Today',
     taglineShort: 'The business video surveillance platform.',
+    support: 'Support',
+    supportDesc: 'Questions or issues? We\'re here to help.',
   },
 }
