@@ -10,9 +10,11 @@
     </div>
     <div class="gif-grid" v-if="gifs.length">
       <img v-for="gif in gifs" :key="gif.id"
-        :src="gif.media_formats?.tinygif?.url || gif.media_formats?.gif?.url"
-        class="gif-item" @click="$emit('select', gif.media_formats?.gif?.url || gif.media_formats?.tinygif?.url)"
-        :alt="gif.title" loading="lazy" />
+        :src="gif.images.fixed_height_small.url"
+        class="gif-item"
+        @click="$emit('select', gif.images.original.url)"
+        :alt="gif.title"
+        loading="lazy" />
     </div>
     <div v-else-if="!loading" class="text-center py-3 text-muted small">
       {{ query ? 'No GIFs found' : 'Type to search GIFs' }}
@@ -20,7 +22,7 @@
     <div v-if="loading" class="text-center py-3">
       <div class="spinner-border spinner-border-sm" style="color:var(--gold);"></div>
     </div>
-    <p class="text-muted mt-1 mb-0" style="font-size:.65rem;text-align:right;">Powered by Tenor</p>
+    <p class="text-muted mt-1 mb-0" style="font-size:.65rem;text-align:right;">Powered by GIPHY</p>
   </div>
 </template>
 
@@ -34,17 +36,17 @@ const gifs = ref([])
 const loading = ref(false)
 let debounceTimer = null
 
-const TENOR_KEY = 'AIzaSyAyimkuYQYF_y7VMHe1iX-BiPwi7NNl-Ns' // Tenor demo key
+const GIPHY_KEY = 'dc6zaTOxFJmzC' // Giphy public beta key
 
 async function search() {
   if (!query.value.trim()) return
   loading.value = true
   try {
     const res = await fetch(
-      `https://tenor.googleapis.com/v2/search?q=${encodeURIComponent(query.value)}&key=${TENOR_KEY}&limit=20&media_filter=tinygif,gif`
+      `https://api.giphy.com/v1/gifs/search?api_key=${GIPHY_KEY}&q=${encodeURIComponent(query.value)}&limit=20&rating=g`
     )
     const data = await res.json()
-    gifs.value = data.results || []
+    gifs.value = data.data || []
   } catch {
     gifs.value = []
   } finally {
@@ -56,10 +58,10 @@ async function loadTrending() {
   loading.value = true
   try {
     const res = await fetch(
-      `https://tenor.googleapis.com/v2/featured?key=${TENOR_KEY}&limit=20&media_filter=tinygif,gif`
+      `https://api.giphy.com/v1/gifs/trending?api_key=${GIPHY_KEY}&limit=20&rating=g`
     )
     const data = await res.json()
-    gifs.value = data.results || []
+    gifs.value = data.data || []
   } catch {
     gifs.value = []
   } finally {
@@ -69,7 +71,7 @@ async function loadTrending() {
 
 function onInput() {
   clearTimeout(debounceTimer)
-  if (!query.value.trim()) { gifs.value = []; return }
+  if (!query.value.trim()) { loadTrending(); return }
   debounceTimer = setTimeout(search, 500)
 }
 
