@@ -5,6 +5,8 @@ public record CommentDto(
     string Content,
     string UserId,
     string UserFullName,
+    string? UserProfilePictureUrl,
     Guid VideoId,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    bool IsGif = false
 );

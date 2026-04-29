@@ -40,17 +40,40 @@
 
           <!-- Post comment form -->
           <div v-if="auth.isLoggedIn" class="d-flex gap-3 mb-4">
-            <div class="comment-avatar">{{ userInitials }}</div>
-            <div class="flex-grow-1">
+            <!-- User avatar -->
+            <div class="comment-avatar flex-shrink-0" style="width:36px;height:36px;">
+              <img v-if="auth.user?.profilePictureUrl" :src="getMediaUrl(auth.user.profilePictureUrl)"
+                class="w-100 h-100 rounded-circle" style="object-fit:cover;" />
+              <span v-else>{{ userInitials }}</span>
+            </div>
+            <div class="flex-grow-1 position-relative">
               <div class="input-group">
                 <input type="text" class="form-control" v-model="newComment"
                   :placeholder="$t('comment.placeholder')"
                   @keyup.enter="postComment"
                   maxlength="1000" />
+                <!-- Emoji button -->
+                <button class="btn" style="background:var(--bg3);border:1px solid var(--border2);color:var(--muted);"
+                  @click.stop="toggleEmoji" type="button" title="Emoji">
+                  😊
+                </button>
+                <!-- GIF button -->
+                <button class="btn" style="background:var(--bg3);border:1px solid var(--border2);color:var(--gold);font-weight:700;font-size:.75rem;"
+                  @click.stop="toggleGif" type="button" title="GIF">
+                  GIF
+                </button>
                 <button class="btn btn-videx-primary" @click="postComment" :disabled="!newComment.trim() || posting">
                   <span v-if="posting" class="spinner-border spinner-border-sm"></span>
                   <i v-else class="bi bi-send-fill"></i>
                 </button>
+              </div>
+              <!-- Emoji picker -->
+              <div v-if="showEmoji" class="picker-popup" v-click-outside="closeEmoji">
+                <EmojiPicker @select="insertEmoji" />
+              </div>
+              <!-- GIF picker -->
+              <div v-if="showGif" class="picker-popup" v-click-outside="closeGif">
+                <GifPicker @select="sendGif" />
               </div>
               <div v-if="commentError" class="text-danger small mt-1">{{ commentError }}</div>
             </div>
@@ -68,7 +91,11 @@
           </div>
           <div v-else class="d-flex flex-column gap-3">
             <div v-for="c in comments" :key="c.id" class="d-flex gap-3">
-              <div class="comment-avatar flex-shrink-0">{{ c.userFullName?.[0] || '?' }}</div>
+              <div class="comment-avatar flex-shrink-0" style="width:36px;height:36px;">
+                <img v-if="c.userProfilePictureUrl" :src="getMediaUrl(c.userProfilePictureUrl)"
+                  class="w-100 h-100 rounded-circle" style="object-fit:cover;" />
+                <span v-else>{{ c.userFullName?.[0] || '?' }}</span>
+              </div>
               <div class="flex-grow-1">
                 <div class="d-flex align-items-center gap-2 mb-1">
                   <span class="fw-semibold small" style="color:#fff;">{{ c.userFullName }}</span>
@@ -79,7 +106,10 @@
                     <i class="bi bi-trash3 small"></i>
                   </button>
                 </div>
-                <p class="mb-0 small">{{ c.content }}</p>
+                <!-- GIF comment -->
+                <img v-if="c.isGif" :src="c.content" class="rounded-2 mt-1" style="max-width:220px;max-height:160px;" />
+                <!-- Text comment -->
+                <p v-else class="mb-0 small" style="white-space:pre-wrap;">{{ c.content }}</p>
               </div>
             </div>
           </div>
@@ -119,6 +149,9 @@ import { useRoute } from 'vue-router'
 import { videoApi } from '@/api/videos'
 import { commentApi } from '@/api/comments'
 import { useAuthStore } from '@/stores/auth'
+import { getMediaUrl } from '@/utils/media'
+import EmojiPicker from '@/components/comments/EmojiPicker.vue'
+import GifPicker from '@/components/comments/GifPicker.vue'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 
@@ -136,6 +169,36 @@ const newComment = ref('')
 const posting = ref(false)
 const commentError = ref('')
 const downloading = ref(false)
+const showEmoji = ref(false)
+const showGif = ref(false)
+
+function toggleEmoji() { showEmoji.value = !showEmoji.value; showGif.value = false }
+function toggleGif() { showGif.value = !showGif.value; showEmoji.value = false }
+function closeEmoji() { showEmoji.value = false }
+function closeGif() { showGif.value = false }
+function insertEmoji(emoji) { newComment.value += emoji }
+async function sendGif(url) {
+  showGif.value = false
+  posting.value = true
+  commentError.value = ''
+  try {
+    const { data } = await commentApi.create({ videoId: route.params.id, content: url, isGif: true })
+    comments.value.unshift(data)
+  } catch (e) {
+    commentError.value = e.response?.data?.error || 'Failed to post GIF.'
+  } finally {
+    posting.value = false
+  }
+}
+
+// Click-outside directive
+const vClickOutside = {
+  mounted(el, binding) {
+    el._clickOutside = (e) => { if (!el.contains(e.target)) binding.value(e) }
+    document.addEventListener('click', el._clickOutside)
+  },
+  unmounted(el) { document.removeEventListener('click', el._clickOutside) }
+}
 
 const userInitials = computed(() => {
   const f = auth.user?.firstName?.[0] || ''
@@ -232,4 +295,10 @@ function fromNow(date) {
 }
 .hover-lift { transition: transform .15s; }
 .hover-lift:hover { transform: translateX(4px); }
+.picker-popup {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 1000;
+}
 </style>

@@ -53,7 +53,8 @@ public class CommentService : ICommentService
 
         var comment = new Comment
         {
-            Content  = dto.Content.Trim(),
+            Content  = dto.IsGif ? dto.Content : dto.Content.Trim(),
+            IsGif    = dto.IsGif,
             UserId   = userId,
             VideoId  = dto.VideoId
         };

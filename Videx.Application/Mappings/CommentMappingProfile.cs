@@ -14,8 +14,10 @@ public class CommentMappingProfile : Profile
                 s.Content,
                 s.UserId,
                 s.User != null ? $"{s.User.FirstName} {s.User.LastName}".Trim() : "Unknown",
+                s.User != null ? s.User.ProfilePictureUrl : null,
                 s.VideoId,
-                s.CreatedAt
+                s.CreatedAt,
+                s.IsGif
             ));
     }
 }
