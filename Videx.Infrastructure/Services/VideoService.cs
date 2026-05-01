@@ -170,4 +170,41 @@ public class VideoService : IVideoService
         await IncrementViewCountAsync(id, ct);
         return Result<string>.Success(_storage.GetPublicUrl(video.StoragePath));
     }
+
+    public async Task<Result<VideoDto>> RegisterFromStorageAsync(RegisterVideoDto dto, string ownerId, CancellationToken ct = default)
+    {
+        var business = await _uow.Repository<Business>().GetByIdAsync(dto.BusinessId, ct);
+        if (business == null) return Result<VideoDto>.Failure("Business not found.");
+        if (business.OwnerId != ownerId) return Result<VideoDto>.Failure("Unauthorized.");
+
+        // Verify subscription or trial
+        var hasSubscription = await _subscriptionService.HasActiveSubscriptionAsync(dto.BusinessId, ct);
+        var isTrialActive = business.TrialEndsAt.HasValue && business.TrialEndsAt.Value > DateTime.UtcNow;
+        if (!hasSubscription && !isTrialActive)
+            return Result<VideoDto>.Failure("An active subscription or free trial is required.");
+
+        // Prevent duplicate registration of the same file
+        var exists = await _uow.Repository<Video>().Query()
+            .AnyAsync(v => v.StoragePath == dto.StoragePath, ct);
+        if (exists) return Result<VideoDto>.Failure("A video with this storage path already exists.");
+
+        var video = new Video
+        {
+            Title         = dto.Title,
+            Description   = dto.Description,
+            FileName      = dto.FileName,
+            StoragePath   = dto.StoragePath,
+            FileSizeBytes = dto.FileSizeBytes,
+            DurationSeconds = dto.DurationSeconds,
+            ContentType   = dto.ContentType,
+            RecordedAt    = dto.RecordedAt,
+            BusinessId    = dto.BusinessId,
+            StoreLocationId = dto.StoreLocationId,
+            Status        = VideoStatus.Active
+        };
+
+        await _uow.Repository<Video>().AddAsync(video, ct);
+        await _uow.SaveChangesAsync(ct);
+        return await GetByIdAsync(video.Id, ct);
+    }
 }

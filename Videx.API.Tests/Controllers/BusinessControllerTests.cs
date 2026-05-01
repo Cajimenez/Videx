@@ -72,7 +72,8 @@ public class BusinessControllerTests
         // Arrange
         var dto = new CreateBusinessDto("Test Biz", "Desc", "Restaurant", null, null, null);
         var bizDto = new BusinessDto(Guid.NewGuid(), "Test Biz", "Desc", "Restaurant",
-            null, null, null, null, true, false, "user-id-123", 0, 0, DateTime.UtcNow);
+            null, null, null, null, true, false, "user-id-123", 0, 0, DateTime.UtcNow,
+            null, null, false);
 
         _bizServiceMock.Setup(s => s.CreateAsync(dto, "user-id-123", default))
             .ReturnsAsync(Result<BusinessDto>.Success(bizDto));

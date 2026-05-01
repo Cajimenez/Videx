@@ -140,8 +140,13 @@ public class VideoUploadSubscriptionTests
         var subRepoMock = new Mock<IRepository<Subscription>>();
         subRepoMock.Setup(r => r.Query()).Returns(subscriptions.AsQueryable().BuildMock());
 
+        // Required: Business repo for trial check
+        var bizRepoMock = new Mock<IRepository<Business>>();
+        bizRepoMock.Setup(r => r.Query()).Returns(new List<Business>().AsQueryable().BuildMock());
+
         _uowMock.Setup(u => u.Repository<Video>()).Returns(videoRepoMock.Object);
         _uowMock.Setup(u => u.Repository<Subscription>()).Returns(subRepoMock.Object);
+        _uowMock.Setup(u => u.Repository<Business>()).Returns(bizRepoMock.Object);
 
         // Act
         var result = await _service.GetFilteredAsync(new VideoFilterDto());
@@ -181,8 +186,13 @@ public class VideoUploadSubscriptionTests
         var subRepoMock = new Mock<IRepository<Subscription>>();
         subRepoMock.Setup(r => r.Query()).Returns(subscriptions.AsQueryable().BuildMock());
 
+        // Required: Business repo for trial check
+        var bizRepoMock = new Mock<IRepository<Business>>();
+        bizRepoMock.Setup(r => r.Query()).Returns(new List<Business>().AsQueryable().BuildMock());
+
         _uowMock.Setup(u => u.Repository<Video>()).Returns(videoRepoMock.Object);
         _uowMock.Setup(u => u.Repository<Subscription>()).Returns(subRepoMock.Object);
+        _uowMock.Setup(u => u.Repository<Business>()).Returns(bizRepoMock.Object);
 
         // Act
         var result = await _service.GetFilteredAsync(new VideoFilterDto());

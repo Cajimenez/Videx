@@ -81,4 +81,17 @@ public class VideoController : ControllerBase
         if (!result.IsSuccess) return BadRequest(new { error = result.Error });
         return NoContent();
     }
+
+    /// <summary>
+    /// Registers a video that was already uploaded directly to R2 by the Hetzner watcher script.
+    /// No file upload needed — just metadata + the R2 storage path.
+    /// </summary>
+    [HttpPost("register")]
+    [Authorize(Roles = UserRole.BusinessOwner)]
+    public async Task<IActionResult> RegisterFromStorage([FromBody] RegisterVideoDto dto, CancellationToken ct)
+    {
+        var result = await _videoService.RegisterFromStorageAsync(dto, UserId, ct);
+        if (!result.IsSuccess) return BadRequest(new { errors = result.Errors });
+        return CreatedAtAction(nameof(GetById), new { id = result.Value!.Id }, result.Value);
+    }
 }

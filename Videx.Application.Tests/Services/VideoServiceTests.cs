@@ -82,9 +82,14 @@ public class VideoServiceTests
         var subRepoMock = new Mock<IRepository<Subscription>>();
         subRepoMock.Setup(r => r.Query()).Returns(mockSubQueryable);
 
+        // Required: Business repo for trial check
+        var bizRepoMock = new Mock<IRepository<Business>>();
+        bizRepoMock.Setup(r => r.Query()).Returns(new List<Business>().AsQueryable().BuildMock());
+
         _repoMock.Setup(r => r.Query()).Returns(mockVideoQueryable);
         _uowMock.Setup(u => u.Repository<Video>()).Returns(_repoMock.Object);
         _uowMock.Setup(u => u.Repository<Subscription>()).Returns(subRepoMock.Object);
+        _uowMock.Setup(u => u.Repository<Business>()).Returns(bizRepoMock.Object);
 
         var filter = new VideoFilterDto();
 

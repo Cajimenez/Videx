@@ -14,4 +14,5 @@ public interface IVideoService
     Task<Result> DeleteAsync(Guid id, string ownerId, CancellationToken ct = default);
     Task<Result> IncrementViewCountAsync(Guid id, CancellationToken ct = default);
     Task<Result<string>> GetVideoStreamUrlAsync(Guid id, CancellationToken ct = default);
+    Task<Result<VideoDto>> RegisterFromStorageAsync(RegisterVideoDto dto, string ownerId, CancellationToken ct = default);
 }
