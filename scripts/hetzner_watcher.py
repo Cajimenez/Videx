@@ -204,16 +204,109 @@ def process_file(local_path):
     register_video(r2_key, file_name, file_size, recorded_at, content_type)
 
 
+# ── Already-uploaded tracking ─────────────────────────────────────────────────
+# Keeps track of local paths already processed in this session to avoid
+# processing a file twice (once during scan, once when watchdog fires).
+
+_processed = set()
+
+
+def already_processed(local_path):
+    return local_path in _processed
+
+
+def mark_processed(local_path):
+    _processed.add(local_path)
+
+
+# ── Scan existing files ───────────────────────────────────────────────────────
+
+def scan_existing():
+    """
+    Walks WATCH_PATH and uploads every video file that is not yet in R2.
+    Skips files that are still being written (size still changing).
+    """
+    log.info("=== Scanning existing files ===")
+    r2 = get_r2_client()
+
+    found = []
+    for root, _, files in os.walk(WATCH_PATH):
+        for fname in files:
+            ext = Path(fname).suffix.lower()
+            if ext in VIDEO_EXTENSIONS:
+                found.append(os.path.join(root, fname))
+
+    if not found:
+        log.info("  No existing video files found.\n")
+        return
+
+    log.info(f"  Found {len(found)} video file(s). Checking which are missing from R2...")
+
+    skipped = 0
+    uploaded = 0
+    failed = 0
+
+    for local_path in found:
+        file_name = os.path.basename(local_path)
+
+        # Build a deterministic R2 key based on the relative path so we can
+        # check existence without storing a separate state file.
+        rel = os.path.relpath(local_path, WATCH_PATH).replace("\\", "/")
+        r2_key = f"{R2_FOLDER}/existing/{rel}"
+
+        try:
+            r2.head_object(Bucket=R2_BUCKET, Key=r2_key)
+            log.info(f"  [skip] {file_name} — already in R2")
+            mark_processed(local_path)
+            skipped += 1
+            continue
+        except Exception:
+            pass  # not in R2 yet → upload it
+
+        log.info(f"  [upload] {file_name}")
+
+        # Make sure file is not still being written
+        if not is_file_stable(local_path):
+            log.warning(f"  File still being written, skipping: {file_name}")
+            failed += 1
+            continue
+
+        file_size = os.path.getsize(local_path)
+        ext = Path(file_name).suffix.lower()
+        content_type = "video/mp4" if ext == ".mp4" else "video/x-matroska"
+
+        try:
+            with open(local_path, "rb") as f:
+                r2.put_object(
+                    Bucket=R2_BUCKET,
+                    Key=r2_key,
+                    Body=f,
+                    ContentType=content_type,
+                )
+            log.info(f"  ✓ Uploaded to R2: {r2_key}")
+        except Exception as e:
+            log.error(f"  ✗ R2 upload failed for {file_name}: {e}")
+            failed += 1
+            continue
+
+        recorded_at = datetime.fromtimestamp(os.path.getmtime(local_path), tz=timezone.utc)
+        register_video(r2_key, file_name, file_size, recorded_at, content_type)
+        mark_processed(local_path)
+        uploaded += 1
+
+    log.info(f"=== Scan complete: {uploaded} uploaded, {skipped} skipped, {failed} failed ===\n")
+
+
 # ── Watchdog handler ──────────────────────────────────────────────────────────
 
 class VideoHandler(FileSystemEventHandler):
     def on_created(self, event):
-        if not event.is_directory:
+        if not event.is_directory and not already_processed(event.src_path):
             process_file(event.src_path)
 
     def on_moved(self, event):
         # Some cameras write to a temp file then rename it
-        if not event.is_directory:
+        if not event.is_directory and not already_processed(event.dest_path):
             process_file(event.dest_path)
 
 
@@ -229,7 +322,12 @@ def main():
     log.info(f"  Business: {BUSINESS_ID}")
     log.info(f"  Location: {LOCATION_ID or 'None'}")
     log.info(f"  R2 bucket: {R2_BUCKET} / {R2_FOLDER}")
+    log.info("")
 
+    # Step 1 — process files already on disk before we start watching
+    scan_existing()
+
+    # Step 2 — keep watching for new files
     observer = Observer()
     observer.schedule(VideoHandler(), WATCH_PATH, recursive=True)
     observer.start()
