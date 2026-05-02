@@ -52,10 +52,13 @@ VIDEX_API_URL   = "https://videx-production.up.railway.app/api/v1"
 VIDEX_EMAIL     = "YOUR_BUSINESS_OWNER_EMAIL"
 VIDEX_PASSWORD  = "YOUR_BUSINESS_OWNER_PASSWORD"
 
-# The business and location these videos belong to (get the IDs from the Videx dashboard URL)
+# The business, location and zone these videos belong to
+# Get the IDs from the Videx dashboard URL or API responses.
 BUSINESS_ID     = "YOUR_BUSINESS_ID"       # e.g. "61a37304-d824-4eb8-b335-30415be6794b"
 LOCATION_ID     = "YOUR_LOCATION_ID"       # e.g. "abc12345-..." — set to None if no specific location
                                             # LOCATION_ID = None
+ZONE_ID         = "YOUR_ZONE_ID"           # e.g. "d7e8f901-..." — the camera zone (required if location set)
+                                            # ZONE_ID = None
 
 # R2 folder where videos will be stored (no trailing slash)
 R2_FOLDER       = f"videos/{BUSINESS_ID}"
@@ -116,6 +119,7 @@ def register_video(storage_path, file_name, file_size, recorded_at, content_type
     payload = {
         "businessId":     BUSINESS_ID,
         "storeLocationId": LOCATION_ID,
+        "zoneId":         ZONE_ID,
         "storagePath":    storage_path,
         "fileName":       file_name,
         "title":          title,
@@ -321,6 +325,7 @@ def main():
     log.info(f"  Watching: {WATCH_PATH}")
     log.info(f"  Business: {BUSINESS_ID}")
     log.info(f"  Location: {LOCATION_ID or 'None'}")
+    log.info(f"  Zone:     {ZONE_ID or 'None'}")
     log.info(f"  R2 bucket: {R2_BUCKET} / {R2_FOLDER}")
     log.info("")
 

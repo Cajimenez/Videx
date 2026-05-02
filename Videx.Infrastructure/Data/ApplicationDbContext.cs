@@ -10,6 +10,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
     public DbSet<Business> Businesses => Set<Business>();
     public DbSet<StoreLocation> StoreLocations => Set<StoreLocation>();
+    public DbSet<Zone> Zones => Set<Zone>();
     public DbSet<Video> Videos => Set<Video>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<Payment> Payments => Set<Payment>();
@@ -42,6 +43,17 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.HasQueryFilter(x => !x.IsDeleted);
         });
 
+        // Zone
+        builder.Entity<Zone>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).IsRequired().HasMaxLength(200);
+            e.Property(x => x.Description).HasMaxLength(1000);
+            e.HasOne(x => x.StoreLocation).WithMany(x => x.Zones)
+                .HasForeignKey(x => x.StoreLocationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => !x.IsDeleted);
+        });
+
         // Video
         builder.Entity<Video>(e =>
         {
@@ -52,6 +64,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
                 .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.StoreLocation).WithMany(x => x.Videos)
                 .HasForeignKey(x => x.StoreLocationId).OnDelete(DeleteBehavior.ClientSetNull);
+            e.HasOne(x => x.Zone).WithMany(x => x.Videos)
+                .HasForeignKey(x => x.ZoneId).OnDelete(DeleteBehavior.ClientSetNull);
             e.HasQueryFilter(x => !x.IsDeleted);
         });
 

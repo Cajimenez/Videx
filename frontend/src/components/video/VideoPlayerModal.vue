@@ -40,6 +40,7 @@
               <div class="mt-2 small text-muted d-flex flex-wrap gap-3" v-if="video && !loading">
                 <span><i class="bi bi-building me-1"></i>{{ video.businessName }}</span>
                 <span v-if="video.storeLocationName"><i class="bi bi-geo-alt me-1"></i>{{ video.storeLocationName }}</span>
+                <span v-if="video.zoneName"><i class="bi bi-camera-video me-1"></i>{{ video.zoneName }}</span>
                 <span><i class="bi bi-calendar3 me-1"></i>{{ formatDate(video.recordedAt) }}</span>
                 <span><i class="bi bi-eye me-1"></i>{{ video.viewCount?.toLocaleString() }}</span>
               </div>

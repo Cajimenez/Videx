@@ -7,6 +7,7 @@ namespace Videx.Application.DTOs.Video;
 public record RegisterVideoDto(
     Guid BusinessId,
     Guid? StoreLocationId,
+    Guid? ZoneId,
     string StoragePath,
     string FileName,
     string Title,

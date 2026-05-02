@@ -5,5 +5,6 @@ public record UploadVideoDto(
     string? Description,
     Guid BusinessId,
     Guid? StoreLocationId,
+    Guid? ZoneId,
     DateTime RecordedAt
 );

@@ -20,7 +20,8 @@
 
     <div v-else class="row g-3">
       <div class="col-md-6 col-lg-4" v-for="loc in locations" :key="loc.id">
-        <div class="videx-card p-4 h-100">
+        <div class="videx-card p-4 h-100 d-flex flex-column">
+          <!-- Location header -->
           <div class="d-flex justify-content-between align-items-start mb-2">
             <div>
               <h6 class="fw-bold mb-0" style="color:#fff;">{{ loc.name }}</h6>
@@ -37,12 +38,48 @@
           </div>
           <p class="text-muted small mb-1"><i class="bi bi-geo-alt me-1"></i>{{ loc.address }}</p>
           <p class="text-muted small mb-0">{{ loc.city }}, {{ loc.state }} {{ loc.postalCode }}</p>
-          <p class="text-muted small mb-0">{{ loc.country }}</p>
+          <p class="text-muted small mb-3">{{ loc.country }}</p>
+
+          <!-- Zones section -->
+          <div class="mt-auto">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="small fw-semibold" style="color:var(--gold);">
+                <i class="bi bi-camera-video me-1"></i>{{ $t('zone.title') }}
+              </span>
+              <button class="btn btn-sm px-2 py-0"
+                style="background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.25);color:var(--purple2);font-size:.75rem;"
+                @click="openZoneModal(loc.id)">
+                <i class="bi bi-plus"></i> {{ $t('zone.addZone') }}
+              </button>
+            </div>
+            <div v-if="loadingZones[loc.id]" class="text-muted small py-1">
+              <div class="spinner-border spinner-border-sm me-1"></div>{{ $t('common.loading') }}
+            </div>
+            <div v-else-if="!zonesByLocation[loc.id] || zonesByLocation[loc.id].length === 0"
+              class="text-muted small fst-italic">{{ $t('zone.noZones') }}</div>
+            <ul v-else class="list-unstyled mb-0 d-flex flex-column gap-1">
+              <li v-for="z in zonesByLocation[loc.id]" :key="z.id"
+                class="d-flex justify-content-between align-items-center px-2 py-1 rounded"
+                style="background:rgba(255,255,255,.04);">
+                <span class="small" style="color:var(--text);">
+                  <i class="bi bi-camera-video me-1" style="color:var(--muted);"></i>{{ z.name }}
+                </span>
+                <div class="d-flex gap-1">
+                  <button class="btn btn-sm py-0 px-1 loc-btn-edit" @click="openZoneModal(loc.id, z)" :title="$t('zone.editZone')">
+                    <i class="bi bi-pencil" style="font-size:.65rem;"></i>
+                  </button>
+                  <button class="btn btn-sm py-0 px-1 loc-btn-delete" @click="deleteZone(loc.id, z.id)" :title="$t('zone.delete')">
+                    <i class="bi bi-trash" style="font-size:.65rem;"></i>
+                  </button>
+                </div>
+              </li>
+            </ul>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- Modal -->
+    <!-- Location Modal -->
     <div class="modal fade" id="locationModal" tabindex="-1" ref="modalRef">
       <div class="modal-dialog">
         <div class="modal-content">
@@ -90,6 +127,39 @@
         </div>
       </div>
     </div>
+
+    <!-- Zone Modal -->
+    <div class="modal fade" id="zoneModal" tabindex="-1" ref="zoneModalRef">
+      <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+          <div class="modal-header border-0 pb-0">
+            <h5 class="modal-title fw-bold" style="color:#fff;">{{ editingZone ? $t('zone.editZone') : $t('zone.addZone') }}</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <form @submit.prevent="saveZone">
+            <div class="modal-body">
+              <div class="mb-3">
+                <label class="form-label fw-semibold">{{ $t('zone.name') }} *</label>
+                <input type="text" class="form-control" v-model="zoneForm.name" required
+                  :placeholder="$t('zone.namePlaceholder')" />
+              </div>
+              <div class="mb-2">
+                <label class="form-label fw-semibold">{{ $t('zone.description') }}</label>
+                <input type="text" class="form-control" v-model="zoneForm.description"
+                  :placeholder="$t('zone.descriptionPlaceholder')" />
+              </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+              <button type="button" class="btn" style="background:var(--bg3);border:1px solid var(--border2);color:var(--muted);" data-bs-dismiss="modal">{{ $t('zone.cancel') }}</button>
+              <button type="submit" class="btn btn-videx-primary px-4" :disabled="savingZone">
+                <span v-if="savingZone" class="spinner-border spinner-border-sm me-1"></span>
+                {{ editingZone ? $t('zone.saveChanges') : $t('zone.addZone') }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -111,6 +181,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { Modal } from 'bootstrap'
 import { useBusinessStore } from '@/stores/business'
 import { locationApi } from '@/api/locations'
+import { zoneApi } from '@/api/zones'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 
@@ -127,6 +198,16 @@ let modalInstance = null
 
 const form = reactive({ name: '', address: '', city: '', state: '', country: '', postalCode: '' })
 
+// Zones state
+const zonesByLocation = reactive({})
+const loadingZones = reactive({})
+const zoneModalRef = ref(null)
+const savingZone = ref(false)
+const editingZone = ref(null)
+const activeLocationId = ref(null)
+let zoneModalInstance = null
+const zoneForm = reactive({ name: '', description: '' })
+
 onMounted(async () => {
   await bizStore.fetchMy()
   if (myBusiness.value) {
@@ -139,6 +220,22 @@ async function loadLocations() {
   if (!bizId.value) return
   const { data } = await locationApi.getByBusiness(bizId.value)
   locations.value = data
+  // Load zones for each location
+  for (const loc of data) {
+    await loadZones(loc.id)
+  }
+}
+
+async function loadZones(locationId) {
+  loadingZones[locationId] = true
+  try {
+    const { data } = await zoneApi.getByLocation(locationId)
+    zonesByLocation[locationId] = data
+  } catch {
+    zonesByLocation[locationId] = []
+  } finally {
+    loadingZones[locationId] = false
+  }
 }
 
 function openModal(loc = null) {
@@ -176,6 +273,49 @@ async function deleteLocation(id) {
     await loadLocations()
   } catch (e) {
     alert(t('location.failedToDelete'))
+  }
+}
+
+// ── Zone management ──────────────────────────────────────────────────────────
+
+function openZoneModal(locationId, zone = null) {
+  activeLocationId.value = locationId
+  editingZone.value = zone
+  if (zone) {
+    zoneForm.name = zone.name
+    zoneForm.description = zone.description || ''
+  } else {
+    zoneForm.name = ''
+    zoneForm.description = ''
+  }
+  if (!zoneModalInstance) zoneModalInstance = new Modal(zoneModalRef.value)
+  zoneModalInstance.show()
+}
+
+async function saveZone() {
+  savingZone.value = true
+  try {
+    if (editingZone.value) {
+      await zoneApi.update(activeLocationId.value, editingZone.value.id, zoneForm)
+    } else {
+      await zoneApi.create(activeLocationId.value, zoneForm)
+    }
+    zoneModalInstance.hide()
+    await loadZones(activeLocationId.value)
+  } catch (e) {
+    alert(e.response?.data?.errors?.[0] || t('zone.failedToSave'))
+  } finally {
+    savingZone.value = false
+  }
+}
+
+async function deleteZone(locationId, zoneId) {
+  if (!confirm(t('zone.confirmDelete'))) return
+  try {
+    await zoneApi.delete(locationId, zoneId)
+    await loadZones(locationId)
+  } catch (e) {
+    alert(t('zone.failedToDelete'))
   }
 }
 </script>

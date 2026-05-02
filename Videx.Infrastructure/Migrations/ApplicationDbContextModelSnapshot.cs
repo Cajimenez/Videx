@@ -582,13 +582,55 @@ namespace Videx.Infrastructure.Migrations
                     b.Property<long>("ViewCount")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("ZoneId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BusinessId");
 
                     b.HasIndex("StoreLocationId");
 
+                    b.HasIndex("ZoneId");
+
                     b.ToTable("Videos");
+                });
+
+            modelBuilder.Entity("Videx.Domain.Entities.Zone", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("StoreLocationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StoreLocationId");
+
+                    b.ToTable("Zones");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -725,7 +767,24 @@ namespace Videx.Infrastructure.Migrations
                         .WithMany("Videos")
                         .HasForeignKey("StoreLocationId");
 
+                    b.HasOne("Videx.Domain.Entities.Zone", "Zone")
+                        .WithMany("Videos")
+                        .HasForeignKey("ZoneId");
+
                     b.Navigation("Business");
+
+                    b.Navigation("StoreLocation");
+
+                    b.Navigation("Zone");
+                });
+
+            modelBuilder.Entity("Videx.Domain.Entities.Zone", b =>
+                {
+                    b.HasOne("Videx.Domain.Entities.StoreLocation", "StoreLocation")
+                        .WithMany("Zones")
+                        .HasForeignKey("StoreLocationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("StoreLocation");
                 });
@@ -751,6 +810,8 @@ namespace Videx.Infrastructure.Migrations
             modelBuilder.Entity("Videx.Domain.Entities.StoreLocation", b =>
                 {
                     b.Navigation("Videos");
+
+                    b.Navigation("Zones");
                 });
 
             modelBuilder.Entity("Videx.Domain.Entities.Subscription", b =>
@@ -761,6 +822,11 @@ namespace Videx.Infrastructure.Migrations
             modelBuilder.Entity("Videx.Domain.Entities.Video", b =>
                 {
                     b.Navigation("Comments");
+                });
+
+            modelBuilder.Entity("Videx.Domain.Entities.Zone", b =>
+                {
+                    b.Navigation("Videos");
                 });
 #pragma warning restore 612, 618
         }

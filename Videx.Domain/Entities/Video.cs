@@ -23,5 +23,8 @@ public class Video : BaseEntity
     public Guid? StoreLocationId { get; set; }
     public StoreLocation? StoreLocation { get; set; }
 
+    public Guid? ZoneId { get; set; }
+    public Zone? Zone { get; set; }
+
     public ICollection<Comment> Comments { get; set; } = new List<Comment>();
 }

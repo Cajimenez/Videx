@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IBusinessService, BusinessService>();
         services.AddScoped<IStoreLocationService, StoreLocationService>();
+        services.AddScoped<IZoneService, ZoneService>();
         services.AddScoped<IVideoService, VideoService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
         // Storage — switch via Storage:Provider in config ("Local" | "R2" | "AzureBlob")

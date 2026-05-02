@@ -30,6 +30,7 @@ public class VideoService : IVideoService
         var video = await _uow.Repository<Video>().Query()
             .Include(v => v.Business)
             .Include(v => v.StoreLocation)
+            .Include(v => v.Zone)
             .FirstOrDefaultAsync(v => v.Id == id, ct);
         if (video == null) return Result<VideoDto>.Failure("Video not found.");
         return Result<VideoDto>.Success(_mapper.Map<VideoDto>(video));
@@ -54,10 +55,12 @@ public class VideoService : IVideoService
         var query = _uow.Repository<Video>().Query()
             .Include(v => v.Business)
             .Include(v => v.StoreLocation)
+            .Include(v => v.Zone)
             .Where(v => v.Status == VideoStatus.Active && visibleBusinessIds.Contains(v.BusinessId));
 
         if (filter.BusinessId.HasValue) query = query.Where(v => v.BusinessId == filter.BusinessId.Value);
         if (filter.StoreLocationId.HasValue) query = query.Where(v => v.StoreLocationId == filter.StoreLocationId.Value);
+        if (filter.ZoneId.HasValue) query = query.Where(v => v.ZoneId == filter.ZoneId.Value);
         if (!string.IsNullOrWhiteSpace(filter.City)) query = query.Where(v => v.StoreLocation != null && v.StoreLocation.City == filter.City);
         if (filter.DateFrom.HasValue) query = query.Where(v => v.RecordedAt >= filter.DateFrom.Value);
         if (filter.DateTo.HasValue) query = query.Where(v => v.RecordedAt <= filter.DateTo.Value);
@@ -79,6 +82,7 @@ public class VideoService : IVideoService
         var videos = await _uow.Repository<Video>().Query()
             .Include(v => v.Business)
             .Include(v => v.StoreLocation)
+            .Include(v => v.Zone)
             .Where(v => v.BusinessId == businessId)
             .OrderByDescending(v => v.RecordedAt)
             .ToListAsync(ct);
@@ -97,6 +101,15 @@ public class VideoService : IVideoService
         if (!hasSubscription && !isTrialActive)
             return Result<VideoDto>.Failure("An active subscription or free trial is required to upload videos.");
 
+        // Validate zone belongs to the given location
+        if (dto.ZoneId.HasValue)
+        {
+            var zone = await _uow.Repository<Zone>().GetByIdAsync(dto.ZoneId.Value, ct);
+            if (zone == null) return Result<VideoDto>.Failure("Zone not found.");
+            if (zone.StoreLocationId != dto.StoreLocationId)
+                return Result<VideoDto>.Failure("Zone does not belong to the specified store location.");
+        }
+
         var storagePath = await _storage.UploadVideoAsync(file, $"videos/{dto.BusinessId}", ct);
 
         var video = new Video
@@ -110,6 +123,7 @@ public class VideoService : IVideoService
             RecordedAt = dto.RecordedAt,
             BusinessId = dto.BusinessId,
             StoreLocationId = dto.StoreLocationId,
+            ZoneId = dto.ZoneId,
             Status = VideoStatus.Active
         };
 
@@ -127,10 +141,20 @@ public class VideoService : IVideoService
         if (video == null) return Result<VideoDto>.Failure("Video not found.");
         if (video.Business.OwnerId != ownerId) return Result<VideoDto>.Failure("Unauthorized.");
 
+        // Validate zone belongs to the given location
+        if (dto.ZoneId.HasValue)
+        {
+            var zone = await _uow.Repository<Zone>().GetByIdAsync(dto.ZoneId.Value, ct);
+            if (zone == null) return Result<VideoDto>.Failure("Zone not found.");
+            if (zone.StoreLocationId != dto.StoreLocationId)
+                return Result<VideoDto>.Failure("Zone does not belong to the specified store location.");
+        }
+
         video.Title = dto.Title;
         video.Description = dto.Description;
         video.RecordedAt = dto.RecordedAt;
         video.StoreLocationId = dto.StoreLocationId;
+        video.ZoneId = dto.ZoneId;
         video.UpdatedAt = DateTime.UtcNow;
 
         await _uow.Repository<Video>().UpdateAsync(video, ct);
@@ -188,6 +212,15 @@ public class VideoService : IVideoService
             .AnyAsync(v => v.StoragePath == dto.StoragePath, ct);
         if (exists) return Result<VideoDto>.Failure("A video with this storage path already exists.");
 
+        // Validate zone belongs to the given location
+        if (dto.ZoneId.HasValue)
+        {
+            var zone = await _uow.Repository<Zone>().GetByIdAsync(dto.ZoneId.Value, ct);
+            if (zone == null) return Result<VideoDto>.Failure("Zone not found.");
+            if (zone.StoreLocationId != dto.StoreLocationId)
+                return Result<VideoDto>.Failure("Zone does not belong to the specified store location.");
+        }
+
         var video = new Video
         {
             Title         = dto.Title,
@@ -200,6 +233,7 @@ public class VideoService : IVideoService
             RecordedAt    = dto.RecordedAt,
             BusinessId    = dto.BusinessId,
             StoreLocationId = dto.StoreLocationId,
+            ZoneId        = dto.ZoneId,
             Status        = VideoStatus.Active
         };
 

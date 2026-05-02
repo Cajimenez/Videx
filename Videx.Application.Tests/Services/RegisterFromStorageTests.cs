@@ -27,7 +27,7 @@ public class RegisterFromStorageTests
     private const string StoragePath = "videos/test-biz/abc123.mp4";
 
     private static RegisterVideoDto MakeDto(Guid bizId, string path = StoragePath) =>
-        new(bizId, null, path, "recording.mp4", "Test Recording",
+        new(bizId, null, null, path, "recording.mp4", "Test Recording",
             null, DateTime.UtcNow, "video/mp4", 50_000_000);
 
     public RegisterFromStorageTests()
@@ -210,7 +210,7 @@ public class RegisterFromStorageTests
 
         var recordedAt = new DateTime(2026, 5, 1, 10, 0, 0, DateTimeKind.Utc);
         var dto = new RegisterVideoDto(
-            _bizId, locationId, "videos/biz/specific.mp4",
+            _bizId, locationId, null, "videos/biz/specific.mp4",
             "specific.mp4", "Match Highlights", "Great game",
             recordedAt, "video/mp4", 200_000_000, 3600);
 

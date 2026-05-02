@@ -18,5 +18,7 @@ public record VideoDto(
     Guid? StoreLocationId,
     string? StoreLocationName,
     string? City,
+    Guid? ZoneId,
+    string? ZoneName,
     DateTime CreatedAt
 );

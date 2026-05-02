@@ -3,6 +3,7 @@ namespace Videx.Application.DTOs.Video;
 public record VideoFilterDto(
     Guid? BusinessId = null,
     Guid? StoreLocationId = null,
+    Guid? ZoneId = null,
     string? City = null,
     DateTime? DateFrom = null,
     DateTime? DateTo = null,

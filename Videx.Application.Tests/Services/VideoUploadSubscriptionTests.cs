@@ -59,7 +59,7 @@ public class VideoUploadSubscriptionTests
         file.Setup(f => f.ContentType).Returns("video/mp4");
         file.Setup(f => f.Length).Returns(1000);
 
-        var dto = new UploadVideoDto("Test Video", null, bizId, null, DateTime.UtcNow);
+        var dto = new UploadVideoDto("Test Video", null, bizId, null, null, DateTime.UtcNow);
 
         // Act
         var result = await _service.UploadAsync(file.Object, dto, ownerId);
@@ -99,7 +99,7 @@ public class VideoUploadSubscriptionTests
         file.Setup(f => f.ContentType).Returns("video/mp4");
         file.Setup(f => f.Length).Returns(1000);
 
-        var dto = new UploadVideoDto("Test Video", null, bizId, null, DateTime.UtcNow);
+        var dto = new UploadVideoDto("Test Video", null, bizId, null, null, DateTime.UtcNow);
 
         // Act
         var result = await _service.UploadAsync(file.Object, dto, ownerId);

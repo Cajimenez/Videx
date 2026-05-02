@@ -26,10 +26,20 @@
       <!-- Location -->
       <div class="col-6 col-md-2">
         <label class="form-label small fw-semibold text-muted">{{ $t('video.filters.locationLabel') }}</label>
-        <select class="form-select" v-model="filters.storeLocationId" @change="emitFilters"
+        <select class="form-select" v-model="filters.storeLocationId" @change="onLocationChange"
           :disabled="!filters.businessId">
           <option value="">{{ $t('video.filters.allLocations') }}</option>
           <option v-for="l in locations" :key="l.id" :value="l.id">{{ l.name }}</option>
+        </select>
+      </div>
+
+      <!-- Zone -->
+      <div class="col-6 col-md-2">
+        <label class="form-label small fw-semibold text-muted">{{ $t('video.filters.zoneLabel') }}</label>
+        <select class="form-select" v-model="filters.zoneId" @change="emitFilters"
+          :disabled="!filters.storeLocationId">
+          <option value="">{{ $t('video.filters.allZones') }}</option>
+          <option v-for="z in zones" :key="z.id" :value="z.id">{{ z.name }}</option>
         </select>
       </div>
 
@@ -68,6 +78,7 @@
 import { reactive, ref, computed, onMounted } from 'vue'
 import { businessApi } from '@/api/businesses'
 import { locationApi } from '@/api/locations'
+import { zoneApi } from '@/api/zones'
 import { useI18n } from 'vue-i18n'
 
 const emit = defineEmits(['filter'])
@@ -75,11 +86,13 @@ const { t } = useI18n()
 
 const businesses = ref([])
 const locations = ref([])
+const zones = ref([])
 
 const filters = reactive({
   searchTerm: '',
   businessId: '',
   storeLocationId: '',
+  zoneId: '',
   dateFrom: '',
   dateTo: '',
 })
@@ -93,11 +106,25 @@ onMounted(async () => {
 
 async function onBusinessChange() {
   filters.storeLocationId = ''
+  filters.zoneId = ''
   locations.value = []
+  zones.value = []
   if (filters.businessId) {
     try {
       const { data } = await locationApi.getByBusiness(filters.businessId)
       locations.value = data
+    } catch { /* silent */ }
+  }
+  emitFilters()
+}
+
+async function onLocationChange() {
+  filters.zoneId = ''
+  zones.value = []
+  if (filters.storeLocationId) {
+    try {
+      const { data } = await zoneApi.getByLocation(filters.storeLocationId)
+      zones.value = data
     } catch { /* silent */ }
   }
   emitFilters()
@@ -114,6 +141,10 @@ const activeChips = computed(() => {
     const loc = locations.value.find(l => l.id === filters.storeLocationId)
     if (loc) chips.push({ key: 'storeLocationId', label: loc.name })
   }
+  if (filters.zoneId) {
+    const zone = zones.value.find(z => z.id === filters.zoneId)
+    if (zone) chips.push({ key: 'zoneId', label: `📷 ${zone.name}` })
+  }
   if (filters.dateFrom) chips.push({ key: 'dateFrom', label: `From ${filters.dateFrom}` })
   if (filters.dateTo) chips.push({ key: 'dateTo', label: `To ${filters.dateTo}` })
   return chips
@@ -123,7 +154,13 @@ function removeFilter(key) {
   filters[key] = ''
   if (key === 'businessId') {
     filters.storeLocationId = ''
+    filters.zoneId = ''
     locations.value = []
+    zones.value = []
+  }
+  if (key === 'storeLocationId') {
+    filters.zoneId = ''
+    zones.value = []
   }
   emitFilters()
 }
@@ -133,6 +170,7 @@ function emitFilters() {
   if (filters.searchTerm) params.searchTerm = filters.searchTerm
   if (filters.businessId) params.businessId = filters.businessId
   if (filters.storeLocationId) params.storeLocationId = filters.storeLocationId
+  if (filters.zoneId) params.zoneId = filters.zoneId
   if (filters.dateFrom) params.dateFrom = filters.dateFrom
   if (filters.dateTo) params.dateTo = filters.dateTo
   emit('filter', params)
@@ -141,6 +179,7 @@ function emitFilters() {
 function clearFilters() {
   Object.keys(filters).forEach(k => filters[k] = '')
   locations.value = []
+  zones.value = []
   emit('filter', {})
 }
 </script>

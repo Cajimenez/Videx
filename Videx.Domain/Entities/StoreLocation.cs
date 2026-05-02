@@ -18,4 +18,5 @@ public class StoreLocation : BaseEntity
 
     // Navigation
     public ICollection<Video> Videos { get; set; } = new List<Video>();
+    public ICollection<Zone> Zones { get; set; } = new List<Zone>();
 }

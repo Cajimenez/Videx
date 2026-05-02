@@ -25,6 +25,8 @@ public class VideoMappingProfile : Profile
                 s.StoreLocationId,
                 s.StoreLocation != null ? s.StoreLocation.Name : null,
                 s.StoreLocation != null ? s.StoreLocation.City : null,
+                s.ZoneId,
+                s.Zone != null ? s.Zone.Name : null,
                 s.CreatedAt
             ));
     }

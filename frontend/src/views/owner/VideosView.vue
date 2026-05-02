@@ -51,11 +51,18 @@
             <input type="text" class="form-control" v-model="uploadForm.title" required
               :placeholder="$t('video.titlePlaceholder')" />
           </div>
-          <div class="col-md-4">
+          <div class="col-md-2">
             <label class="form-label fw-semibold">{{ $t('video.location') }}</label>
-            <select class="form-select" v-model="uploadForm.storeLocationId">
+            <select class="form-select" v-model="uploadForm.storeLocationId" @change="onLocationChange">
               <option value="">{{ $t('video.allLocations') }}</option>
               <option v-for="loc in locations" :key="loc.id" :value="loc.id">{{ loc.name }}</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold">{{ $t('zone.zone') }}</label>
+            <select class="form-select" v-model="uploadForm.zoneId" :disabled="!uploadForm.storeLocationId">
+              <option value="">{{ $t('zone.selectZone') }}</option>
+              <option v-for="z in availableZones" :key="z.id" :value="z.id">{{ z.name }}</option>
             </select>
           </div>
           <div class="col-md-6">
@@ -107,6 +114,7 @@
             <p class="fw-semibold small mb-1 text-truncate" :title="v.title" style="color:#fff;">{{ v.title }}</p>
             <p class="text-muted small mb-1">
               <i class="bi bi-geo-alt me-1"></i>{{ v.storeLocationName || $t('video.allLocationsLabel') }}
+              <span v-if="v.zoneName" class="ms-1"><i class="bi bi-camera-video me-1"></i>{{ v.zoneName }}</span>
             </p>
             <p class="text-muted small mb-2">
               <i class="bi bi-calendar3 me-1"></i>{{ formatDate(v.recordedAt) }}
@@ -137,6 +145,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useBusinessStore } from '@/stores/business'
 import { useVideoStore } from '@/stores/video'
 import { locationApi } from '@/api/locations'
+import { zoneApi } from '@/api/zones'
 import { subscriptionApi } from '@/api/subscriptions'
 import { videoApi } from '@/api/videos'
 import { storeToRefs } from 'pinia'
@@ -155,6 +164,7 @@ const uploadSuccess = ref(false)
 const uploadError = ref('')
 const fileInput = ref(null)
 const locations = ref([])
+const availableZones = ref([])
 const bizId = ref(null)
 const hasSubscription = ref(false)
 const isTrialActive = ref(false)
@@ -165,7 +175,18 @@ const trialDaysLeft = computed(() => {
 })
 const canUpload = computed(() => hasSubscription.value || isTrialActive.value)
 
-const uploadForm = reactive({ title: '', description: '', storeLocationId: '', recordedAt: '' })
+const uploadForm = reactive({ title: '', description: '', storeLocationId: '', zoneId: '', recordedAt: '' })
+
+async function onLocationChange() {
+  uploadForm.zoneId = ''
+  availableZones.value = []
+  if (uploadForm.storeLocationId) {
+    try {
+      const { data } = await zoneApi.getByLocation(uploadForm.storeLocationId)
+      availableZones.value = data
+    } catch { /* silent */ }
+  }
+}
 
 onMounted(async () => {
   await bizStore.fetchMy()
@@ -199,6 +220,7 @@ async function handleUpload() {
     fd.append('description', uploadForm.description || '')
     fd.append('businessId', bizId.value)
     if (uploadForm.storeLocationId) fd.append('storeLocationId', uploadForm.storeLocationId)
+    if (uploadForm.zoneId) fd.append('zoneId', uploadForm.zoneId)
     fd.append('recordedAt', new Date(uploadForm.recordedAt).toISOString())
     await videoStore.upload(fd)
     uploadSuccess.value = true
