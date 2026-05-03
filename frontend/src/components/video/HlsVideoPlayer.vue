@@ -1,0 +1,154 @@
+<template>
+  <video
+    ref="videoEl"
+    v-bind="$attrs"
+    :class="props.class"
+    :style="props.style"
+    @error="onNativeError"
+  >
+    <slot>Your browser does not support video playback.</slot>
+  </video>
+</template>
+
+<script setup>
+/**
+ * HlsVideoPlayer
+ * --------------
+ * Wraps <video> with HLS.js support.
+ *
+ * - If src ends in .m3u8  → use HLS.js (or native HLS on Safari)
+ * - Otherwise              → set src directly on the <video> element
+ *
+ * Props:
+ *   src      {String}  — stream URL (.m3u8 or direct video)
+ *   autoplay {Boolean} — autoplay (default true)
+ *   controls {Boolean} — show controls (default true)
+ *   class    {String}  — CSS classes forwarded to <video>
+ *   style    {String}  — inline styles forwarded to <video>
+ *
+ * Emits:
+ *   error(message) — fired on any playback / HLS error
+ */
+
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+
+// Dynamic import — hls.js is only loaded when first needed (~300 kB saved from initial bundle)
+let HlsLib = null
+async function getHls() {
+  if (!HlsLib) {
+    const mod = await import('hls.js')
+    HlsLib = mod.default
+  }
+  return HlsLib
+}
+
+const props = defineProps({
+  src:      { type: String,  default: null },
+  autoplay: { type: Boolean, default: true },
+  controls: { type: Boolean, default: true },
+  class:    { type: String,  default: '' },
+  style:    { type: [String, Object], default: '' },
+})
+
+const emit = defineEmits(['error'])
+
+const videoEl = ref(null)
+let hls = null
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+
+function isHls(url) {
+  if (!url) return false
+  // strip query string before checking extension
+  return url.split('?')[0].toLowerCase().endsWith('.m3u8')
+}
+
+function destroyHls() {
+  if (hls) {
+    hls.destroy()
+    hls = null
+  }
+}
+
+async function attachSrc(url) {
+  const video = videoEl.value
+  if (!video) return
+
+  destroyHls()
+
+  if (!url) {
+    video.src = ''
+    return
+  }
+
+  if (isHls(url)) {
+    const Hls = await getHls()
+
+    if (Hls.isSupported()) {
+      // Use HLS.js (Chrome, Firefox, Edge, etc.)
+      hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: true,
+        startPosition: -1,
+      })
+      hls.loadSource(url)
+      hls.attachMedia(video)
+
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        if (props.autoplay) video.play().catch(() => {})
+      })
+
+      hls.on(Hls.Events.ERROR, (_event, data) => {
+        if (data.fatal) {
+          switch (data.type) {
+            case Hls.ErrorTypes.NETWORK_ERROR:
+              hls.startLoad()
+              break
+            case Hls.ErrorTypes.MEDIA_ERROR:
+              hls.recoverMediaError()
+              break
+            default:
+              destroyHls()
+              emit('error', 'HLS playback error.')
+          }
+        }
+      })
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      // Native HLS — Safari / iOS
+      video.src = url
+      if (props.autoplay) video.play().catch(() => {})
+    } else {
+      emit('error', 'Your browser does not support HLS playback.')
+    }
+  } else {
+    // Regular video file (MP4, WebM, etc.)
+    video.src = url
+    if (props.autoplay) video.play().catch(() => {})
+  }
+}
+
+// ── lifecycle ────────────────────────────────────────────────────────────────
+
+onMounted(() => {
+  const video = videoEl.value
+  if (video) {
+    video.controls = props.controls
+    video.autoplay = props.autoplay
+  }
+  attachSrc(props.src)
+})
+
+watch(() => props.src, (newSrc) => {
+  attachSrc(newSrc)
+})
+
+onBeforeUnmount(() => {
+  destroyHls()
+})
+
+// ── error from native <video> tag ────────────────────────────────────────────
+
+function onNativeError() {
+  emit('error', 'Failed to load video.')
+}
+</script>

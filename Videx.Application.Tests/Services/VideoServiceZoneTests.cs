@@ -39,7 +39,8 @@ public class VideoServiceZoneTests
     public VideoServiceZoneTests()
     {
         var config = new MapperConfiguration(cfg => cfg.AddProfile<VideoMappingProfile>());
-        _service = new VideoService(_uowMock.Object, config.CreateMapper(), _storageMock.Object, _subscriptionMock.Object);
+        _service = new VideoService(_uowMock.Object, config.CreateMapper(), _storageMock.Object, _subscriptionMock.Object,
+            new Mock<IEmailService>().Object, Microsoft.Extensions.Logging.Abstractions.NullLogger<VideoService>.Instance);
 
         // Active subscription by default
         _subscriptionMock
@@ -58,7 +59,9 @@ public class VideoServiceZoneTests
     {
         var biz = new Business { Id = _bizId, OwnerId = OwnerId };
         var bizRepo = new Mock<IRepository<Business>>();
-        bizRepo.Setup(r => r.GetByIdAsync(_bizId, It.IsAny<CancellationToken>())).ReturnsAsync(biz);
+        // UploadAsync uses Query().Include(b => b.Owner).FirstOrDefaultAsync() — must use BuildMock
+        bizRepo.Setup(r => r.Query())
+               .Returns(new List<Business> { biz }.AsQueryable().BuildMock());
         _uowMock.Setup(u => u.Repository<Business>()).Returns(bizRepo.Object);
     }
 
@@ -78,12 +81,17 @@ public class VideoServiceZoneTests
         return repo;
     }
 
-    private Mock<IFormFile> MakeFile()
+    private static Mock<IFormFile> MakeFile()
     {
+        // MP4 magic: ftyp at offset 4 (bytes 4-7 = 0x66 0x74 0x79 0x70)
+        var bytes = new byte[12];
+        bytes[4] = 0x66; bytes[5] = 0x74; bytes[6] = 0x79; bytes[7] = 0x70;
+
         var f = new Mock<IFormFile>();
         f.Setup(x => x.FileName).Returns("cam.mp4");
         f.Setup(x => x.ContentType).Returns("video/mp4");
         f.Setup(x => x.Length).Returns(10_000_000);
+        f.Setup(x => x.OpenReadStream()).Returns(new MemoryStream(bytes));
         return f;
     }
 

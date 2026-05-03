@@ -42,7 +42,8 @@ public class VideoServiceTests
         _subscriptionMock.Setup(s => s.HasActiveSubscriptionAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
-        _service = new VideoService(_uowMock.Object, _mapper, _storageMock.Object, _subscriptionMock.Object);
+        _service = new VideoService(_uowMock.Object, _mapper, _storageMock.Object, _subscriptionMock.Object,
+            new Mock<IEmailService>().Object, Microsoft.Extensions.Logging.Abstractions.NullLogger<VideoService>.Instance);
     }
 
     [Fact]

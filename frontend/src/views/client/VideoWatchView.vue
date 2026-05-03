@@ -5,7 +5,18 @@
       <div class="col-lg-8">
         <!-- Video player -->
         <div class="bg-black rounded-3 mb-3" style="aspect-ratio:16/9">
-          <video v-if="streamUrl" :src="streamUrl" controls class="w-100 h-100 rounded-3" autoplay></video>
+          <HlsVideoPlayer
+            v-if="streamUrl"
+            :src="streamUrl"
+            :autoplay="true"
+            :controls="true"
+            class="w-100 h-100 rounded-3"
+            @error="onVideoError"
+          />
+          <div v-else-if="videoError" class="w-100 h-100 d-flex flex-column align-items-center justify-content-center gap-2">
+            <i class="bi bi-exclamation-triangle text-warning" style="font-size:2rem;"></i>
+            <p class="text-muted small mb-0">{{ videoError }}</p>
+          </div>
           <div v-else class="w-100 h-100 d-flex align-items-center justify-content-center">
             <div class="spinner-border text-light"></div>
           </div>
@@ -152,6 +163,7 @@ import { useAuthStore } from '@/stores/auth'
 import { getMediaUrl } from '@/utils/media'
 import EmojiPicker from '@/components/comments/EmojiPicker.vue'
 import GifPicker from '@/components/comments/GifPicker.vue'
+import HlsVideoPlayer from '@/components/video/HlsVideoPlayer.vue'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 
@@ -162,6 +174,7 @@ const auth = useAuthStore()
 
 const video = ref(null)
 const streamUrl = ref(null)
+const videoError = ref(null)
 const relatedVideos = ref([])
 const comments = ref([])
 const loadingComments = ref(false)
@@ -277,6 +290,11 @@ async function downloadVideo() {
 
 function formatDate(date) {
   return dayjs(date).format('MMM D, YYYY HH:mm')
+}
+
+function onVideoError(msg) {
+  videoError.value = typeof msg === 'string' ? msg : 'Failed to load video.'
+  streamUrl.value = null
 }
 
 function fromNow(date) {

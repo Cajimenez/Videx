@@ -30,11 +30,16 @@
                 </div>
               </div>
 
-              <!-- Player -->
-              <video v-else-if="streamUrl" :src="streamUrl" controls autoplay
-                class="w-100 rounded" style="max-height:55vh;" @error="onVideoError">
-                {{ $t('video.browserNotSupported') }}
-              </video>
+              <!-- Player (HLS + MP4) -->
+              <HlsVideoPlayer
+                v-else-if="streamUrl"
+                :src="streamUrl"
+                :autoplay="true"
+                :controls="true"
+                class="w-100 rounded"
+                style="max-height:55vh;"
+                @error="onVideoError"
+              />
 
               <!-- Meta -->
               <div class="mt-2 small text-muted d-flex flex-wrap gap-3" v-if="video && !loading">
@@ -145,6 +150,7 @@ import { useAuthStore } from '@/stores/auth'
 import { getMediaUrl } from '@/utils/media'
 import EmojiPicker from '@/components/comments/EmojiPicker.vue'
 import GifPicker from '@/components/comments/GifPicker.vue'
+import HlsVideoPlayer from '@/components/video/HlsVideoPlayer.vue'
 
 dayjs.extend(relativeTime)
 
@@ -266,8 +272,8 @@ function closeModal() {
   modalInstance?.hide()
 }
 
-function onVideoError() {
-  error.value = 'Failed to load video.'
+function onVideoError(msg) {
+  error.value = typeof msg === 'string' ? msg : 'Failed to load video.'
   streamUrl.value = null
 }
 

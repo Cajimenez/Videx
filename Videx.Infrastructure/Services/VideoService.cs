@@ -1,6 +1,7 @@
 using AutoMapper;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Videx.Application.DTOs.Video;
 using Videx.Application.Interfaces.Services;
 using Videx.Domain.Common;
@@ -16,13 +17,128 @@ public class VideoService : IVideoService
     private readonly IMapper _mapper;
     private readonly IFileStorageService _storage;
     private readonly ISubscriptionService _subscriptionService;
+    private readonly IEmailService _email;
+    private readonly ILogger<VideoService> _logger;
 
-    public VideoService(IUnitOfWork uow, IMapper mapper, IFileStorageService storage, ISubscriptionService subscriptionService)
+    private const string SupportEmail = "support@videxcr.com";
+
+    public VideoService(
+        IUnitOfWork uow,
+        IMapper mapper,
+        IFileStorageService storage,
+        ISubscriptionService subscriptionService,
+        IEmailService email,
+        ILogger<VideoService> logger)
     {
         _uow = uow;
         _mapper = mapper;
         _storage = storage;
         _subscriptionService = subscriptionService;
+        _email = email;
+        _logger = logger;
+    }
+
+    // ── Video file validation ────────────────────────────────────────────────
+
+    /// <summary>
+    /// Inspects the first 12 bytes of the file to confirm it is a known video format.
+    /// Supported: MP4/MOV/M4V (ftyp), MKV/WebM, MPEG-TS, AVI, FLV, H.264 NAL.
+    /// </summary>
+    private static (bool ok, string? error) ValidateVideoBytes(IFormFile file)
+    {
+        if (file.Length == 0)
+            return (false, "The file is empty.");
+
+        try
+        {
+            Span<byte> buf = stackalloc byte[12];
+            using var stream = file.OpenReadStream();
+            int read = stream.Read(buf);
+
+            if (read < 4)
+                return (false, "The file is too small to be a valid video.");
+
+            // MP4 / MOV / M4V / ISOBMFF — 'ftyp' at offset 4
+            if (read >= 8 &&
+                buf[4] == 0x66 && buf[5] == 0x74 && buf[6] == 0x79 && buf[7] == 0x70)
+                return (true, null);
+
+            // MKV / WebM — EBML magic
+            if (buf[0] == 0x1A && buf[1] == 0x45 && buf[2] == 0xDF && buf[3] == 0xA3)
+                return (true, null);
+
+            // MPEG-TS — 0x47 sync byte (packets are 188 bytes)
+            if (buf[0] == 0x47)
+                return (true, null);
+
+            // AVI — RIFF header
+            if (buf[0] == 0x52 && buf[1] == 0x49 && buf[2] == 0x46 && buf[3] == 0x46)
+                return (true, null);
+
+            // FLV
+            if (buf[0] == 0x46 && buf[1] == 0x4C && buf[2] == 0x56)
+                return (true, null);
+
+            // Raw H.264 / H.265 NAL unit start code
+            if (buf[0] == 0x00 && buf[1] == 0x00 && buf[2] == 0x00 && buf[3] == 0x01)
+                return (true, null);
+
+            return (false, "The file does not appear to be a valid video (unrecognised format).");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Could not read the file: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Sends a failure notification to the business owner and to support.
+    /// Never throws — errors are only logged.
+    /// </summary>
+    private async Task NotifyCorruptVideoAsync(
+        string ownerEmail,
+        string businessName,
+        string fileName,
+        string reason,
+        CancellationToken ct)
+    {
+        var subject = $"[Videx] Video upload failed — {fileName}";
+        var html = $"""
+            <div style="font-family:sans-serif;max-width:560px;margin:0 auto;">
+              <h2 style="color:#7c3aed;">Video Upload Failed</h2>
+              <p>A video could not be uploaded because the file appears to be corrupted
+                 or in an unsupported format.</p>
+              <table style="border-collapse:collapse;width:100%;">
+                <tr><td style="padding:6px 12px;font-weight:bold;">Business</td>
+                    <td style="padding:6px 12px;">{businessName}</td></tr>
+                <tr style="background:#f5f5f5;">
+                    <td style="padding:6px 12px;font-weight:bold;">File</td>
+                    <td style="padding:6px 12px;">{fileName}</td></tr>
+                <tr><td style="padding:6px 12px;font-weight:bold;">Reason</td>
+                    <td style="padding:6px 12px;">{reason}</td></tr>
+              </table>
+              <p style="margin-top:20px;">Please check the original file and try uploading again.
+                 If the problem persists contact <a href="mailto:{SupportEmail}">{SupportEmail}</a>.</p>
+            </div>
+            """;
+
+        try
+        {
+            await _email.SendAsync(ownerEmail, subject, html, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to send corrupt-video notification to owner {Email}", ownerEmail);
+        }
+
+        try
+        {
+            await _email.SendAsync(SupportEmail, $"[ALERT] {subject}", html, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to send corrupt-video notification to support");
+        }
     }
 
     public async Task<Result<VideoDto>> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -91,7 +207,10 @@ public class VideoService : IVideoService
 
     public async Task<Result<VideoDto>> UploadAsync(IFormFile file, UploadVideoDto dto, string ownerId, CancellationToken ct = default)
     {
-        var business = await _uow.Repository<Business>().GetByIdAsync(dto.BusinessId, ct);
+        // Load business with owner so we have the email for notifications
+        var business = await _uow.Repository<Business>().Query()
+            .Include(b => b.Owner)
+            .FirstOrDefaultAsync(b => b.Id == dto.BusinessId, ct);
         if (business == null) return Result<VideoDto>.Failure("Business not found.");
         if (business.OwnerId != ownerId) return Result<VideoDto>.Failure("Unauthorized.");
 
@@ -100,6 +219,20 @@ public class VideoService : IVideoService
         var isTrialActive = business.TrialEndsAt.HasValue && business.TrialEndsAt.Value > DateTime.UtcNow;
         if (!hasSubscription && !isTrialActive)
             return Result<VideoDto>.Failure("An active subscription or free trial is required to upload videos.");
+
+        // ── Validate video file integrity (after auth, before upload) ────────
+        var (validFile, fileError) = ValidateVideoBytes(file);
+        if (!validFile)
+        {
+            _logger.LogWarning("Rejected corrupt/invalid video '{File}' for business {Biz}: {Err}",
+                file.FileName, business.Name, fileError);
+
+            var ownerEmail = business.Owner?.Email ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(ownerEmail))
+                await NotifyCorruptVideoAsync(ownerEmail, business.Name, file.FileName, fileError!, ct);
+
+            return Result<VideoDto>.Failure($"The video file could not be processed: {fileError}");
+        }
 
         // Validate zone belongs to the given location
         if (dto.ZoneId.HasValue)

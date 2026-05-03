@@ -34,7 +34,8 @@ public class RegisterFromStorageTests
     {
         var config = new MapperConfiguration(cfg => cfg.AddProfile<VideoMappingProfile>());
         var mapper = config.CreateMapper();
-        _service = new VideoService(_uowMock.Object, mapper, _storageMock.Object, _subscriptionMock.Object);
+        _service = new VideoService(_uowMock.Object, mapper, _storageMock.Object, _subscriptionMock.Object,
+            new Mock<IEmailService>().Object, Microsoft.Extensions.Logging.Abstractions.NullLogger<VideoService>.Instance);
     }
 
     // ── Helper: set up Business repo ──────────────────────────────────────────
