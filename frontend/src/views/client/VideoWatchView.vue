@@ -166,6 +166,7 @@ import GifPicker from '@/components/comments/GifPicker.vue'
 import HlsVideoPlayer from '@/components/video/HlsVideoPlayer.vue'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
+import { formatDateTime, fromNow as fromNowUtil } from '@/utils/dateUtils'
 
 dayjs.extend(relativeTime)
 
@@ -289,7 +290,7 @@ async function downloadVideo() {
 }
 
 function formatDate(date) {
-  return dayjs(date).format('MMM D, YYYY HH:mm')
+  return formatDateTime(date)
 }
 
 function onVideoError(msg) {
@@ -298,7 +299,7 @@ function onVideoError(msg) {
 }
 
 function fromNow(date) {
-  return dayjs(date).fromNow()
+  return fromNowUtil(date)
 }
 </script>
 

@@ -151,6 +151,7 @@ import { videoApi } from '@/api/videos'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import dayjs from 'dayjs'
+import { formatDate as formatDateUtil } from '@/utils/dateUtils'
 
 const bizStore = useBusinessStore()
 const videoStore = useVideoStore()
@@ -269,7 +270,7 @@ async function deleteVideo(id) {
 }
 
 function formatDate(date) {
-  return dayjs(date).format('MMM D, YYYY')
+  return formatDateUtil(date)
 }
 </script>
 

@@ -14,6 +14,7 @@ Usage:
 """
 
 import os
+import re
 import time
 import logging
 import requests
@@ -162,6 +163,34 @@ def is_file_stable(path):
         return False
 
 
+def parse_recorded_at(file_name, local_path):
+    """
+    Tries to extract a timezone-aware datetime from the filename stem.
+
+    Cameras typically name files like:
+        cam1 2026-05-02 00:09:31.934255-06:00.mp4
+        cam1_2026-05-02T00:09:31+00:00.mp4
+
+    Falls back to the file's mtime (UTC) if no datetime is found.
+    The returned value is always UTC-aware so isoformat() produces a
+    correct ISO-8601 string (e.g. "2026-05-02T00:09:31.934255-06:00").
+    """
+    stem = Path(file_name).stem
+    # Match: YYYY-MM-DD (space or T) HH:MM:SS  optional .fraction  optional ±HH:MM or Z
+    pattern = r'(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[+-]\d{2}:\d{2}|Z)?)'
+    m = re.search(pattern, stem)
+    if m:
+        dt_str = m.group(1).replace(' ', 'T')  # normalise separator
+        dt_str = dt_str.replace('Z', '+00:00')  # fromisoformat doesn't accept Z on 3.10-
+        try:
+            return datetime.fromisoformat(dt_str)
+        except ValueError:
+            pass
+
+    # Fallback: file modification time in UTC
+    return datetime.fromtimestamp(os.path.getmtime(local_path), tz=timezone.utc)
+
+
 def process_file(local_path):
     file_name = os.path.basename(local_path)
     ext = Path(file_name).suffix.lower()
@@ -204,7 +233,8 @@ def process_file(local_path):
 
     # Register in Videx API
     log.info("  Registering in Videx...")
-    recorded_at = datetime.fromtimestamp(os.path.getmtime(local_path), tz=timezone.utc)
+    recorded_at = parse_recorded_at(file_name, local_path)
+    log.info(f"  RecordedAt: {recorded_at.isoformat()}")
     register_video(r2_key, file_name, file_size, recorded_at, content_type)
 
 
@@ -293,7 +323,8 @@ def scan_existing():
             failed += 1
             continue
 
-        recorded_at = datetime.fromtimestamp(os.path.getmtime(local_path), tz=timezone.utc)
+        recorded_at = parse_recorded_at(file_name, local_path)
+        log.info(f"  RecordedAt: {recorded_at.isoformat()}")
         register_video(r2_key, file_name, file_size, recorded_at, content_type)
         mark_processed(local_path)
         uploaded += 1

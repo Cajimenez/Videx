@@ -43,6 +43,7 @@
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import { getMediaUrl } from '@/utils/media'
+import { fromNow } from '@/utils/dateUtils'
 
 dayjs.extend(relativeTime)
 
@@ -57,7 +58,7 @@ function formatDuration(seconds) {
 }
 
 function formatDate(date) {
-  return dayjs(date).fromNow()
+  return fromNow(date)
 }
 
 function formatViews(count) {

@@ -144,6 +144,7 @@ import { ref, computed, watch } from 'vue'
 import { Modal } from 'bootstrap'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
+import { formatDateTime, fromNow as fromNowUtil } from '@/utils/dateUtils'
 import { videoApi } from '@/api/videos'
 import { commentApi } from '@/api/comments'
 import { useAuthStore } from '@/stores/auth'
@@ -286,11 +287,11 @@ function cleanup() {
 }
 
 function formatDate(date) {
-  return dayjs(date).format('MMM D, YYYY HH:mm')
+  return formatDateTime(date)
 }
 
 function fromNow(date) {
-  return dayjs(date).fromNow()
+  return fromNowUtil(date)
 }
 </script>
 
