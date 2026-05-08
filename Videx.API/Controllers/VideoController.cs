@@ -111,6 +111,16 @@ public class VideoController : ControllerBase
         if (string.IsNullOrEmpty(rangeHeader))
             await _videoService.IncrementViewCountAsync(id, ct);
 
+        // Safari (including iOS Safari) supports H.265 natively — skip codec detection
+        // and transcoding entirely so it receives the original file via direct stream.
+        // Chrome/Chromium also include "Safari" in their UA, so we filter them out.
+        var userAgent = Request.Headers.UserAgent.ToString();
+        var isSafari  = userAgent.Contains("Safari",   StringComparison.OrdinalIgnoreCase)
+                     && !userAgent.Contains("Chrome",  StringComparison.OrdinalIgnoreCase)
+                     && !userAgent.Contains("Chromium", StringComparison.OrdinalIgnoreCase);
+
+        _logger.LogWarning("STREAM video {VideoId} userAgent={UserAgent} isSafari={IsSafari}", id, userAgent, isSafari);
+
         // ── Codec detection (cached to avoid re-probing on every request) ───
         var cacheKey   = $"codec:{id}";
         var codecKnown = _cache.TryGetValue<string?>(cacheKey, out var codec);
@@ -122,8 +132,10 @@ public class VideoController : ControllerBase
         _logger.LogWarning("STREAM video {VideoId} codec cache: known={Known}, codec={Codec}, isHevc={IsHevc}",
             id, codecKnown, codec ?? "null", isHevc);
 
-        // If codec is unknown, OR already confirmed H.265 → use temp-file path
-        if (!codecKnown || isHevc)
+        // If codec is unknown, OR already confirmed H.265 → use temp-file path.
+        // Safari is excluded: it handles H.265 natively so transcoding is wasteful
+        // and causes OperationCanceledException when iOS kills the slow stream.
+        if (!isSafari && (!codecKnown || isHevc))
         {
             // Unique path per request — prevents race conditions when multiple
             // users play the same video simultaneously.

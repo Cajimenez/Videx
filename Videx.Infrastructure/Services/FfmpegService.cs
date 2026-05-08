@@ -164,7 +164,14 @@ public class FfmpegService : IFfmpegService
         }
         finally
         {
-            await proc.WaitForExitAsync(ct);
+            // Kill the process first so WaitForExitAsync has something to wait on.
+            // This is a no-op if the process already exited normally.
+            try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { /* ignore */ }
+
+            // Use a fresh token — ct may already be cancelled (client disconnected)
+            using var exitCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try { await proc.WaitForExitAsync(exitCts.Token); } catch { /* ignore */ }
+
             await stderrTask;
         }
 
