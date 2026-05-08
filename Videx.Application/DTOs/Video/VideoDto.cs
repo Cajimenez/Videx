@@ -7,6 +7,7 @@ public record VideoDto(
     string Title,
     string? Description,
     string FileName,
+    string StoragePath,
     string? ThumbnailPath,
     long FileSizeBytes,
     int DurationSeconds,

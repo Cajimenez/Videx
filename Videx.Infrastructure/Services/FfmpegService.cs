@@ -180,7 +180,7 @@ public class FfmpegService : IFfmpegService
         {
             var stderr = await proc.StandardError.ReadToEndAsync(ct);
             if (!string.IsNullOrWhiteSpace(stderr))
-                _logger.LogDebug("ffmpeg stderr: {Stderr}", stderr[..Math.Min(stderr.Length, 500)]);
+                _logger.LogWarning("ffmpeg stderr: {Stderr}", stderr[..Math.Min(stderr.Length, 2000)]);
         }
         catch { /* ignore */ }
     }

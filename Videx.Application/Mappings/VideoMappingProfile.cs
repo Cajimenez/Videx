@@ -14,6 +14,7 @@ public class VideoMappingProfile : Profile
                 s.Title,
                 s.Description,
                 s.FileName,
+                s.StoragePath,
                 s.ThumbnailPath,
                 s.FileSizeBytes,
                 s.DurationSeconds,

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using System.Security.Claims;
 using Videx.Application.DTOs.Video;
 using Videx.Application.Interfaces.Services;
@@ -16,17 +17,20 @@ public class VideoController : ControllerBase
     private readonly IFileStorageService _storage;
     private readonly IFfmpegService _ffmpeg;
     private readonly IMemoryCache _cache;
+    private readonly ILogger<VideoController> _logger;
 
     public VideoController(
         IVideoService videoService,
         IFileStorageService storage,
         IFfmpegService ffmpeg,
-        IMemoryCache cache)
+        IMemoryCache cache,
+        ILogger<VideoController> logger)
     {
         _videoService = videoService;
         _storage      = storage;
         _ffmpeg       = ffmpeg;
         _cache        = cache;
+        _logger       = logger;
     }
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
@@ -83,11 +87,23 @@ public class VideoController : ControllerBase
     [HttpGet("{id:guid}/stream")]
     public async Task<IActionResult> Stream(Guid id, CancellationToken ct)
     {
+        _logger.LogInformation("Stream requested for video {VideoId}", id);
+
         var pathResult = await _videoService.GetStoragePathAsync(id, ct);
-        if (!pathResult.IsSuccess) return NotFound();
+        if (!pathResult.IsSuccess)
+        {
+            _logger.LogWarning("Stream 404: video {VideoId} not found in database ({Error})", id, pathResult.Error);
+            return NotFound(new { error = "Video not found.", videoId = id });
+        }
 
         var storagePath = pathResult.Value!;
-        if (string.IsNullOrWhiteSpace(storagePath)) return NotFound();
+        if (string.IsNullOrWhiteSpace(storagePath))
+        {
+            _logger.LogWarning("Stream 404: video {VideoId} has empty StoragePath in database", id);
+            return NotFound(new { error = "Video storage path is not configured.", videoId = id });
+        }
+
+        _logger.LogInformation("Stream video {VideoId} → R2 key: {StoragePath}", id, storagePath);
 
         var rangeHeader = Request.Headers["Range"].FirstOrDefault();
 
@@ -103,6 +119,9 @@ public class VideoController : ControllerBase
         var isHevc = codec is not null &&
                      (codec.Contains("hevc") || codec.Contains("hvc") || codec.Contains("265"));
 
+        _logger.LogInformation("Video {VideoId} codec cache: known={Known}, codec={Codec}, isHevc={IsHevc}",
+            id, codecKnown, codec ?? "null", isHevc);
+
         // If codec is unknown, OR already confirmed H.265 → use temp-file path
         if (!codecKnown || isHevc)
         {
@@ -114,10 +133,17 @@ public class VideoController : ControllerBase
                 // Download the full file from R2 to a local temp file.
                 // ffprobe/ffmpeg can then seek freely (required for non-faststart
                 // MP4 files where the moov box sits at the end of the file).
+                _logger.LogInformation("Downloading R2 key '{StoragePath}' to temp file for video {VideoId}", storagePath, id);
                 var r2Stream = await _storage.GetFileStreamAsync(storagePath, null, ct);
-                if (r2Stream == null) return NotFound();
+                if (r2Stream == null)
+                {
+                    _logger.LogWarning("Stream 404: R2 key '{StoragePath}' not found for video {VideoId}", storagePath, id);
+                    return NotFound(new { error = "Video file not found in storage.", videoId = id, storagePath });
+                }
                 await using (var tmpFile = System.IO.File.Create(tmpPath))
                     await r2Stream.Stream.CopyToAsync(tmpFile, ct);
+
+                _logger.LogInformation("Downloaded video {VideoId} to temp file ({Bytes} bytes)", id, new System.IO.FileInfo(tmpPath).Length);
 
                 // Probe codec from local file if not yet cached
                 if (!codecKnown)
@@ -126,6 +152,7 @@ public class VideoController : ControllerBase
                     _cache.Set(cacheKey, codec, TimeSpan.FromHours(1));
                     isHevc = codec is not null &&
                              (codec.Contains("hevc") || codec.Contains("hvc") || codec.Contains("265"));
+                    _logger.LogInformation("Probed video {VideoId}: codec={Codec}, isHevc={IsHevc}", id, codec ?? "null", isHevc);
                 }
 
                 if (isHevc)
@@ -133,6 +160,7 @@ public class VideoController : ControllerBase
                     // Transcode H.265 → fragmented H.264, stream progressively.
                     // The browser starts playing as soon as the first fragment
                     // arrives — no need to wait for the full transcode to finish.
+                    _logger.LogInformation("Transcoding H.265 → H.264 for video {VideoId}", id);
                     Response.ContentType = "video/mp4";
                     Response.Headers["Cache-Control"]      = "no-store";
                     Response.Headers["X-Video-Transcoded"] = "hevc-to-h264";
@@ -141,10 +169,12 @@ public class VideoController : ControllerBase
                 }
 
                 // Codec is H.264 — delete temp file and fall through to direct stream
+                _logger.LogInformation("Video {VideoId} is H.264; serving directly from R2", id);
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
+                _logger.LogError(ex, "Video processing failed for {VideoId} (path: {StoragePath})", id, storagePath);
                 throw new InvalidOperationException($"Video processing failed for {id}", ex);
             }
             finally
@@ -157,7 +187,11 @@ public class VideoController : ControllerBase
 
         // ── H.264 (or unknown after temp-file fallback): stream directly ─────
         var fileStream = await _storage.GetFileStreamAsync(storagePath, rangeHeader, ct);
-        if (fileStream == null) return NotFound();
+        if (fileStream == null)
+        {
+            _logger.LogWarning("Stream 404: R2 key '{StoragePath}' not found on direct stream for video {VideoId}", storagePath, id);
+            return NotFound(new { error = "Video file not found in storage.", videoId = id, storagePath });
+        }
 
         Response.Headers["Accept-Ranges"]  = "bytes";
         Response.Headers["Cache-Control"]  = "public, max-age=3600";
