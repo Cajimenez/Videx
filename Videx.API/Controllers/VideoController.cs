@@ -74,6 +74,10 @@ public class VideoController : ControllerBase
         if (string.IsNullOrWhiteSpace(storagePath)) return NotFound();
 
         var rangeHeader = Request.Headers["Range"].FirstOrDefault();
+
+        // Increment view count only on the initial (non-range) request
+        if (string.IsNullOrEmpty(rangeHeader))
+            await _videoService.IncrementViewCountAsync(id, ct);
         var fileStream  = await _storage.GetFileStreamAsync(storagePath, rangeHeader, ct);
 
         if (fileStream == null) return NotFound();
