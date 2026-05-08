@@ -106,19 +106,18 @@ public class VideoController : ControllerBase
         // If codec is unknown, OR already confirmed H.265 → use temp-file path
         if (!codecKnown || isHevc)
         {
-            // Stable temp path per video (avoids redundant downloads if the
-            // request is retried quickly, e.g. range sub-requests).
-            var tmpPath = Path.Combine(Path.GetTempPath(), $"videx_{id:N}.mp4");
+            // Unique path per request — prevents race conditions when multiple
+            // users play the same video simultaneously.
+            var tmpPath = Path.Combine(Path.GetTempPath(), $"videx_{id:N}_{Guid.NewGuid():N}.mp4");
             try
             {
-                // Download the full file from R2 once
-                if (!System.IO.File.Exists(tmpPath))
-                {
-                    var r2Stream = await _storage.GetFileStreamAsync(storagePath, null, ct);
-                    if (r2Stream == null) return NotFound();
-                    await using var tmpFile = System.IO.File.Create(tmpPath);
+                // Download the full file from R2 to a local temp file.
+                // ffprobe/ffmpeg can then seek freely (required for non-faststart
+                // MP4 files where the moov box sits at the end of the file).
+                var r2Stream = await _storage.GetFileStreamAsync(storagePath, null, ct);
+                if (r2Stream == null) return NotFound();
+                await using (var tmpFile = System.IO.File.Create(tmpPath))
                     await r2Stream.Stream.CopyToAsync(tmpFile, ct);
-                }
 
                 // Probe codec from local file if not yet cached
                 if (!codecKnown)
@@ -141,16 +140,18 @@ public class VideoController : ControllerBase
                     return new EmptyResult();
                 }
 
-                // Codec is H.264 — clean up temp file and fall through to direct stream
-                System.IO.File.Delete(tmpPath);
+                // Codec is H.264 — delete temp file and fall through to direct stream
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
-                // Clean up temp file on error
+                throw new InvalidOperationException($"Video processing failed for {id}", ex);
+            }
+            finally
+            {
+                // Always clean up — guaranteed even on error or cancellation
                 if (System.IO.File.Exists(tmpPath))
                     try { System.IO.File.Delete(tmpPath); } catch { /* ignore */ }
-                throw new InvalidOperationException($"Video processing failed for {id}", ex);
             }
         }
 
