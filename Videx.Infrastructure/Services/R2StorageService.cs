@@ -45,6 +45,38 @@ public class R2StorageService : IFileStorageService
         _s3 = new AmazonS3Client(new BasicAWSCredentials(accessKey, secretKey), s3Config);
     }
 
+    // ── Key normalisation ──────────────────────────────────────────────────
+
+    /// <summary>
+    /// Converts any stored path value into a bare R2 object key.
+    ///
+    /// Some older video records were registered with the full public URL
+    /// (e.g. "https://pub-xxx.r2.dev/videos/biz/cam1/file.mp4") instead
+    /// of just the key ("videos/biz/cam1/file.mp4").  This method handles
+    /// both forms so every S3 call works regardless of how the path was stored.
+    /// </summary>
+    private string ToKey(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return path;
+
+        // Strip the public base URL prefix if present
+        if (!string.IsNullOrWhiteSpace(_publicBaseUrl) &&
+            path.StartsWith(_publicBaseUrl, StringComparison.OrdinalIgnoreCase))
+        {
+            path = path[_publicBaseUrl.Length..];
+        }
+
+        // Strip any scheme + host for other absolute URLs (defensive catch-all)
+        if (path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            var uri = new Uri(path);
+            path = uri.AbsolutePath;
+        }
+
+        return path.TrimStart('/');
+    }
+
     // ── Upload ─────────────────────────────────────────────────────────────
 
     public Task<string> UploadVideoAsync(IFormFile file, string folder, CancellationToken ct = default)
@@ -93,9 +125,10 @@ public class R2StorageService : IFileStorageService
     public async Task DeleteFileAsync(string filePath, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(filePath)) return;
+        var key = ToKey(filePath);
         try
         {
-            await _s3.DeleteObjectAsync(_bucket, filePath, ct);
+            await _s3.DeleteObjectAsync(_bucket, key, ct);
             _logger.LogInformation("Deleted {Key} from R2 bucket {Bucket}", filePath, _bucket);
         }
         catch (Exception ex)
@@ -110,7 +143,7 @@ public class R2StorageService : IFileStorageService
     {
         try
         {
-            await _s3.GetObjectMetadataAsync(_bucket, filePath, ct);
+            await _s3.GetObjectMetadataAsync(_bucket, ToKey(filePath), ct);
             return true;
         }
         catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
@@ -130,12 +163,14 @@ public class R2StorageService : IFileStorageService
     {
         if (string.IsNullOrWhiteSpace(filePath)) return null;
 
+        var key = ToKey(filePath);
+
         try
         {
             var request = new GetObjectRequest
             {
                 BucketName = _bucket,
-                Key        = filePath.TrimStart('/')
+                Key        = key
             };
 
             // Parse Range header: "bytes=start-end"  (end may be omitted → open range)
@@ -209,7 +244,7 @@ public class R2StorageService : IFileStorageService
         var request = new GetPreSignedUrlRequest
         {
             BucketName = _bucket,
-            Key        = filePath.TrimStart('/'),
+            Key        = ToKey(filePath),
             Expires    = DateTime.UtcNow.Add(expiry ?? TimeSpan.FromMinutes(15)),
             Verb       = HttpVerb.GET
         };
