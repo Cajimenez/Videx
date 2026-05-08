@@ -112,14 +112,7 @@ public class VideoController : ControllerBase
         if (string.IsNullOrEmpty(Request.Headers["Range"].FirstOrDefault()))
             await _videoService.IncrementViewCountAsync(id, ct);
 
-        // Safari/iOS natively supports H.265 — use remux-copy instead of transcode.
-        // Chrome/Chromium include "Safari" in their UA, so we exclude them.
-        var userAgent = Request.Headers.UserAgent.ToString();
-        var isSafari  = userAgent.Contains("Safari",    StringComparison.OrdinalIgnoreCase)
-                     && !userAgent.Contains("Chrome",   StringComparison.OrdinalIgnoreCase)
-                     && !userAgent.Contains("Chromium", StringComparison.OrdinalIgnoreCase);
-
-        _logger.LogWarning("STREAM video {VideoId} isSafari={IsSafari}", id, isSafari);
+        _logger.LogWarning("STREAM video {VideoId} UA={UA}", id, Request.Headers.UserAgent.ToString());
 
         // ── Codec detection (cached 1 h) ─────────────────────────────────────
         var codecCacheKey = $"codec:{id}";
@@ -127,12 +120,15 @@ public class VideoController : ControllerBase
         var isHevc = codec is not null &&
                      (codec.Contains("hevc") || codec.Contains("hvc") || codec.Contains("265"));
 
-        // transcodeToH264 = true only for non-Safari clients playing H.265 source
-        bool transcodeToH264 = isHevc && !isSafari;
+        // Always transcode H.265 → H.264 regardless of browser/device.
+        // H.264 is the only codec universally supported by Chrome, Firefox, Safari,
+        // iOS, and Android.  Remuxing H.265 with -c copy produces output that iOS
+        // Safari rejects (HEVC parameter-set format, profile, or colour metadata
+        // incompatibilities vary by camera/encoder).  Files are small so the 1–3 s
+        // transcode cost is acceptable; the result is cached for 30 min.
+        bool transcodeToH264 = isHevc;
 
         // ── Processed-video cache ─────────────────────────────────────────────
-        // Key includes the transcode flag so Safari (H.265 copy) and Chrome
-        // (H.264 transcode) each have their own cache entry for the same video.
         var processCacheKey = $"processed:{id}:tc={transcodeToH264}";
         if (_cache.TryGetValue<byte[]>(processCacheKey, out var cachedVideo) && cachedVideo!.Length > 0)
         {
@@ -161,7 +157,7 @@ public class VideoController : ControllerBase
                 _cache.Set(codecCacheKey, codec, TimeSpan.FromHours(1));
                 isHevc = codec is not null &&
                          (codec.Contains("hevc") || codec.Contains("hvc") || codec.Contains("265"));
-                transcodeToH264 = isHevc && !isSafari;
+                transcodeToH264 = isHevc;
                 _logger.LogWarning("STREAM video {VideoId} codec={Codec} isHevc={IsHevc} transcodeToH264={TC}",
                     id, codec ?? "null", isHevc, transcodeToH264);
             }
