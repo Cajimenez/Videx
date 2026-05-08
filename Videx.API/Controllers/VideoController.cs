@@ -74,15 +74,22 @@ public class VideoController : ControllerBase
     }
 
     /// <summary>
-    /// Proxies the video file from R2 to the browser.
+    /// Proxies the video file from R2, processing it with ffmpeg so every client
+    /// (Chrome, Firefox, Safari, iOS) can play it.
     ///
-    /// H.264 → streamed directly with byte-range support (seeking works).
-    /// H.265 → downloaded to a local temp file, transcoded to fragmented H.264
-    ///          by FFmpeg, and streamed progressively to the browser.
+    /// All videos are recorded as non-faststart H.265 MP4 (moov at end of file).
+    /// This means:
+    ///   • Chrome/Firefox cannot play H.265 at all → must transcode to H.264.
+    ///   • Safari supports H.265 natively but requires moov at the front →
+    ///     must remux (copy) into a fragmented MP4.
     ///
-    /// Using a local temp file lets ffprobe/ffmpeg seek freely inside the MP4
-    /// (required for non-faststart recordings where moov is at the end of file).
-    /// Codec result is cached per video ID (1 hour) so probing only runs once.
+    /// The full ffmpeg output is buffered to a byte array so ASP.NET Core can set
+    /// Content-Length and handle byte-range (206) requests automatically.  This is
+    /// critical for Safari, which fires several parallel range-probe requests before
+    /// committing to playback; without a proper range response it refuses to play.
+    ///
+    /// The processed bytes are cached per video + encoding variant so Safari's
+    /// probes hit the cache instead of re-downloading and re-processing.
     /// </summary>
     [HttpGet("{id:guid}/stream")]
     public async Task<IActionResult> Stream(Guid id, CancellationToken ct)
@@ -92,173 +99,104 @@ public class VideoController : ControllerBase
         var pathResult = await _videoService.GetStoragePathAsync(id, ct);
         if (!pathResult.IsSuccess)
         {
-            _logger.LogWarning("Stream 404: video {VideoId} not found in database ({Error})", id, pathResult.Error);
+            _logger.LogWarning("Stream 404: video {VideoId} not found ({Error})", id, pathResult.Error);
             return NotFound(new { error = "Video not found.", videoId = id });
         }
-
         var storagePath = pathResult.Value!;
         if (string.IsNullOrWhiteSpace(storagePath))
-        {
-            _logger.LogWarning("Stream 404: video {VideoId} has empty StoragePath in database", id);
             return NotFound(new { error = "Video storage path is not configured.", videoId = id });
-        }
 
         _logger.LogWarning("STREAM video {VideoId} → R2 key: {StoragePath}", id, storagePath);
 
-        var rangeHeader = Request.Headers["Range"].FirstOrDefault();
-
         // Increment view count only on the initial (non-range) request
-        if (string.IsNullOrEmpty(rangeHeader))
+        if (string.IsNullOrEmpty(Request.Headers["Range"].FirstOrDefault()))
             await _videoService.IncrementViewCountAsync(id, ct);
 
-        // Safari (including iOS Safari) supports H.265 natively but REQUIRES a
-        // faststart/fragmented MP4 container for progressive playback.  Camera
-        // recordings typically have moov at the end (non-faststart), so we must
-        // remux them into a fragmented MP4 — using -c copy (no re-encode) which
-        // is much faster than transcoding.
+        // Safari/iOS natively supports H.265 — use remux-copy instead of transcode.
         // Chrome/Chromium include "Safari" in their UA, so we exclude them.
         var userAgent = Request.Headers.UserAgent.ToString();
-        var isSafari  = userAgent.Contains("Safari",   StringComparison.OrdinalIgnoreCase)
-                     && !userAgent.Contains("Chrome",  StringComparison.OrdinalIgnoreCase)
+        var isSafari  = userAgent.Contains("Safari",    StringComparison.OrdinalIgnoreCase)
+                     && !userAgent.Contains("Chrome",   StringComparison.OrdinalIgnoreCase)
                      && !userAgent.Contains("Chromium", StringComparison.OrdinalIgnoreCase);
 
-        _logger.LogWarning("STREAM video {VideoId} userAgent={UserAgent} isSafari={IsSafari}", id, userAgent, isSafari);
+        _logger.LogWarning("STREAM video {VideoId} isSafari={IsSafari}", id, isSafari);
 
-        // ── Safari path: download temp file + remux to fragmented MP4 (copy) ──
-        if (isSafari)
-        {
-            var tmpPath = Path.Combine(Path.GetTempPath(), $"videx_{id:N}_{Guid.NewGuid():N}.mp4");
-            try
-            {
-                _logger.LogWarning("STREAM Safari: downloading R2 key '{StoragePath}' for video {VideoId}", storagePath, id);
-                var r2Stream = await _storage.GetFileStreamAsync(storagePath, null, ct);
-                if (r2Stream == null)
-                {
-                    _logger.LogWarning("Stream 404: R2 key '{StoragePath}' not found for Safari video {VideoId}", storagePath, id);
-                    return NotFound(new { error = "Video file not found in storage.", videoId = id, storagePath });
-                }
-                await using (var tmpFile = System.IO.File.Create(tmpPath))
-                    await r2Stream.Stream.CopyToAsync(tmpFile, ct);
-
-                _logger.LogWarning("STREAM Safari: remuxing to fragmented MP4 for video {VideoId} ({Bytes} bytes)", id, new System.IO.FileInfo(tmpPath).Length);
-                Response.ContentType = "video/mp4";
-                Response.Headers["Cache-Control"]    = "no-store";
-                Response.Headers["X-Video-Remuxed"]  = "fragmented-copy";
-                await _ffmpeg.RemuxLocalFileToFragmentedMp4Async(tmpPath, Response.Body, ct);
-                return new EmptyResult();
-            }
-            catch (OperationCanceledException) { throw; }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Safari remux failed for {VideoId} (path: {StoragePath})", id, storagePath);
-                throw new InvalidOperationException($"Safari remux failed for {id}", ex);
-            }
-            finally
-            {
-                if (System.IO.File.Exists(tmpPath))
-                    try { System.IO.File.Delete(tmpPath); } catch { /* ignore */ }
-            }
-        }
-
-        // ── Non-Safari: codec detection + H.265 → H.264 transcode if needed ──
-        var cacheKey   = $"codec:{id}";
-        var codecKnown = _cache.TryGetValue<string?>(cacheKey, out var codec);
-
-        // hevc / hev1 / hvc1 are all H.265 identifiers
+        // ── Codec detection (cached 1 h) ─────────────────────────────────────
+        var codecCacheKey = $"codec:{id}";
+        _cache.TryGetValue<string?>(codecCacheKey, out var codec);
         var isHevc = codec is not null &&
                      (codec.Contains("hevc") || codec.Contains("hvc") || codec.Contains("265"));
 
-        _logger.LogWarning("STREAM video {VideoId} codec cache: known={Known}, codec={Codec}, isHevc={IsHevc}",
-            id, codecKnown, codec ?? "null", isHevc);
+        // transcodeToH264 = true only for non-Safari clients playing H.265 source
+        bool transcodeToH264 = isHevc && !isSafari;
 
-        // If codec is unknown, OR already confirmed H.265 → use temp-file path
-        if (!codecKnown || isHevc)
+        // ── Processed-video cache ─────────────────────────────────────────────
+        // Key includes the transcode flag so Safari (H.265 copy) and Chrome
+        // (H.264 transcode) each have their own cache entry for the same video.
+        var processCacheKey = $"processed:{id}:tc={transcodeToH264}";
+        if (_cache.TryGetValue<byte[]>(processCacheKey, out var cachedVideo) && cachedVideo!.Length > 0)
         {
-            // Unique path per request — prevents race conditions when multiple
-            // users play the same video simultaneously.
-            var tmpPath = Path.Combine(Path.GetTempPath(), $"videx_{id:N}_{Guid.NewGuid():N}.mp4");
-            try
-            {
-                // Download the full file from R2 to a local temp file.
-                // ffprobe/ffmpeg can then seek freely (required for non-faststart
-                // MP4 files where the moov box sits at the end of the file).
-                _logger.LogWarning("STREAM downloading R2 key '{StoragePath}' for video {VideoId}", storagePath, id);
-                var r2Stream = await _storage.GetFileStreamAsync(storagePath, null, ct);
-                if (r2Stream == null)
-                {
-                    _logger.LogWarning("Stream 404: R2 key '{StoragePath}' not found for video {VideoId}", storagePath, id);
-                    return NotFound(new { error = "Video file not found in storage.", videoId = id, storagePath });
-                }
-                await using (var tmpFile = System.IO.File.Create(tmpPath))
-                    await r2Stream.Stream.CopyToAsync(tmpFile, ct);
-
-                _logger.LogWarning("STREAM downloaded video {VideoId} to temp file ({Bytes} bytes)", id, new System.IO.FileInfo(tmpPath).Length);
-
-                // Probe codec from local file if not yet cached
-                if (!codecKnown)
-                {
-                    codec = await _ffmpeg.ProbeLocalFileCodecAsync(tmpPath, ct);
-                    _cache.Set(cacheKey, codec, TimeSpan.FromHours(1));
-                    isHevc = codec is not null &&
-                             (codec.Contains("hevc") || codec.Contains("hvc") || codec.Contains("265"));
-                    _logger.LogWarning("STREAM probed video {VideoId}: codec={Codec}, isHevc={IsHevc}", id, codec ?? "null", isHevc);
-                }
-
-                if (isHevc)
-                {
-                    // Transcode H.265 → fragmented H.264, stream progressively.
-                    // The browser starts playing as soon as the first fragment
-                    // arrives — no need to wait for the full transcode to finish.
-                    _logger.LogWarning("STREAM transcoding H.265 → H.264 for video {VideoId}", id);
-                    Response.ContentType = "video/mp4";
-                    Response.Headers["Cache-Control"]      = "no-store";
-                    Response.Headers["X-Video-Transcoded"] = "hevc-to-h264";
-                    await _ffmpeg.TranscodeLocalFileToH264Async(tmpPath, Response.Body, ct);
-                    return new EmptyResult();
-                }
-
-                // Codec is H.264 — delete temp file and fall through to direct stream
-                _logger.LogWarning("STREAM video {VideoId} is H.264; serving directly from R2", id);
-            }
-            catch (OperationCanceledException) { throw; }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Video processing failed for {VideoId} (path: {StoragePath})", id, storagePath);
-                throw new InvalidOperationException($"Video processing failed for {id}", ex);
-            }
-            finally
-            {
-                // Always clean up — guaranteed even on error or cancellation
-                if (System.IO.File.Exists(tmpPath))
-                    try { System.IO.File.Delete(tmpPath); } catch { /* ignore */ }
-            }
+            _logger.LogWarning("STREAM video {VideoId} cache hit ({Bytes} bytes, tc={TC})", id, cachedVideo.Length, transcodeToH264);
+            return File(cachedVideo, "video/mp4", enableRangeProcessing: true);
         }
 
-        // ── H.264 (or unknown after temp-file fallback): stream directly ─────
-        var fileStream = await _storage.GetFileStreamAsync(storagePath, rangeHeader, ct);
-        if (fileStream == null)
+        // ── Download R2 file to local temp ────────────────────────────────────
+        var tmpPath = Path.Combine(Path.GetTempPath(), $"videx_{id:N}_{Guid.NewGuid():N}.mp4");
+        try
         {
-            _logger.LogWarning("Stream 404: R2 key '{StoragePath}' not found on direct stream for video {VideoId}", storagePath, id);
-            return NotFound(new { error = "Video file not found in storage.", videoId = id, storagePath });
+            _logger.LogWarning("STREAM video {VideoId} downloading from R2", id);
+            var r2Stream = await _storage.GetFileStreamAsync(storagePath, null, ct);
+            if (r2Stream == null)
+                return NotFound(new { error = "Video file not found in storage.", videoId = id, storagePath });
+
+            await using (var tmpFile = System.IO.File.Create(tmpPath))
+                await r2Stream.Stream.CopyToAsync(tmpFile, ct);
+
+            _logger.LogWarning("STREAM video {VideoId} downloaded ({Bytes} bytes)", id, new System.IO.FileInfo(tmpPath).Length);
+
+            // Probe codec from local file if not yet cached
+            if (codec == null)
+            {
+                codec = await _ffmpeg.ProbeLocalFileCodecAsync(tmpPath, ct);
+                _cache.Set(codecCacheKey, codec, TimeSpan.FromHours(1));
+                isHevc = codec is not null &&
+                         (codec.Contains("hevc") || codec.Contains("hvc") || codec.Contains("265"));
+                transcodeToH264 = isHevc && !isSafari;
+                _logger.LogWarning("STREAM video {VideoId} codec={Codec} isHevc={IsHevc} transcodeToH264={TC}",
+                    id, codec ?? "null", isHevc, transcodeToH264);
+            }
+
+            // ── Process → byte array (enables Content-Length + range support) ─
+            _logger.LogWarning("STREAM video {VideoId} processing (transcodeToH264={TC})", id, transcodeToH264);
+            var videoBytes = await _ffmpeg.ProcessToBufferAsync(tmpPath, transcodeToH264, ct);
+
+            if (videoBytes.Length == 0)
+            {
+                _logger.LogWarning("STREAM video {VideoId} produced 0 bytes — source may be corrupt", id);
+                return StatusCode(500, new { error = "Video processing produced no output.", videoId = id });
+            }
+
+            // Cache processed bytes (30 min) using the final key now that codec is known
+            var finalCacheKey = $"processed:{id}:tc={transcodeToH264}";
+            _cache.Set(finalCacheKey, videoBytes, TimeSpan.FromMinutes(30));
+
+            _logger.LogWarning("STREAM video {VideoId} serving {Bytes} bytes (tc={TC})", id, videoBytes.Length, transcodeToH264);
+
+            // FileContentResult with EnableRangeProcessing=true handles Accept-Ranges,
+            // Content-Length, Content-Range, and 206 Partial Content automatically.
+            return File(videoBytes, "video/mp4", enableRangeProcessing: true);
         }
-
-        Response.Headers["Accept-Ranges"]  = "bytes";
-        Response.Headers["Cache-Control"]  = "public, max-age=3600";
-        Response.Headers["Content-Length"] = fileStream.ContentLength.ToString();
-
-        if (fileStream.IsPartial)
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
         {
-            Response.StatusCode = 206;
-            Response.Headers["Content-Range"] =
-                $"bytes {fileStream.RangeStart}-{fileStream.RangeEnd}/{fileStream.TotalLength}";
+            _logger.LogError(ex, "Video processing failed for {VideoId}", id);
+            throw new InvalidOperationException($"Video processing failed for {id}", ex);
         }
-
-        // EnableRangeProcessing=false — the R2 stream is non-seekable so we let
-        // R2 handle byte-range logic and simply forward the stream as-is.
-        return new Microsoft.AspNetCore.Mvc.FileStreamResult(fileStream.Stream, fileStream.ContentType)
+        finally
         {
-            EnableRangeProcessing = false
-        };
+            if (System.IO.File.Exists(tmpPath))
+                try { System.IO.File.Delete(tmpPath); } catch { /* ignore */ }
+        }
     }
 
     [HttpPost("upload")]

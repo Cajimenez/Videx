@@ -235,6 +235,67 @@ public class FfmpegService : IFfmpegService
             _logger.LogInformation("ffmpeg remux completed for {File}", Path.GetFileName(filePath));
     }
 
+    // ── Buffered processing (remux or transcode → byte array) ─────────────────
+
+    /// <summary>
+    /// Runs ffmpeg on a local file and returns the entire fragmented-MP4 output
+    /// as a byte array.  The caller can then set Content-Length and let ASP.NET
+    /// Core's FileContentResult handle byte-range (206) responses automatically.
+    ///
+    /// transcodeToH264 = true  → re-encode video to H.264 (for Chrome/Firefox
+    ///                           which cannot play H.265 natively)
+    /// transcodeToH264 = false → copy streams, only repackage the container
+    ///                           (fast; fixes moov-at-end without re-encoding)
+    /// </summary>
+    public async Task<byte[]> ProcessToBufferAsync(string filePath, bool transcodeToH264, CancellationToken ct = default)
+    {
+        var videoArgs = transcodeToH264
+            ? "-c:v libx264 -preset ultrafast -tune zerolatency -crf 23 -c:a aac -b:a 128k"
+            : "-c:v copy -c:a copy";
+
+        var args =
+            $"-i \"{filePath}\" " +
+            $"{videoArgs} " +
+            "-movflags frag_keyframe+empty_moov+default_base_moof " +
+            "-f mp4 pipe:1";
+
+        var psi = new ProcessStartInfo
+        {
+            FileName               = "ffmpeg",
+            Arguments              = args,
+            UseShellExecute        = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError  = true,
+            CreateNoWindow         = true
+        };
+
+        _logger.LogInformation("ffmpeg ProcessToBuffer {File} (transcode={Transcode})", Path.GetFileName(filePath), transcodeToH264);
+        using var proc = Process.Start(psi)
+            ?? throw new InvalidOperationException("Could not start ffmpeg.");
+
+        var stderrTask = DrainStderrAsync(proc, ct);
+        using var buffer = new MemoryStream();
+
+        try
+        {
+            await proc.StandardOutput.BaseStream.CopyToAsync(buffer, ct);
+        }
+        finally
+        {
+            try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { /* ignore */ }
+            using var exitCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try { await proc.WaitForExitAsync(exitCts.Token); } catch { /* ignore */ }
+            await stderrTask;
+        }
+
+        if (proc.ExitCode != 0)
+            _logger.LogWarning("ffmpeg ProcessToBuffer exited with code {Code} for {File}", proc.ExitCode, Path.GetFileName(filePath));
+        else
+            _logger.LogInformation("ffmpeg ProcessToBuffer completed {File} → {Bytes} bytes", Path.GetFileName(filePath), buffer.Length);
+
+        return buffer.ToArray();
+    }
+
     private async Task DrainStderrAsync(Process proc, CancellationToken ct)
     {
         try

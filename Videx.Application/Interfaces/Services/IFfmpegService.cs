@@ -34,4 +34,16 @@ public interface IFfmpegService
     /// Fixes non-faststart recordings (moov at end) so Safari/iOS can play them.
     /// </summary>
     Task RemuxLocalFileToFragmentedMp4Async(string filePath, Stream outputStream, CancellationToken ct = default);
+
+    /// <summary>
+    /// Processes a local file into a fragmented MP4 and returns the result as a byte array.
+    ///
+    /// When <paramref name="transcodeToH264"/> is true, re-encodes video to H.264 (required
+    /// for browsers that don't support H.265 natively, e.g. Chrome/Firefox).
+    /// When false, uses stream copy — fast, codec-agnostic, fixes moov-at-end containers.
+    ///
+    /// Buffering the full output enables proper Content-Length and byte-range responses,
+    /// which Safari requires before it will begin video playback.
+    /// </summary>
+    Task<byte[]> ProcessToBufferAsync(string filePath, bool transcodeToH264, CancellationToken ct = default);
 }
