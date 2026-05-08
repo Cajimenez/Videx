@@ -41,7 +41,7 @@ public class BusinessService : IBusinessService
             query = query.Where(b => b.Name.Contains(search) || b.Category.Contains(search));
 
         var total = await query.CountAsync(ct);
-        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var items = await query.OrderBy(b => b.Name).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         var dtos = _mapper.Map<List<BusinessDto>>(items);
 
         return Result<PagedResult<BusinessDto>>.Success(PagedResult<BusinessDto>.Create(dtos, total, page, pageSize));
