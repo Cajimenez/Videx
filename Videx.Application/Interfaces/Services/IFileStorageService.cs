@@ -16,6 +16,12 @@ public interface IFileStorageService
     /// Returns null if the file does not exist.
     /// </summary>
     Task<StorageStreamResult?> GetFileStreamAsync(string filePath, string? rangeHeader, CancellationToken ct = default);
+
+    /// <summary>
+    /// Generates a pre-signed URL that grants temporary direct access to the stored file.
+    /// Used so FFmpeg/ffprobe can fetch files directly from storage for transcoding.
+    /// </summary>
+    Task<string> GetPresignedUrlAsync(string filePath, TimeSpan? expiry = null, CancellationToken ct = default);
 }
 
 public record StorageStreamResult(

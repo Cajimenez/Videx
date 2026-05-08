@@ -21,6 +21,8 @@ RUN dotnet publish "Videx.API.csproj" -c Release -o /app/publish /p:UseAppHost=f
 # ── Runtime stage ──────────────────────────────────────────────────────────────
 FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
 WORKDIR /app
+# Install FFmpeg for H.265 → H.264 on-the-fly transcoding
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 EXPOSE 8080
 COPY --from=publish /app/publish .
 ENTRYPOINT ["dotnet", "Videx.API.dll"]

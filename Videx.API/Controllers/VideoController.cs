@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using System.Security.Claims;
 using Videx.Application.DTOs.Video;
 using Videx.Application.Interfaces.Services;
@@ -13,11 +14,19 @@ public class VideoController : ControllerBase
 {
     private readonly IVideoService _videoService;
     private readonly IFileStorageService _storage;
+    private readonly IFfmpegService _ffmpeg;
+    private readonly IMemoryCache _cache;
 
-    public VideoController(IVideoService videoService, IFileStorageService storage)
+    public VideoController(
+        IVideoService videoService,
+        IFileStorageService storage,
+        IFfmpegService ffmpeg,
+        IMemoryCache cache)
     {
         _videoService = videoService;
         _storage      = storage;
+        _ffmpeg       = ffmpeg;
+        _cache        = cache;
     }
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
@@ -63,6 +72,10 @@ public class VideoController : ControllerBase
     /// <summary>
     /// Proxies the video file from R2 to the browser with full byte-range support
     /// (required for seeking). No CORS or public bucket access needed.
+    ///
+    /// If the video is encoded in H.265/HEVC (not supported by Chrome/Firefox),
+    /// it is automatically transcoded to H.264 on-the-fly via FFmpeg before
+    /// being sent to the browser.
     /// </summary>
     [HttpGet("{id:guid}/stream")]
     public async Task<IActionResult> Stream(Guid id, CancellationToken ct)
@@ -78,6 +91,38 @@ public class VideoController : ControllerBase
         // Increment view count only on the initial (non-range) request
         if (string.IsNullOrEmpty(rangeHeader))
             await _videoService.IncrementViewCountAsync(id, ct);
+
+        // ── Codec detection (cached per video ID to avoid re-probing) ───────
+        var cacheKey = $"codec:{id}";
+        if (!_cache.TryGetValue<string?>(cacheKey, out var codec))
+        {
+            var probeUrl = await _storage.GetPresignedUrlAsync(storagePath, TimeSpan.FromMinutes(5), ct);
+            codec = await _ffmpeg.ProbeCodecAsync(probeUrl, ct);
+            // Cache for 1 hour — codec doesn't change for an existing file
+            _cache.Set(cacheKey, codec, TimeSpan.FromHours(1));
+        }
+
+        // hevc / hev1 / hvc1 are all H.265 codec identifiers
+        var isHevc = codec is not null &&
+                     (codec.Contains("hevc") || codec.Contains("hvc") || codec.Contains("265"));
+
+        if (isHevc)
+        {
+            // ── Transcode H.265 → H.264 fragmented MP4 on-the-fly ──────────
+            // A fresh presigned URL with longer expiry so ffmpeg can fetch the
+            // full file (non-faststart files have moov at end — ffmpeg seeks
+            // back via HTTP Range to read it before producing output).
+            var transcodeSrc = await _storage.GetPresignedUrlAsync(storagePath, TimeSpan.FromMinutes(30), ct);
+
+            Response.ContentType = "video/mp4";
+            Response.Headers["Cache-Control"] = "no-store";
+            Response.Headers["X-Video-Transcoded"] = "hevc-to-h264";
+
+            await _ffmpeg.TranscodeToH264Async(transcodeSrc, Response.Body, ct);
+            return new EmptyResult();
+        }
+
+        // ── Stream directly (H.264 or unknown codec) ────────────────────────
         var fileStream  = await _storage.GetFileStreamAsync(storagePath, rangeHeader, ct);
 
         if (fileStream == null) return NotFound();

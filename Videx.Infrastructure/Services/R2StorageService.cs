@@ -197,6 +197,25 @@ public class R2StorageService : IFileStorageService
         }
     }
 
+    // ── Presigned URL ──────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Returns a short-lived signed URL for direct access to the stored file.
+    /// FFmpeg and ffprobe use this to fetch the file directly from R2 so they
+    /// can seek into non-faststart MP4 files via HTTP Range requests.
+    /// </summary>
+    public Task<string> GetPresignedUrlAsync(string filePath, TimeSpan? expiry = null, CancellationToken ct = default)
+    {
+        var request = new GetPreSignedUrlRequest
+        {
+            BucketName = _bucket,
+            Key        = filePath.TrimStart('/'),
+            Expires    = DateTime.UtcNow.Add(expiry ?? TimeSpan.FromMinutes(15)),
+            Verb       = HttpVerb.GET
+        };
+        return Task.FromResult(_s3.GetPreSignedURL(request));
+    }
+
     // ── Public URL ─────────────────────────────────────────────────────────
 
     /// <summary>

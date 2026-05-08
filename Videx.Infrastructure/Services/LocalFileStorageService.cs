@@ -50,6 +50,10 @@ public class LocalFileStorageService : IFileStorageService
     public string GetPublicUrl(string filePath)
         => $"{_baseUrl}/{filePath}".Replace("\\", "/");
 
+    // For local dev, the "presigned" URL is just the public URL — no signing needed.
+    public Task<string> GetPresignedUrlAsync(string filePath, TimeSpan? expiry = null, CancellationToken ct = default)
+        => Task.FromResult(GetPublicUrl(filePath));
+
     public async Task<Application.Interfaces.Services.StorageStreamResult?> GetFileStreamAsync(
         string filePath, string? rangeHeader, CancellationToken ct = default)
     {

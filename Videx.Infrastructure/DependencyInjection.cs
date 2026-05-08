@@ -63,6 +63,7 @@ public static class DependencyInjection
                 services.AddScoped<IFileStorageService, LocalFileStorageService>();
                 break;
         }
+        services.AddScoped<IFfmpegService, FfmpegService>();
         services.AddScoped<ICommentService, CommentService>();
         services.AddScoped<IUserProfileService, UserProfileService>();
         // Email — use Resend HTTP API when host is smtp.resend.com, otherwise standard SMTP
