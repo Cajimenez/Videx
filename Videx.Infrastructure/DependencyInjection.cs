@@ -20,10 +20,12 @@ public static class DependencyInjection
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseSqlServer(
                 config.GetConnectionString("DefaultConnection"),
-                sql => sql.EnableRetryOnFailure(
-                    maxRetryCount: 5,
-                    maxRetryDelay: TimeSpan.FromSeconds(15),
-                    errorNumbersToAdd: null)));
+                sql => sql
+                    .EnableRetryOnFailure(
+                        maxRetryCount: 5,
+                        maxRetryDelay: TimeSpan.FromSeconds(15),
+                        errorNumbersToAdd: null)
+                    .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
         // Identity
         services.AddIdentity<ApplicationUser, IdentityRole>(options =>

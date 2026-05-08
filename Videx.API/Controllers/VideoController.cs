@@ -87,7 +87,7 @@ public class VideoController : ControllerBase
     [HttpGet("{id:guid}/stream")]
     public async Task<IActionResult> Stream(Guid id, CancellationToken ct)
     {
-        _logger.LogInformation("Stream requested for video {VideoId}", id);
+        _logger.LogWarning("STREAM requested for video {VideoId}", id);
 
         var pathResult = await _videoService.GetStoragePathAsync(id, ct);
         if (!pathResult.IsSuccess)
@@ -103,7 +103,7 @@ public class VideoController : ControllerBase
             return NotFound(new { error = "Video storage path is not configured.", videoId = id });
         }
 
-        _logger.LogInformation("Stream video {VideoId} → R2 key: {StoragePath}", id, storagePath);
+        _logger.LogWarning("STREAM video {VideoId} → R2 key: {StoragePath}", id, storagePath);
 
         var rangeHeader = Request.Headers["Range"].FirstOrDefault();
 
@@ -119,7 +119,7 @@ public class VideoController : ControllerBase
         var isHevc = codec is not null &&
                      (codec.Contains("hevc") || codec.Contains("hvc") || codec.Contains("265"));
 
-        _logger.LogInformation("Video {VideoId} codec cache: known={Known}, codec={Codec}, isHevc={IsHevc}",
+        _logger.LogWarning("STREAM video {VideoId} codec cache: known={Known}, codec={Codec}, isHevc={IsHevc}",
             id, codecKnown, codec ?? "null", isHevc);
 
         // If codec is unknown, OR already confirmed H.265 → use temp-file path
@@ -133,7 +133,7 @@ public class VideoController : ControllerBase
                 // Download the full file from R2 to a local temp file.
                 // ffprobe/ffmpeg can then seek freely (required for non-faststart
                 // MP4 files where the moov box sits at the end of the file).
-                _logger.LogInformation("Downloading R2 key '{StoragePath}' to temp file for video {VideoId}", storagePath, id);
+                _logger.LogWarning("STREAM downloading R2 key '{StoragePath}' for video {VideoId}", storagePath, id);
                 var r2Stream = await _storage.GetFileStreamAsync(storagePath, null, ct);
                 if (r2Stream == null)
                 {
@@ -143,7 +143,7 @@ public class VideoController : ControllerBase
                 await using (var tmpFile = System.IO.File.Create(tmpPath))
                     await r2Stream.Stream.CopyToAsync(tmpFile, ct);
 
-                _logger.LogInformation("Downloaded video {VideoId} to temp file ({Bytes} bytes)", id, new System.IO.FileInfo(tmpPath).Length);
+                _logger.LogWarning("STREAM downloaded video {VideoId} to temp file ({Bytes} bytes)", id, new System.IO.FileInfo(tmpPath).Length);
 
                 // Probe codec from local file if not yet cached
                 if (!codecKnown)
@@ -152,7 +152,7 @@ public class VideoController : ControllerBase
                     _cache.Set(cacheKey, codec, TimeSpan.FromHours(1));
                     isHevc = codec is not null &&
                              (codec.Contains("hevc") || codec.Contains("hvc") || codec.Contains("265"));
-                    _logger.LogInformation("Probed video {VideoId}: codec={Codec}, isHevc={IsHevc}", id, codec ?? "null", isHevc);
+                    _logger.LogWarning("STREAM probed video {VideoId}: codec={Codec}, isHevc={IsHevc}", id, codec ?? "null", isHevc);
                 }
 
                 if (isHevc)
@@ -160,7 +160,7 @@ public class VideoController : ControllerBase
                     // Transcode H.265 → fragmented H.264, stream progressively.
                     // The browser starts playing as soon as the first fragment
                     // arrives — no need to wait for the full transcode to finish.
-                    _logger.LogInformation("Transcoding H.265 → H.264 for video {VideoId}", id);
+                    _logger.LogWarning("STREAM transcoding H.265 → H.264 for video {VideoId}", id);
                     Response.ContentType = "video/mp4";
                     Response.Headers["Cache-Control"]      = "no-store";
                     Response.Headers["X-Video-Transcoded"] = "hevc-to-h264";
@@ -169,7 +169,7 @@ public class VideoController : ControllerBase
                 }
 
                 // Codec is H.264 — delete temp file and fall through to direct stream
-                _logger.LogInformation("Video {VideoId} is H.264; serving directly from R2", id);
+                _logger.LogWarning("STREAM video {VideoId} is H.264; serving directly from R2", id);
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
