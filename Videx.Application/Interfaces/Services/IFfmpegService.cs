@@ -25,4 +25,13 @@ public interface IFfmpegService
     /// before transcoding completes).
     /// </summary>
     Task TranscodeLocalFileToH264Async(string filePath, Stream outputStream, CancellationToken ct = default);
+
+    /// <summary>
+    /// Remuxes a local file into a fragmented MP4 using stream copy (no re-encode),
+    /// writing the result to <paramref name="outputStream"/> progressively.
+    ///
+    /// Much faster than transcoding — only the container is rewritten.
+    /// Fixes non-faststart recordings (moov at end) so Safari/iOS can play them.
+    /// </summary>
+    Task RemuxLocalFileToFragmentedMp4Async(string filePath, Stream outputStream, CancellationToken ct = default);
 }

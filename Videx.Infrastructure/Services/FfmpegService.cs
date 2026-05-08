@@ -181,6 +181,60 @@ public class FfmpegService : IFfmpegService
             _logger.LogInformation("ffmpeg completed transcode for {File}", Path.GetFileName(filePath));
     }
 
+    // ── Local-file remux (copy codecs, fix container) ─────────────────────────
+
+    /// <summary>
+    /// Remuxes a local file into a fragmented MP4 using stream copy (no re-encode).
+    /// This is much faster than transcoding and sufficient for Safari/iOS which
+    /// supports both H.264 and H.265 natively — but requires the moov box to be
+    /// at the front of the file (faststart/fragmented layout) for progressive playback.
+    ///
+    /// Key flags:
+    ///   -c:v copy / -c:a copy  — no re-encode, only repackage
+    ///   frag_keyframe+empty_moov+default_base_moof  — fragmented MP4, moov at front
+    /// </summary>
+    public async Task RemuxLocalFileToFragmentedMp4Async(string filePath, Stream outputStream, CancellationToken ct = default)
+    {
+        var args =
+            $"-i \"{filePath}\" " +
+            "-c:v copy -c:a copy " +
+            "-movflags frag_keyframe+empty_moov+default_base_moof " +
+            "-f mp4 pipe:1";
+
+        var psi = new ProcessStartInfo
+        {
+            FileName               = "ffmpeg",
+            Arguments              = args,
+            UseShellExecute        = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError  = true,
+            CreateNoWindow         = true
+        };
+
+        _logger.LogInformation("Starting ffmpeg remux (copy) for {File}", Path.GetFileName(filePath));
+        using var proc = Process.Start(psi)
+            ?? throw new InvalidOperationException("Could not start ffmpeg.");
+
+        var stderrTask = DrainStderrAsync(proc, ct);
+
+        try
+        {
+            await proc.StandardOutput.BaseStream.CopyToAsync(outputStream, ct);
+        }
+        finally
+        {
+            try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { /* ignore */ }
+            using var exitCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try { await proc.WaitForExitAsync(exitCts.Token); } catch { /* ignore */ }
+            await stderrTask;
+        }
+
+        if (proc.ExitCode != 0)
+            _logger.LogWarning("ffmpeg remux exited with code {Code} for {File}", proc.ExitCode, Path.GetFileName(filePath));
+        else
+            _logger.LogInformation("ffmpeg remux completed for {File}", Path.GetFileName(filePath));
+    }
+
     private async Task DrainStderrAsync(Process proc, CancellationToken ct)
     {
         try

@@ -111,9 +111,12 @@ public class VideoController : ControllerBase
         if (string.IsNullOrEmpty(rangeHeader))
             await _videoService.IncrementViewCountAsync(id, ct);
 
-        // Safari (including iOS Safari) supports H.265 natively — skip codec detection
-        // and transcoding entirely so it receives the original file via direct stream.
-        // Chrome/Chromium also include "Safari" in their UA, so we filter them out.
+        // Safari (including iOS Safari) supports H.265 natively but REQUIRES a
+        // faststart/fragmented MP4 container for progressive playback.  Camera
+        // recordings typically have moov at the end (non-faststart), so we must
+        // remux them into a fragmented MP4 — using -c copy (no re-encode) which
+        // is much faster than transcoding.
+        // Chrome/Chromium include "Safari" in their UA, so we exclude them.
         var userAgent = Request.Headers.UserAgent.ToString();
         var isSafari  = userAgent.Contains("Safari",   StringComparison.OrdinalIgnoreCase)
                      && !userAgent.Contains("Chrome",  StringComparison.OrdinalIgnoreCase)
@@ -121,7 +124,43 @@ public class VideoController : ControllerBase
 
         _logger.LogWarning("STREAM video {VideoId} userAgent={UserAgent} isSafari={IsSafari}", id, userAgent, isSafari);
 
-        // ── Codec detection (cached to avoid re-probing on every request) ───
+        // ── Safari path: download temp file + remux to fragmented MP4 (copy) ──
+        if (isSafari)
+        {
+            var tmpPath = Path.Combine(Path.GetTempPath(), $"videx_{id:N}_{Guid.NewGuid():N}.mp4");
+            try
+            {
+                _logger.LogWarning("STREAM Safari: downloading R2 key '{StoragePath}' for video {VideoId}", storagePath, id);
+                var r2Stream = await _storage.GetFileStreamAsync(storagePath, null, ct);
+                if (r2Stream == null)
+                {
+                    _logger.LogWarning("Stream 404: R2 key '{StoragePath}' not found for Safari video {VideoId}", storagePath, id);
+                    return NotFound(new { error = "Video file not found in storage.", videoId = id, storagePath });
+                }
+                await using (var tmpFile = System.IO.File.Create(tmpPath))
+                    await r2Stream.Stream.CopyToAsync(tmpFile, ct);
+
+                _logger.LogWarning("STREAM Safari: remuxing to fragmented MP4 for video {VideoId} ({Bytes} bytes)", id, new System.IO.FileInfo(tmpPath).Length);
+                Response.ContentType = "video/mp4";
+                Response.Headers["Cache-Control"]    = "no-store";
+                Response.Headers["X-Video-Remuxed"]  = "fragmented-copy";
+                await _ffmpeg.RemuxLocalFileToFragmentedMp4Async(tmpPath, Response.Body, ct);
+                return new EmptyResult();
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Safari remux failed for {VideoId} (path: {StoragePath})", id, storagePath);
+                throw new InvalidOperationException($"Safari remux failed for {id}", ex);
+            }
+            finally
+            {
+                if (System.IO.File.Exists(tmpPath))
+                    try { System.IO.File.Delete(tmpPath); } catch { /* ignore */ }
+            }
+        }
+
+        // ── Non-Safari: codec detection + H.265 → H.264 transcode if needed ──
         var cacheKey   = $"codec:{id}";
         var codecKnown = _cache.TryGetValue<string?>(cacheKey, out var codec);
 
@@ -132,10 +171,8 @@ public class VideoController : ControllerBase
         _logger.LogWarning("STREAM video {VideoId} codec cache: known={Known}, codec={Codec}, isHevc={IsHevc}",
             id, codecKnown, codec ?? "null", isHevc);
 
-        // If codec is unknown, OR already confirmed H.265 → use temp-file path.
-        // Safari is excluded: it handles H.265 natively so transcoding is wasteful
-        // and causes OperationCanceledException when iOS kills the slow stream.
-        if (!isSafari && (!codecKnown || isHevc))
+        // If codec is unknown, OR already confirmed H.265 → use temp-file path
+        if (!codecKnown || isHevc)
         {
             // Unique path per request — prevents race conditions when multiple
             // users play the same video simultaneously.
