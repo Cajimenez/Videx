@@ -119,16 +119,121 @@ public class R2StorageService : IFileStorageService
         }
     }
 
+    // ── Authenticated stream (proxy) ───────────────────────────────────────
+
+    /// <summary>
+    /// Fetches the file directly from R2 using S3 credentials so the caller
+    /// can proxy it to the browser.  Supports byte-range requests (video seeking).
+    /// </summary>
+    public async Task<Application.Interfaces.Services.StorageStreamResult?> GetFileStreamAsync(
+        string filePath, string? rangeHeader, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(filePath)) return null;
+
+        try
+        {
+            var request = new GetObjectRequest
+            {
+                BucketName = _bucket,
+                Key        = filePath.TrimStart('/')
+            };
+
+            // Parse Range header: "bytes=start-end"  (end may be omitted → open range)
+            long? rangeStart = null, rangeEnd = null;
+            if (!string.IsNullOrWhiteSpace(rangeHeader) &&
+                rangeHeader.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase))
+            {
+                var parts = rangeHeader[6..].Split('-');
+                if (parts.Length == 2)
+                {
+                    if (long.TryParse(parts[0], out var s)) rangeStart = s;
+                    if (long.TryParse(parts[1], out var e)) rangeEnd   = e;
+                }
+            }
+
+            // Only set ByteRange when we have a meaningful range — skip "bytes=0-" (full file)
+            // and any open-ended range starting from 0 to avoid confusing R2 with MaxValue.
+            var isOpenFromZero = rangeStart is 0 or null && rangeEnd is null;
+            if (!isOpenFromZero && (rangeStart.HasValue || rangeEnd.HasValue))
+                request.ByteRange = new ByteRange(rangeStart ?? 0, rangeEnd!.Value);
+
+            var response = await _s3.GetObjectAsync(request, ct);
+
+            // Determine actual range values from response headers
+            var totalLength  = response.ContentLength;
+            var contentType  = response.Headers.ContentType ?? "video/mp4";
+            var isPartial    = response.HttpStatusCode == System.Net.HttpStatusCode.PartialContent;
+            long start       = 0;
+            long end         = totalLength - 1;
+
+            if (isPartial && response.Headers["Content-Range"] is { } cr)
+            {
+                // Content-Range: bytes start-end/total
+                var rangePart = cr.Replace("bytes ", "").Split('/');
+                if (rangePart.Length == 2)
+                {
+                    var se = rangePart[0].Split('-');
+                    if (se.Length == 2)
+                    {
+                        long.TryParse(se[0], out start);
+                        long.TryParse(se[1], out end);
+                    }
+                    if (long.TryParse(rangePart[1], out var total)) totalLength = total;
+                }
+            }
+
+            return new Application.Interfaces.Services.StorageStreamResult(
+                response.ResponseStream,
+                contentType,
+                isPartial ? (end - start + 1) : totalLength,
+                isPartial,
+                start,
+                end,
+                totalLength);
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    // ── Presigned URL ──────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Returns a short-lived signed URL for direct access to the stored file.
+    /// FFmpeg and ffprobe use this to fetch the file directly from R2 so they
+    /// can seek into non-faststart MP4 files via HTTP Range requests.
+    /// </summary>
+    public Task<string> GetPresignedUrlAsync(string filePath, TimeSpan? expiry = null, CancellationToken ct = default)
+    {
+        var request = new GetPreSignedUrlRequest
+        {
+            BucketName = _bucket,
+            Key        = filePath.TrimStart('/'),
+            Expires    = DateTime.UtcNow.Add(expiry ?? TimeSpan.FromMinutes(15)),
+            Verb       = HttpVerb.GET
+        };
+        return Task.FromResult(_s3.GetPreSignedURL(request));
+    }
+
     // ── Public URL ─────────────────────────────────────────────────────────
 
     /// <summary>
     /// Returns the full public URL for a stored key, e.g.
     /// https://pub-xxxx.r2.dev/videos/abc.mp4
+    /// Each path segment is percent-encoded so filenames with spaces,
+    /// colons, or other special characters produce a valid URL.
     /// </summary>
     public string GetPublicUrl(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath)) return string.Empty;
         if (filePath.StartsWith("http://") || filePath.StartsWith("https://")) return filePath;
-        return $"{_publicBaseUrl}/{filePath.TrimStart('/')}";
+
+        // Encode each segment individually so slashes (path separators) are preserved
+        var encoded = string.Join("/",
+            filePath.TrimStart('/').Split('/')
+                    .Select(Uri.EscapeDataString));
+
+        return $"{_publicBaseUrl}/{encoded}";
     }
 }

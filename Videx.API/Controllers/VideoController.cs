@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using System.Security.Claims;
 using Videx.Application.DTOs.Video;
 using Videx.Application.Interfaces.Services;
@@ -12,7 +14,24 @@ namespace Videx.API.Controllers;
 public class VideoController : ControllerBase
 {
     private readonly IVideoService _videoService;
-    public VideoController(IVideoService videoService) => _videoService = videoService;
+    private readonly IFileStorageService _storage;
+    private readonly IFfmpegService _ffmpeg;
+    private readonly IMemoryCache _cache;
+    private readonly ILogger<VideoController> _logger;
+
+    public VideoController(
+        IVideoService videoService,
+        IFileStorageService storage,
+        IFfmpegService ffmpeg,
+        IMemoryCache cache,
+        ILogger<VideoController> logger)
+    {
+        _videoService = videoService;
+        _storage      = storage;
+        _ffmpeg       = ffmpeg;
+        _cache        = cache;
+        _logger       = logger;
+    }
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
@@ -38,19 +57,159 @@ public class VideoController : ControllerBase
         return Ok(result.Value);
     }
 
+    /// <summary>
+    /// Returns the URL the browser should use to stream the video.
+    /// Always points to the API proxy endpoint so CORS and auth are handled
+    /// server-side — no public access or CORS config required on R2.
+    /// </summary>
     [HttpGet("{id:guid}/stream-url")]
     public async Task<IActionResult> GetStreamUrl(Guid id, CancellationToken ct)
     {
-        var result = await _videoService.GetVideoStreamUrlAsync(id, ct);
+        // Increment view count (same as before) without exposing storage URL
+        var result = await _videoService.IncrementViewCountAsync(id, ct);
         if (!result.IsSuccess) return NotFound(new { error = result.Error });
 
-        // Build absolute URL so the browser can fetch the file directly from the API host
-        var relativePath = result.Value!;
-        var absoluteUrl = relativePath.StartsWith("http", StringComparison.OrdinalIgnoreCase)
-            ? relativePath
-            : $"{Request.Scheme}://{Request.Host}{relativePath}";
+        var proxyUrl = $"{Request.Scheme}://{Request.Host}/api/v1/video/{id}/stream";
+        return Ok(new { url = proxyUrl });
+    }
 
-        return Ok(new { url = absoluteUrl });
+    /// <summary>
+    /// Proxies the video file from R2 to the browser.
+    ///
+    /// H.264 → streamed directly with byte-range support (seeking works).
+    /// H.265 → downloaded to a local temp file, transcoded to fragmented H.264
+    ///          by FFmpeg, and streamed progressively to the browser.
+    ///
+    /// Using a local temp file lets ffprobe/ffmpeg seek freely inside the MP4
+    /// (required for non-faststart recordings where moov is at the end of file).
+    /// Codec result is cached per video ID (1 hour) so probing only runs once.
+    /// </summary>
+    [HttpGet("{id:guid}/stream")]
+    public async Task<IActionResult> Stream(Guid id, CancellationToken ct)
+    {
+        _logger.LogInformation("Stream requested for video {VideoId}", id);
+
+        var pathResult = await _videoService.GetStoragePathAsync(id, ct);
+        if (!pathResult.IsSuccess)
+        {
+            _logger.LogWarning("Stream 404: video {VideoId} not found in database ({Error})", id, pathResult.Error);
+            return NotFound(new { error = "Video not found.", videoId = id });
+        }
+
+        var storagePath = pathResult.Value!;
+        if (string.IsNullOrWhiteSpace(storagePath))
+        {
+            _logger.LogWarning("Stream 404: video {VideoId} has empty StoragePath in database", id);
+            return NotFound(new { error = "Video storage path is not configured.", videoId = id });
+        }
+
+        _logger.LogInformation("Stream video {VideoId} → R2 key: {StoragePath}", id, storagePath);
+
+        var rangeHeader = Request.Headers["Range"].FirstOrDefault();
+
+        // Increment view count only on the initial (non-range) request
+        if (string.IsNullOrEmpty(rangeHeader))
+            await _videoService.IncrementViewCountAsync(id, ct);
+
+        // ── Codec detection (cached to avoid re-probing on every request) ───
+        var cacheKey   = $"codec:{id}";
+        var codecKnown = _cache.TryGetValue<string?>(cacheKey, out var codec);
+
+        // hevc / hev1 / hvc1 are all H.265 identifiers
+        var isHevc = codec is not null &&
+                     (codec.Contains("hevc") || codec.Contains("hvc") || codec.Contains("265"));
+
+        _logger.LogInformation("Video {VideoId} codec cache: known={Known}, codec={Codec}, isHevc={IsHevc}",
+            id, codecKnown, codec ?? "null", isHevc);
+
+        // If codec is unknown, OR already confirmed H.265 → use temp-file path
+        if (!codecKnown || isHevc)
+        {
+            // Unique path per request — prevents race conditions when multiple
+            // users play the same video simultaneously.
+            var tmpPath = Path.Combine(Path.GetTempPath(), $"videx_{id:N}_{Guid.NewGuid():N}.mp4");
+            try
+            {
+                // Download the full file from R2 to a local temp file.
+                // ffprobe/ffmpeg can then seek freely (required for non-faststart
+                // MP4 files where the moov box sits at the end of the file).
+                _logger.LogInformation("Downloading R2 key '{StoragePath}' to temp file for video {VideoId}", storagePath, id);
+                var r2Stream = await _storage.GetFileStreamAsync(storagePath, null, ct);
+                if (r2Stream == null)
+                {
+                    _logger.LogWarning("Stream 404: R2 key '{StoragePath}' not found for video {VideoId}", storagePath, id);
+                    return NotFound(new { error = "Video file not found in storage.", videoId = id, storagePath });
+                }
+                await using (var tmpFile = System.IO.File.Create(tmpPath))
+                    await r2Stream.Stream.CopyToAsync(tmpFile, ct);
+
+                _logger.LogInformation("Downloaded video {VideoId} to temp file ({Bytes} bytes)", id, new System.IO.FileInfo(tmpPath).Length);
+
+                // Probe codec from local file if not yet cached
+                if (!codecKnown)
+                {
+                    codec = await _ffmpeg.ProbeLocalFileCodecAsync(tmpPath, ct);
+                    _cache.Set(cacheKey, codec, TimeSpan.FromHours(1));
+                    isHevc = codec is not null &&
+                             (codec.Contains("hevc") || codec.Contains("hvc") || codec.Contains("265"));
+                    _logger.LogInformation("Probed video {VideoId}: codec={Codec}, isHevc={IsHevc}", id, codec ?? "null", isHevc);
+                }
+
+                if (isHevc)
+                {
+                    // Transcode H.265 → fragmented H.264, stream progressively.
+                    // The browser starts playing as soon as the first fragment
+                    // arrives — no need to wait for the full transcode to finish.
+                    _logger.LogInformation("Transcoding H.265 → H.264 for video {VideoId}", id);
+                    Response.ContentType = "video/mp4";
+                    Response.Headers["Cache-Control"]      = "no-store";
+                    Response.Headers["X-Video-Transcoded"] = "hevc-to-h264";
+                    await _ffmpeg.TranscodeLocalFileToH264Async(tmpPath, Response.Body, ct);
+                    return new EmptyResult();
+                }
+
+                // Codec is H.264 — delete temp file and fall through to direct stream
+                _logger.LogInformation("Video {VideoId} is H.264; serving directly from R2", id);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Video processing failed for {VideoId} (path: {StoragePath})", id, storagePath);
+                throw new InvalidOperationException($"Video processing failed for {id}", ex);
+            }
+            finally
+            {
+                // Always clean up — guaranteed even on error or cancellation
+                if (System.IO.File.Exists(tmpPath))
+                    try { System.IO.File.Delete(tmpPath); } catch { /* ignore */ }
+            }
+        }
+
+        // ── H.264 (or unknown after temp-file fallback): stream directly ─────
+        var fileStream = await _storage.GetFileStreamAsync(storagePath, rangeHeader, ct);
+        if (fileStream == null)
+        {
+            _logger.LogWarning("Stream 404: R2 key '{StoragePath}' not found on direct stream for video {VideoId}", storagePath, id);
+            return NotFound(new { error = "Video file not found in storage.", videoId = id, storagePath });
+        }
+
+        Response.Headers["Accept-Ranges"]  = "bytes";
+        Response.Headers["Cache-Control"]  = "public, max-age=3600";
+        Response.Headers["Content-Length"] = fileStream.ContentLength.ToString();
+
+        if (fileStream.IsPartial)
+        {
+            Response.StatusCode = 206;
+            Response.Headers["Content-Range"] =
+                $"bytes {fileStream.RangeStart}-{fileStream.RangeEnd}/{fileStream.TotalLength}";
+        }
+
+        // EnableRangeProcessing=false — the R2 stream is non-seekable so we let
+        // R2 handle byte-range logic and simply forward the stream as-is.
+        return new Microsoft.AspNetCore.Mvc.FileStreamResult(fileStream.Stream, fileStream.ContentType)
+        {
+            EnableRangeProcessing = false
+        };
     }
 
     [HttpPost("upload")]

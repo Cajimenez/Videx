@@ -1,0 +1,187 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Logging;
+using Videx.Application.Interfaces.Services;
+
+namespace Videx.Infrastructure.Services;
+
+/// <summary>
+/// FFmpeg/ffprobe wrapper for codec detection and H.265 → H.264 transcoding.
+/// Requires ffmpeg and ffprobe to be present on the system PATH (installed via
+/// apt-get install ffmpeg in the Dockerfile).
+/// </summary>
+public class FfmpegService : IFfmpegService
+{
+    private readonly ILogger<FfmpegService> _logger;
+
+    public FfmpegService(ILogger<FfmpegService> logger)
+    {
+        _logger = logger;
+    }
+
+    // ── URL-based probe (fast path — no temp file needed) ─────────────────────
+
+    /// <summary>
+    /// Runs ffprobe against a remote URL. Works when the server supports HTTP Range
+    /// requests (R2 presigned URLs do). May time-out or fail for non-seekable URLs.
+    /// </summary>
+    public async Task<string?> ProbeCodecAsync(string url, CancellationToken ct = default)
+    {
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(20));
+
+            var psi = new ProcessStartInfo
+            {
+                FileName               = "ffprobe",
+                Arguments              = $"-v quiet -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 \"{url}\"",
+                UseShellExecute        = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError  = true,
+                CreateNoWindow         = true
+            };
+            using var proc = Process.Start(psi)
+                ?? throw new InvalidOperationException("Could not start ffprobe.");
+
+            var stdout = await proc.StandardOutput.ReadToEndAsync(cts.Token);
+            await proc.WaitForExitAsync(cts.Token);
+
+            var codec = stdout.Trim().ToLowerInvariant();
+            if (codec.Length > 0)
+            {
+                _logger.LogInformation("ffprobe (URL) detected codec '{Codec}'", codec);
+                return codec;
+            }
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogWarning("ffprobe (URL) timed out");
+            return null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "ffprobe (URL) failed");
+            return null;
+        }
+    }
+
+    // ── Local-file probe (reliable fallback) ──────────────────────────────────
+
+    /// <summary>
+    /// Runs ffprobe against a local file. ffprobe can seek freely so it handles
+    /// non-faststart MP4 files (moov at end) without any issues.
+    /// </summary>
+    public async Task<string?> ProbeLocalFileCodecAsync(string filePath, CancellationToken ct = default)
+    {
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(10));
+
+            var psi = new ProcessStartInfo
+            {
+                FileName               = "ffprobe",
+                Arguments              = $"-v quiet -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 \"{filePath}\"",
+                UseShellExecute        = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError  = true,
+                CreateNoWindow         = true
+            };
+            using var proc = Process.Start(psi)
+                ?? throw new InvalidOperationException("Could not start ffprobe.");
+
+            var stdout = await proc.StandardOutput.ReadToEndAsync(cts.Token);
+            await proc.WaitForExitAsync(cts.Token);
+
+            var codec = stdout.Trim().ToLowerInvariant();
+            if (codec.Length > 0)
+            {
+                _logger.LogInformation("ffprobe (local) detected codec '{Codec}' for {File}", codec, Path.GetFileName(filePath));
+                return codec;
+            }
+
+            _logger.LogWarning("ffprobe (local) returned empty output for {File}", Path.GetFileName(filePath));
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogWarning("ffprobe (local) timed out for {File}", Path.GetFileName(filePath));
+            return null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "ffprobe (local) failed for {File} — is ffmpeg installed?", Path.GetFileName(filePath));
+            return null;
+        }
+    }
+
+    // ── Local-file transcoding ─────────────────────────────────────────────────
+
+    /// <summary>
+    /// Transcodes a local file to H.264 fragmented MP4, writing output to
+    /// <paramref name="outputStream"/> progressively.
+    ///
+    /// Using a local file as input means ffmpeg can seek to find the moov box
+    /// even in non-faststart files — which is the common case for WSPORT's
+    /// camera recordings.
+    ///
+    /// Key flags:
+    ///   -preset ultrafast      — minimal CPU usage / latency
+    ///   -tune zerolatency      — reduces buffering before first output
+    ///   frag_keyframe+empty_moov+default_base_moof  — fragmented MP4 so the
+    ///     browser starts playing as soon as the first fragment arrives
+    /// </summary>
+    public async Task TranscodeLocalFileToH264Async(string filePath, Stream outputStream, CancellationToken ct = default)
+    {
+        var args =
+            $"-i \"{filePath}\" " +
+            "-c:v libx264 -preset ultrafast -tune zerolatency -crf 23 " +
+            "-c:a aac -b:a 128k " +
+            "-movflags frag_keyframe+empty_moov+default_base_moof " +
+            "-f mp4 pipe:1";
+
+        var psi = new ProcessStartInfo
+        {
+            FileName               = "ffmpeg",
+            Arguments              = args,
+            UseShellExecute        = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError  = true,
+            CreateNoWindow         = true
+        };
+
+        _logger.LogInformation("Starting ffmpeg transcode for {File}", Path.GetFileName(filePath));
+        using var proc = Process.Start(psi)
+            ?? throw new InvalidOperationException("Could not start ffmpeg.");
+
+        // Drain stderr in background to prevent the process from blocking
+        var stderrTask = DrainStderrAsync(proc, ct);
+
+        try
+        {
+            await proc.StandardOutput.BaseStream.CopyToAsync(outputStream, ct);
+        }
+        finally
+        {
+            await proc.WaitForExitAsync(ct);
+            await stderrTask;
+        }
+
+        if (proc.ExitCode != 0)
+            _logger.LogWarning("ffmpeg exited with code {Code} for {File}", proc.ExitCode, Path.GetFileName(filePath));
+        else
+            _logger.LogInformation("ffmpeg completed transcode for {File}", Path.GetFileName(filePath));
+    }
+
+    private async Task DrainStderrAsync(Process proc, CancellationToken ct)
+    {
+        try
+        {
+            var stderr = await proc.StandardError.ReadToEndAsync(ct);
+            if (!string.IsNullOrWhiteSpace(stderr))
+                _logger.LogWarning("ffmpeg stderr: {Stderr}", stderr[..Math.Min(stderr.Length, 2000)]);
+        }
+        catch { /* ignore */ }
+    }
+}

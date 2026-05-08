@@ -328,6 +328,13 @@ public class VideoService : IVideoService
         return Result<string>.Success(_storage.GetPublicUrl(video.StoragePath));
     }
 
+    public async Task<Result<string>> GetStoragePathAsync(Guid id, CancellationToken ct = default)
+    {
+        var video = await _uow.Repository<Video>().GetByIdAsync(id, ct);
+        if (video == null) return Result<string>.Failure("Video not found.");
+        return Result<string>.Success(video.StoragePath);
+    }
+
     public async Task<Result<VideoDto>> RegisterFromStorageAsync(RegisterVideoDto dto, string ownerId, CancellationToken ct = default)
     {
         var business = await _uow.Repository<Business>().GetByIdAsync(dto.BusinessId, ct);

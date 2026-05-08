@@ -285,8 +285,13 @@ def scan_existing():
 
         # Build a deterministic R2 key based on the relative path so we can
         # check existence without storing a separate state file.
+        # Sanitize each segment so the key (and resulting public URL) has no
+        # spaces, colons or other URL-unsafe characters.
         rel = os.path.relpath(local_path, WATCH_PATH).replace("\\", "/")
-        r2_key = f"{R2_FOLDER}/existing/{rel}"
+        safe_rel = "/".join(
+            re.sub(r"[^\w.\-]", "_", seg) for seg in rel.split("/")
+        )
+        r2_key = f"{R2_FOLDER}/existing/{safe_rel}"
 
         try:
             r2.head_object(Bucket=R2_BUCKET, Key=r2_key)

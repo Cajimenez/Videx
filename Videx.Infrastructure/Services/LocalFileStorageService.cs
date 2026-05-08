@@ -49,4 +49,42 @@ public class LocalFileStorageService : IFileStorageService
 
     public string GetPublicUrl(string filePath)
         => $"{_baseUrl}/{filePath}".Replace("\\", "/");
+
+    // For local dev, the "presigned" URL is just the public URL — no signing needed.
+    public Task<string> GetPresignedUrlAsync(string filePath, TimeSpan? expiry = null, CancellationToken ct = default)
+        => Task.FromResult(GetPublicUrl(filePath));
+
+    public async Task<Application.Interfaces.Services.StorageStreamResult?> GetFileStreamAsync(
+        string filePath, string? rangeHeader, CancellationToken ct = default)
+    {
+        var fullPath = Path.Combine(_basePath, filePath.TrimStart('/'));
+        if (!File.Exists(fullPath)) return null;
+
+        var info        = new FileInfo(fullPath);
+        var totalLength = info.Length;
+        var contentType = "video/mp4";
+
+        long start = 0, end = totalLength - 1;
+        var isPartial = false;
+
+        if (!string.IsNullOrWhiteSpace(rangeHeader) &&
+            rangeHeader.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase))
+        {
+            var parts = rangeHeader[6..].Split('-');
+            if (parts.Length == 2)
+            {
+                if (long.TryParse(parts[0], out var s)) start = s;
+                end = long.TryParse(parts[1], out var e) ? e : totalLength - 1;
+                isPartial = true;
+            }
+        }
+
+        var length = end - start + 1;
+        var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        stream.Seek(start, SeekOrigin.Begin);
+
+        await Task.CompletedTask;
+        return new Application.Interfaces.Services.StorageStreamResult(
+            stream, contentType, length, isPartial, start, end, totalLength);
+    }
 }
