@@ -12,7 +12,13 @@ namespace Videx.API.Controllers;
 public class VideoController : ControllerBase
 {
     private readonly IVideoService _videoService;
-    public VideoController(IVideoService videoService) => _videoService = videoService;
+    private readonly IFileStorageService _storage;
+
+    public VideoController(IVideoService videoService, IFileStorageService storage)
+    {
+        _videoService = videoService;
+        _storage      = storage;
+    }
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
@@ -38,19 +44,54 @@ public class VideoController : ControllerBase
         return Ok(result.Value);
     }
 
+    /// <summary>
+    /// Returns the URL the browser should use to stream the video.
+    /// Always points to the API proxy endpoint so CORS and auth are handled
+    /// server-side — no public access or CORS config required on R2.
+    /// </summary>
     [HttpGet("{id:guid}/stream-url")]
     public async Task<IActionResult> GetStreamUrl(Guid id, CancellationToken ct)
     {
-        var result = await _videoService.GetVideoStreamUrlAsync(id, ct);
+        // Increment view count (same as before) without exposing storage URL
+        var result = await _videoService.IncrementViewCountAsync(id, ct);
         if (!result.IsSuccess) return NotFound(new { error = result.Error });
 
-        // Build absolute URL so the browser can fetch the file directly from the API host
-        var relativePath = result.Value!;
-        var absoluteUrl = relativePath.StartsWith("http", StringComparison.OrdinalIgnoreCase)
-            ? relativePath
-            : $"{Request.Scheme}://{Request.Host}{relativePath}";
+        var proxyUrl = $"{Request.Scheme}://{Request.Host}/api/v1/video/{id}/stream";
+        return Ok(new { url = proxyUrl });
+    }
 
-        return Ok(new { url = absoluteUrl });
+    /// <summary>
+    /// Proxies the video file from R2 to the browser with full byte-range support
+    /// (required for seeking). No CORS or public bucket access needed.
+    /// </summary>
+    [HttpGet("{id:guid}/stream")]
+    public async Task<IActionResult> Stream(Guid id, CancellationToken ct)
+    {
+        var pathResult = await _videoService.GetStoragePathAsync(id, ct);
+        if (!pathResult.IsSuccess) return NotFound();
+
+        var storagePath = pathResult.Value!;
+        if (string.IsNullOrWhiteSpace(storagePath)) return NotFound();
+
+        var rangeHeader = Request.Headers["Range"].FirstOrDefault();
+        var fileStream  = await _storage.GetFileStreamAsync(storagePath, rangeHeader, ct);
+
+        if (fileStream == null) return NotFound();
+
+        Response.Headers["Accept-Ranges"] = "bytes";
+        Response.Headers["Cache-Control"] = "public, max-age=3600";
+
+        if (fileStream.IsPartial)
+        {
+            Response.StatusCode = 206;
+            Response.Headers["Content-Range"] =
+                $"bytes {fileStream.RangeStart}-{fileStream.RangeEnd}/{fileStream.TotalLength}";
+        }
+
+        return new Microsoft.AspNetCore.Mvc.FileStreamResult(fileStream.Stream, fileStream.ContentType)
+        {
+            EnableRangeProcessing = !fileStream.IsPartial
+        };
     }
 
     [HttpPost("upload")]

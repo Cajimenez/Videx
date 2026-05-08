@@ -9,4 +9,20 @@ public interface IFileStorageService
     Task DeleteFileAsync(string filePath, CancellationToken ct = default);
     Task<bool> FileExistsAsync(string filePath, CancellationToken ct = default);
     string GetPublicUrl(string filePath);
+
+    /// <summary>
+    /// Opens a read stream directly from storage using authenticated access.
+    /// Supports byte-range requests for video seeking.
+    /// Returns null if the file does not exist.
+    /// </summary>
+    Task<StorageStreamResult?> GetFileStreamAsync(string filePath, string? rangeHeader, CancellationToken ct = default);
 }
+
+public record StorageStreamResult(
+    Stream Stream,
+    string ContentType,
+    long ContentLength,
+    bool IsPartial,
+    long RangeStart,
+    long RangeEnd,
+    long TotalLength);

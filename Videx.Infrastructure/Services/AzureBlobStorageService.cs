@@ -58,4 +58,12 @@ public class AzureBlobStorageService : IFileStorageService
 
     public string GetPublicUrl(string filePath)
         => $"{_baseUrl}/{_containerName}/{filePath}";
+
+    public Task<Application.Interfaces.Services.StorageStreamResult?> GetFileStreamAsync(
+        string filePath, string? rangeHeader, CancellationToken ct = default)
+    {
+        // Azure Blob supports direct public URLs; proxy not implemented here.
+        // Return null to signal caller should fall back to public URL.
+        return Task.FromResult<Application.Interfaces.Services.StorageStreamResult?>(null);
+    }
 }
