@@ -78,8 +78,9 @@ public class VideoController : ControllerBase
 
         if (fileStream == null) return NotFound();
 
-        Response.Headers["Accept-Ranges"] = "bytes";
-        Response.Headers["Cache-Control"] = "public, max-age=3600";
+        Response.Headers["Accept-Ranges"]  = "bytes";
+        Response.Headers["Cache-Control"]  = "public, max-age=3600";
+        Response.Headers["Content-Length"] = fileStream.ContentLength.ToString();
 
         if (fileStream.IsPartial)
         {
@@ -88,9 +89,11 @@ public class VideoController : ControllerBase
                 $"bytes {fileStream.RangeStart}-{fileStream.RangeEnd}/{fileStream.TotalLength}";
         }
 
+        // EnableRangeProcessing=false — the R2 stream is non-seekable so we let
+        // R2 handle byte-range logic and simply forward the stream as-is.
         return new Microsoft.AspNetCore.Mvc.FileStreamResult(fileStream.Stream, fileStream.ContentType)
         {
-            EnableRangeProcessing = !fileStream.IsPartial
+            EnableRangeProcessing = false
         };
     }
 

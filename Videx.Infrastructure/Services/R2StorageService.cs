@@ -138,7 +138,7 @@ public class R2StorageService : IFileStorageService
                 Key        = filePath.TrimStart('/')
             };
 
-            // Parse Range header: "bytes=start-end"
+            // Parse Range header: "bytes=start-end"  (end may be omitted → open range)
             long? rangeStart = null, rangeEnd = null;
             if (!string.IsNullOrWhiteSpace(rangeHeader) &&
                 rangeHeader.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase))
@@ -151,8 +151,11 @@ public class R2StorageService : IFileStorageService
                 }
             }
 
-            if (rangeStart.HasValue || rangeEnd.HasValue)
-                request.ByteRange = new ByteRange(rangeStart ?? 0, rangeEnd ?? long.MaxValue);
+            // Only set ByteRange when we have a meaningful range — skip "bytes=0-" (full file)
+            // and any open-ended range starting from 0 to avoid confusing R2 with MaxValue.
+            var isOpenFromZero = rangeStart is 0 or null && rangeEnd is null;
+            if (!isOpenFromZero && (rangeStart.HasValue || rangeEnd.HasValue))
+                request.ByteRange = new ByteRange(rangeStart ?? 0, rangeEnd!.Value);
 
             var response = await _s3.GetObjectAsync(request, ct);
 
