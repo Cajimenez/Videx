@@ -46,4 +46,16 @@ public interface IFfmpegService
     /// which Safari requires before it will begin video playback.
     /// </summary>
     Task<byte[]> ProcessToBufferAsync(string filePath, bool transcodeToH264, CancellationToken ct = default);
+
+    /// <summary>
+    /// Processes a local file into a faststart MP4 written to <paramref name="outputPath"/>.
+    /// Zero memory overhead — ffmpeg writes directly to the output file.
+    ///
+    /// Uses <c>-movflags +faststart</c> (moov at front) so ASP.NET Core's
+    /// <c>PhysicalFileResult</c> can serve byte-range (206) requests correctly.
+    ///
+    /// When <paramref name="transcodeToH264"/> is true, re-encodes to H.264 (Chrome/Firefox).
+    /// When false, uses stream copy — fast, fixes moov-at-end containers.
+    /// </summary>
+    Task ProcessToFileAsync(string inputPath, bool transcodeToH264, string outputPath, CancellationToken ct = default);
 }

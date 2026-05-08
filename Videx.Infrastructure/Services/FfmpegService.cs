@@ -296,6 +296,74 @@ public class FfmpegService : IFfmpegService
         return buffer.ToArray();
     }
 
+    // ── File-based processing (zero memory overhead) ──────────────────────────
+
+    /// <summary>
+    /// Runs ffmpeg on a local file and writes the processed MP4 to
+    /// <paramref name="outputPath"/> on disk (no piping, no MemoryStream).
+    /// Uses <c>-movflags +faststart</c> so the moov box is at the front of the
+    /// output file, enabling full byte-range support via PhysicalFileResult.
+    /// </summary>
+    public async Task ProcessToFileAsync(string inputPath, bool transcodeToH264, string outputPath, CancellationToken ct = default)
+    {
+        var videoArgs = transcodeToH264
+            ? "-c:v libx264 -preset ultrafast -tune zerolatency -crf 23 -c:a aac -b:a 128k"
+            : "-c:v copy -c:a copy";
+
+        // Write to a real file — use +faststart instead of fragmented/pipe flags.
+        // +faststart rewrites the output after encoding to move moov to the front,
+        // which is what PhysicalFileResult needs for random-access range requests.
+        var args =
+            $"-y -i \"{inputPath}\" " +
+            $"{videoArgs} " +
+            "-movflags +faststart " +
+            $"-f mp4 \"{outputPath}\"";
+
+        var psi = new ProcessStartInfo
+        {
+            FileName               = "ffmpeg",
+            Arguments              = args,
+            UseShellExecute        = false,
+            RedirectStandardOutput = false, // not piping stdout
+            RedirectStandardError  = true,
+            CreateNoWindow         = true
+        };
+
+        _logger.LogInformation("ffmpeg ProcessToFile {Input} → {Output} (transcode={Transcode})",
+            Path.GetFileName(inputPath), Path.GetFileName(outputPath), transcodeToH264);
+
+        using var proc = Process.Start(psi)
+            ?? throw new InvalidOperationException("Could not start ffmpeg.");
+
+        var stderrTask = DrainStderrAsync(proc, ct);
+
+        try
+        {
+            // ffmpeg writes to the output file; just wait for it to finish.
+            // Use a fresh token if ct is already cancelled so we always wait a
+            // short grace period for ffmpeg to flush and close the file.
+            await proc.WaitForExitAsync(ct);
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { /* ignore */ }
+            using var exitCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try { await proc.WaitForExitAsync(exitCts.Token); } catch { /* ignore */ }
+            throw;
+        }
+        finally
+        {
+            await stderrTask;
+        }
+
+        if (proc.ExitCode != 0)
+            _logger.LogWarning("ffmpeg ProcessToFile exited with code {Code} for {File}", proc.ExitCode, Path.GetFileName(inputPath));
+        else
+            _logger.LogInformation("ffmpeg ProcessToFile completed {Input} → {Output} ({Bytes} bytes)",
+                Path.GetFileName(inputPath), Path.GetFileName(outputPath),
+                File.Exists(outputPath) ? new FileInfo(outputPath).Length : 0);
+    }
+
     private async Task DrainStderrAsync(Process proc, CancellationToken ct)
     {
         try

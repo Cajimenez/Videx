@@ -128,16 +128,20 @@ public class VideoController : ControllerBase
         // transcode cost is acceptable; the result is cached for 30 min.
         bool transcodeToH264 = isHevc;
 
-        // ── Processed-video cache ─────────────────────────────────────────────
+        // ── Processed-video cache (stores the path to the processed temp file) ─
+        // Using PhysicalFileResult avoids loading the entire video into RAM:
+        // ASP.NET Core reads from disk in chunks and handles 206 range responses.
         var processCacheKey = $"processed:{id}:tc={transcodeToH264}";
-        if (_cache.TryGetValue<byte[]>(processCacheKey, out var cachedVideo) && cachedVideo!.Length > 0)
+        if (_cache.TryGetValue<string>(processCacheKey, out var cachedPath) &&
+            !string.IsNullOrEmpty(cachedPath) && System.IO.File.Exists(cachedPath))
         {
-            _logger.LogWarning("STREAM video {VideoId} cache hit ({Bytes} bytes, tc={TC})", id, cachedVideo.Length, transcodeToH264);
-            return File(cachedVideo, "video/mp4", enableRangeProcessing: true);
+            _logger.LogWarning("STREAM video {VideoId} cache hit → {Path}", id, cachedPath);
+            return new PhysicalFileResult(cachedPath, "video/mp4") { EnableRangeProcessing = true };
         }
 
         // ── Download R2 file to local temp ────────────────────────────────────
-        var tmpPath = Path.Combine(Path.GetTempPath(), $"videx_{id:N}_{Guid.NewGuid():N}.mp4");
+        var tmpInput  = Path.Combine(Path.GetTempPath(), $"videx_in_{id:N}_{Guid.NewGuid():N}.mp4");
+        var tmpOutput = Path.Combine(Path.GetTempPath(), $"videx_out_{id:N}_{Guid.NewGuid():N}.mp4");
         try
         {
             _logger.LogWarning("STREAM video {VideoId} downloading from R2", id);
@@ -145,15 +149,15 @@ public class VideoController : ControllerBase
             if (r2Stream == null)
                 return NotFound(new { error = "Video file not found in storage.", videoId = id, storagePath });
 
-            await using (var tmpFile = System.IO.File.Create(tmpPath))
+            await using (var tmpFile = System.IO.File.Create(tmpInput))
                 await r2Stream.Stream.CopyToAsync(tmpFile, ct);
 
-            _logger.LogWarning("STREAM video {VideoId} downloaded ({Bytes} bytes)", id, new System.IO.FileInfo(tmpPath).Length);
+            _logger.LogWarning("STREAM video {VideoId} downloaded ({Bytes} bytes)", id, new System.IO.FileInfo(tmpInput).Length);
 
             // Probe codec from local file if not yet cached
             if (codec == null)
             {
-                codec = await _ffmpeg.ProbeLocalFileCodecAsync(tmpPath, ct);
+                codec = await _ffmpeg.ProbeLocalFileCodecAsync(tmpInput, ct);
                 _cache.Set(codecCacheKey, codec, TimeSpan.FromHours(1));
                 isHevc = codec is not null &&
                          (codec.Contains("hevc") || codec.Contains("hvc") || codec.Contains("265"));
@@ -162,25 +166,40 @@ public class VideoController : ControllerBase
                     id, codec ?? "null", isHevc, transcodeToH264);
             }
 
-            // ── Process → byte array (enables Content-Length + range support) ─
-            _logger.LogWarning("STREAM video {VideoId} processing (transcodeToH264={TC})", id, transcodeToH264);
-            var videoBytes = await _ffmpeg.ProcessToBufferAsync(tmpPath, transcodeToH264, ct);
+            // ── Process → temp file (zero in-memory overhead) ────────────────
+            // ffmpeg writes to tmpOutput directly; PhysicalFileResult streams it
+            // to the client in chunks, so no large byte[] ever lives in RAM.
+            // -movflags +faststart ensures the moov box is at the front of the
+            // output file, which is required for proper seek/range support.
+            _logger.LogWarning("STREAM video {VideoId} processing to file (transcodeToH264={TC})", id, transcodeToH264);
+            await _ffmpeg.ProcessToFileAsync(tmpInput, transcodeToH264, tmpOutput, ct);
 
-            if (videoBytes.Length == 0)
+            if (!System.IO.File.Exists(tmpOutput) || new System.IO.FileInfo(tmpOutput).Length == 0)
             {
                 _logger.LogWarning("STREAM video {VideoId} produced 0 bytes — source may be corrupt", id);
                 return StatusCode(500, new { error = "Video processing produced no output.", videoId = id });
             }
 
-            // Cache processed bytes (30 min) using the final key now that codec is known
+            var outputBytes = new System.IO.FileInfo(tmpOutput).Length;
+            _logger.LogWarning("STREAM video {VideoId} processed to {Path} ({Bytes} bytes, tc={TC})",
+                id, tmpOutput, outputBytes, transcodeToH264);
+
+            // Cache the output file path (30 min).  Register an eviction callback
+            // so the temp file is deleted when the cache entry expires or is evicted.
             var finalCacheKey = $"processed:{id}:tc={transcodeToH264}";
-            _cache.Set(finalCacheKey, videoBytes, TimeSpan.FromMinutes(30));
+            var cacheOptions = new MemoryCacheEntryOptions()
+                .SetAbsoluteExpiration(TimeSpan.FromMinutes(30))
+                .RegisterPostEvictionCallback((key, value, reason, state) =>
+                {
+                    if (value is string path && System.IO.File.Exists(path))
+                        try { System.IO.File.Delete(path); } catch { /* ignore */ }
+                });
+            _cache.Set(finalCacheKey, tmpOutput, cacheOptions);
 
-            _logger.LogWarning("STREAM video {VideoId} serving {Bytes} bytes (tc={TC})", id, videoBytes.Length, transcodeToH264);
-
-            // FileContentResult with EnableRangeProcessing=true handles Accept-Ranges,
-            // Content-Length, Content-Range, and 206 Partial Content automatically.
-            return File(videoBytes, "video/mp4", enableRangeProcessing: true);
+            // PhysicalFileResult with EnableRangeProcessing=true handles Accept-Ranges,
+            // Content-Length, Content-Range, and 206 Partial Content automatically,
+            // reading from disk in chunks — no OOM risk regardless of file size.
+            return new PhysicalFileResult(tmpOutput, "video/mp4") { EnableRangeProcessing = true };
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
@@ -190,8 +209,9 @@ public class VideoController : ControllerBase
         }
         finally
         {
-            if (System.IO.File.Exists(tmpPath))
-                try { System.IO.File.Delete(tmpPath); } catch { /* ignore */ }
+            // Always clean up the input temp file; the output file is managed by the cache.
+            if (System.IO.File.Exists(tmpInput))
+                try { System.IO.File.Delete(tmpInput); } catch { /* ignore */ }
         }
     }
 
