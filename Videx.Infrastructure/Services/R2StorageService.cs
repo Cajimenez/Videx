@@ -124,11 +124,19 @@ public class R2StorageService : IFileStorageService
     /// <summary>
     /// Returns the full public URL for a stored key, e.g.
     /// https://pub-xxxx.r2.dev/videos/abc.mp4
+    /// Each path segment is percent-encoded so filenames with spaces,
+    /// colons, or other special characters produce a valid URL.
     /// </summary>
     public string GetPublicUrl(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath)) return string.Empty;
         if (filePath.StartsWith("http://") || filePath.StartsWith("https://")) return filePath;
-        return $"{_publicBaseUrl}/{filePath.TrimStart('/')}";
+
+        // Encode each segment individually so slashes (path separators) are preserved
+        var encoded = string.Join("/",
+            filePath.TrimStart('/').Split('/')
+                    .Select(Uri.EscapeDataString));
+
+        return $"{_publicBaseUrl}/{encoded}";
     }
 }

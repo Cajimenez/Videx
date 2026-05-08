@@ -85,6 +85,7 @@ public static class DependencyInjection
 
         // Background jobs
         services.AddHostedService<SubscriptionExpirationJob>();
+        services.AddHostedService<R2CorsSetupJob>();
 
         return services;
     }

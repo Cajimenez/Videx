@@ -2,6 +2,10 @@
   <video
     ref="videoEl"
     v-bind="$attrs"
+    :controls="props.controls"
+    :autoplay="props.autoplay"
+    :muted="props.muted"
+    playsinline
     :class="props.class"
     :style="props.style"
     @error="onNativeError"
@@ -44,8 +48,9 @@ async function getHls() {
 
 const props = defineProps({
   src:      { type: String,  default: null },
-  autoplay: { type: Boolean, default: true },
+  autoplay: { type: Boolean, default: false },
   controls: { type: Boolean, default: true },
+  muted:    { type: Boolean, default: false },
   class:    { type: String,  default: '' },
   style:    { type: [String, Object], default: '' },
 })
@@ -123,18 +128,18 @@ async function attachSrc(url) {
   } else {
     // Regular video file (MP4, WebM, etc.)
     video.src = url
-    if (props.autoplay) video.play().catch(() => {})
+    video.load()
+    if (props.autoplay) {
+      video.addEventListener('canplay', () => {
+        video.play().catch(() => {})
+      }, { once: true })
+    }
   }
 }
 
 // ── lifecycle ────────────────────────────────────────────────────────────────
 
 onMounted(() => {
-  const video = videoEl.value
-  if (video) {
-    video.controls = props.controls
-    video.autoplay = props.autoplay
-  }
   attachSrc(props.src)
 })
 
