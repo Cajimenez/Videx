@@ -70,12 +70,15 @@ public class VideoController : ControllerBase
     }
 
     /// <summary>
-    /// Proxies the video file from R2 to the browser with full byte-range support
-    /// (required for seeking). No CORS or public bucket access needed.
+    /// Proxies the video file from R2 to the browser.
     ///
-    /// If the video is encoded in H.265/HEVC (not supported by Chrome/Firefox),
-    /// it is automatically transcoded to H.264 on-the-fly via FFmpeg before
-    /// being sent to the browser.
+    /// H.264 → streamed directly with byte-range support (seeking works).
+    /// H.265 → downloaded to a local temp file, transcoded to fragmented H.264
+    ///          by FFmpeg, and streamed progressively to the browser.
+    ///
+    /// Using a local temp file lets ffprobe/ffmpeg seek freely inside the MP4
+    /// (required for non-faststart recordings where moov is at the end of file).
+    /// Codec result is cached per video ID (1 hour) so probing only runs once.
     /// </summary>
     [HttpGet("{id:guid}/stream")]
     public async Task<IActionResult> Stream(Guid id, CancellationToken ct)
@@ -92,39 +95,67 @@ public class VideoController : ControllerBase
         if (string.IsNullOrEmpty(rangeHeader))
             await _videoService.IncrementViewCountAsync(id, ct);
 
-        // ── Codec detection (cached per video ID to avoid re-probing) ───────
-        var cacheKey = $"codec:{id}";
-        if (!_cache.TryGetValue<string?>(cacheKey, out var codec))
-        {
-            var probeUrl = await _storage.GetPresignedUrlAsync(storagePath, TimeSpan.FromMinutes(5), ct);
-            codec = await _ffmpeg.ProbeCodecAsync(probeUrl, ct);
-            // Cache for 1 hour — codec doesn't change for an existing file
-            _cache.Set(cacheKey, codec, TimeSpan.FromHours(1));
-        }
+        // ── Codec detection (cached to avoid re-probing on every request) ───
+        var cacheKey   = $"codec:{id}";
+        var codecKnown = _cache.TryGetValue<string?>(cacheKey, out var codec);
 
-        // hevc / hev1 / hvc1 are all H.265 codec identifiers
+        // hevc / hev1 / hvc1 are all H.265 identifiers
         var isHevc = codec is not null &&
                      (codec.Contains("hevc") || codec.Contains("hvc") || codec.Contains("265"));
 
-        if (isHevc)
+        // If codec is unknown, OR already confirmed H.265 → use temp-file path
+        if (!codecKnown || isHevc)
         {
-            // ── Transcode H.265 → H.264 fragmented MP4 on-the-fly ──────────
-            // A fresh presigned URL with longer expiry so ffmpeg can fetch the
-            // full file (non-faststart files have moov at end — ffmpeg seeks
-            // back via HTTP Range to read it before producing output).
-            var transcodeSrc = await _storage.GetPresignedUrlAsync(storagePath, TimeSpan.FromMinutes(30), ct);
+            // Stable temp path per video (avoids redundant downloads if the
+            // request is retried quickly, e.g. range sub-requests).
+            var tmpPath = Path.Combine(Path.GetTempPath(), $"videx_{id:N}.mp4");
+            try
+            {
+                // Download the full file from R2 once
+                if (!System.IO.File.Exists(tmpPath))
+                {
+                    var r2Stream = await _storage.GetFileStreamAsync(storagePath, null, ct);
+                    if (r2Stream == null) return NotFound();
+                    await using var tmpFile = System.IO.File.Create(tmpPath);
+                    await r2Stream.Stream.CopyToAsync(tmpFile, ct);
+                }
 
-            Response.ContentType = "video/mp4";
-            Response.Headers["Cache-Control"] = "no-store";
-            Response.Headers["X-Video-Transcoded"] = "hevc-to-h264";
+                // Probe codec from local file if not yet cached
+                if (!codecKnown)
+                {
+                    codec = await _ffmpeg.ProbeLocalFileCodecAsync(tmpPath, ct);
+                    _cache.Set(cacheKey, codec, TimeSpan.FromHours(1));
+                    isHevc = codec is not null &&
+                             (codec.Contains("hevc") || codec.Contains("hvc") || codec.Contains("265"));
+                }
 
-            await _ffmpeg.TranscodeToH264Async(transcodeSrc, Response.Body, ct);
-            return new EmptyResult();
+                if (isHevc)
+                {
+                    // Transcode H.265 → fragmented H.264, stream progressively.
+                    // The browser starts playing as soon as the first fragment
+                    // arrives — no need to wait for the full transcode to finish.
+                    Response.ContentType = "video/mp4";
+                    Response.Headers["Cache-Control"]      = "no-store";
+                    Response.Headers["X-Video-Transcoded"] = "hevc-to-h264";
+                    await _ffmpeg.TranscodeLocalFileToH264Async(tmpPath, Response.Body, ct);
+                    return new EmptyResult();
+                }
+
+                // Codec is H.264 — clean up temp file and fall through to direct stream
+                System.IO.File.Delete(tmpPath);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                // Clean up temp file on error
+                if (System.IO.File.Exists(tmpPath))
+                    try { System.IO.File.Delete(tmpPath); } catch { /* ignore */ }
+                throw new InvalidOperationException($"Video processing failed for {id}", ex);
+            }
         }
 
-        // ── Stream directly (H.264 or unknown codec) ────────────────────────
-        var fileStream  = await _storage.GetFileStreamAsync(storagePath, rangeHeader, ct);
-
+        // ── H.264 (or unknown after temp-file fallback): stream directly ─────
+        var fileStream = await _storage.GetFileStreamAsync(storagePath, rangeHeader, ct);
         if (fileStream == null) return NotFound();
 
         Response.Headers["Accept-Ranges"]  = "bytes";

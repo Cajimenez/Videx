@@ -6,17 +6,23 @@ namespace Videx.Application.Interfaces.Services;
 public interface IFfmpegService
 {
     /// <summary>
-    /// Probes the video codec name (e.g. "h264", "hevc") from a URL.
-    /// ffprobe fetches only what it needs via HTTP Range requests, so it works
-    /// with both faststart and non-faststart MP4 files.
+    /// Probes the video codec name (e.g. "h264", "hevc") from a remote URL.
+    /// Uses HTTP Range requests — works when the storage provider supports them.
     /// Returns null when ffprobe is unavailable or the probe fails.
     /// </summary>
     Task<string?> ProbeCodecAsync(string url, CancellationToken ct = default);
 
     /// <summary>
-    /// Transcodes the video at <paramref name="sourceUrl"/> to H.264 fragmented MP4
-    /// and writes the result to <paramref name="outputStream"/>.
-    /// ffmpeg fetches the source via HTTP so it can seek non-faststart files.
+    /// Probes the video codec from a local file path.
+    /// More reliable than URL probing because ffprobe can seek freely in the file.
+    /// Returns null when ffprobe is unavailable or the probe fails.
     /// </summary>
-    Task TranscodeToH264Async(string sourceUrl, Stream outputStream, CancellationToken ct = default);
+    Task<string?> ProbeLocalFileCodecAsync(string filePath, CancellationToken ct = default);
+
+    /// <summary>
+    /// Transcodes a local file to H.264 fragmented MP4, writing the result to
+    /// <paramref name="outputStream"/> progressively (browser can start playing
+    /// before transcoding completes).
+    /// </summary>
+    Task TranscodeLocalFileToH264Async(string filePath, Stream outputStream, CancellationToken ct = default);
 }
