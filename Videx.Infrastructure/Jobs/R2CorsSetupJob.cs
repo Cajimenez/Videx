@@ -64,8 +64,9 @@ public class R2CorsSetupJob : IHostedService
                     "https://videxcr.com",
                     "https://www.videxcr.com"
                 },
-                // GET + HEAD needed for video playback; OPTIONS for CORS preflight
-                AllowedMethods = new List<string> { "GET", "HEAD", "OPTIONS" },
+                // GET + HEAD needed for video playback
+                // NOTE: OPTIONS is NOT a valid S3/R2 CORS method — preflight is handled automatically
+                AllowedMethods = new List<string> { "GET", "HEAD" },
                 // Range header is required for video seeking (byte-range requests)
                 AllowedHeaders = new List<string> { "*" },
                 ExposeHeaders  = new List<string> { "Content-Length", "Content-Range", "Accept-Ranges" },
