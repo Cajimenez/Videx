@@ -18,13 +18,13 @@ public static class DependencyInjection
     {
         // Database
         services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseSqlServer(
+            options.UseNpgsql(
                 config.GetConnectionString("DefaultConnection"),
-                sql => sql
+                npgsql => npgsql
                     .EnableRetryOnFailure(
                         maxRetryCount: 5,
                         maxRetryDelay: TimeSpan.FromSeconds(15),
-                        errorNumbersToAdd: null)
+                        errorCodesToAdd: null)
                     .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
         // Identity

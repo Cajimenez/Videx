@@ -12,8 +12,8 @@ public class ApplicationDbContextFactory : IDesignTimeDbContextFactory<Applicati
     public ApplicationDbContext CreateDbContext(string[] args)
     {
         var optionsBuilder = new DbContextOptionsBuilder<ApplicationDbContext>();
-        optionsBuilder.UseSqlServer(
-            "Server=(localdb)\\mssqllocaldb;Database=VidexDb;Trusted_Connection=True;MultipleActiveResultSets=true");
+        optionsBuilder.UseNpgsql(
+            "Host=localhost;Port=5432;Database=VidexDb;Username=postgres;Password=postgres");
 
         return new ApplicationDbContext(optionsBuilder.Options);
     }
