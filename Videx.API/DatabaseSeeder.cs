@@ -14,6 +14,7 @@ public static class DatabaseSeeder
     public static async Task SeedAsync(IServiceProvider services)
     {
         var logger = services.GetRequiredService<ILogger<Program>>();
+        logger.LogInformation("DatabaseSeeder: starting.");
         try
         {
             var context     = services.GetRequiredService<ApplicationDbContext>();
@@ -21,7 +22,9 @@ public static class DatabaseSeeder
             var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
 
             // ── Migrations ────────────────────────────────────────────────────
+            logger.LogInformation("DatabaseSeeder: applying migrations...");
             await context.Database.MigrateAsync();
+            logger.LogInformation("DatabaseSeeder: migrations complete.");
 
             // ── Roles ─────────────────────────────────────────────────────────
             string[] roles = { UserRole.Admin, UserRole.BusinessOwner, UserRole.Client };

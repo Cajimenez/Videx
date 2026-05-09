@@ -143,12 +143,25 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
-// Apply migrations and seed on startup
-using (var scope = app.Services.CreateScope())
+try
 {
-    await DatabaseSeeder.SeedAsync(scope.ServiceProvider);
-}
+    // Apply migrations and seed on startup
+    Log.Information("Running database migrations and seed...");
+    using (var scope = app.Services.CreateScope())
+    {
+        await DatabaseSeeder.SeedAsync(scope.ServiceProvider);
+    }
+    Log.Information("Seed complete. Starting web server...");
 
-app.Run();
+    app.Run();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "Application terminated unexpectedly.");
+}
+finally
+{
+    Log.CloseAndFlush();
+}
 
 public partial class Program { }
