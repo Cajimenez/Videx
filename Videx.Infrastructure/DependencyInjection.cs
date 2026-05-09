@@ -88,7 +88,7 @@ public static class DependencyInjection
 
         // Background jobs
         services.AddHostedService<SubscriptionExpirationJob>();
-        services.AddHostedService<R2CorsSetupJob>();
+        // R2CorsSetupJob removed — CORS is configured statically in the Cloudflare dashboard
 
         return services;
     }
