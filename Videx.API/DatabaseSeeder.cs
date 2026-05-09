@@ -20,6 +20,9 @@ public static class DatabaseSeeder
             var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
             var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
 
+            // ── Migrations ────────────────────────────────────────────────────
+            await context.Database.MigrateAsync();
+
             // ── Roles ─────────────────────────────────────────────────────────
             string[] roles = { UserRole.Admin, UserRole.BusinessOwner, UserRole.Client };
             foreach (var role in roles)
