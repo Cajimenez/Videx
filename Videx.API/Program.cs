@@ -131,11 +131,9 @@ var app = builder.Build();
 // Middleware pipeline
 app.UseMiddleware<ExceptionMiddleware>();
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Videx API v1"));
-}
+// Swagger available in all environments (protected by JWT in prod)
+app.UseSwagger();
+app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Videx API v1"));
 
 app.UseCors("AllowFrontend");
 app.UseStaticFiles();
