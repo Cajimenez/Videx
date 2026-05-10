@@ -65,6 +65,18 @@ public class SubscriptionController : ControllerBase
         return Ok(new { message = "Subscription activated" });
     }
 
+    /// <summary>
+    /// Called after the user completes payment on 2Checkout and is redirected back.
+    /// The frontend extracts order_ref and videx_sub_id from the return URL and posts them here.
+    /// </summary>
+    [HttpPost("2checkout/confirm")]
+    public async Task<IActionResult> ConfirmTwoCheckout([FromBody] ConfirmTwoCheckoutDto dto, CancellationToken ct)
+    {
+        var result = await _subscriptionService.ConfirmTwoCheckoutAsync(dto.OrderRef, dto.SubscriptionId, ct);
+        if (!result.IsSuccess) return BadRequest(new { error = result.Error });
+        return Ok(new { message = "Subscription activated" });
+    }
+
     [HttpPost("{id:guid}/cancel")]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken ct)
     {

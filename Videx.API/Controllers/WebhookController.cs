@@ -35,6 +35,61 @@ public class WebhookController : ControllerBase
         return Ok();
     }
 
+    /// <summary>
+    /// Receives 2Checkout IPN (Instant Payment Notification) callbacks.
+    /// 2Checkout sends form-encoded POST requests for order/subscription events.
+    /// Must respond 200 OK quickly; actual processing is fire-and-forget for IPN retries.
+    /// </summary>
+    [HttpPost("2checkout")]
+    public async Task<IActionResult> TwoCheckout(CancellationToken ct)
+    {
+        // IPN body is application/x-www-form-urlencoded
+        string payload;
+        using (var reader = new StreamReader(Request.Body, leaveOpen: true))
+            payload = await reader.ReadToEndAsync(ct);
+
+        _logger.LogInformation("2Checkout IPN received, length={Len}", payload.Length);
+
+        var service = _factory.GetService("2Checkout");
+        var result = await service.ProcessWebhookAsync(payload, null, ct);
+        if (!result.IsSuccess)
+        {
+            _logger.LogWarning("2Checkout IPN parsing failed: {Error}", result.Error);
+            // Still return 200 so 2Checkout doesn't keep retrying a bad payload
+            return Ok();
+        }
+
+        await HandleTwoCheckoutEventAsync(result.Value!, ct);
+        return Ok();
+    }
+
+    private async Task HandleTwoCheckoutEventAsync(WebhookEventResult evt, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(evt.ExternalSubscriptionId)) return;
+
+        switch (evt.EventType)
+        {
+            case "ORDER_CREATED":
+            case "SUBSCRIPTION_RENEWED":
+            case "SUBSCRIPTION_REACTIVATED":
+                await _subscriptionService.UpdateStatusByExternalIdAsync(
+                    evt.ExternalSubscriptionId, SubscriptionStatus.Active, ct);
+                break;
+
+            case "SUBSCRIPTION_CANCELLED":
+            case "SUBSCRIPTION_EXPIRED":
+                await _subscriptionService.UpdateStatusByExternalIdAsync(
+                    evt.ExternalSubscriptionId, SubscriptionStatus.Cancelled, ct);
+                break;
+
+            default:
+                _logger.LogInformation(
+                    "2Checkout IPN event {EventType} not handled for subscription {SubCode}",
+                    evt.EventType, evt.ExternalSubscriptionId);
+                break;
+        }
+    }
+
     private async Task HandleWebhookEventAsync(WebhookEventResult evt, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(evt.ExternalSubscriptionId)) return;

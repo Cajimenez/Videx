@@ -78,9 +78,11 @@ public static class DependencyInjection
         // HttpClient factories
         services.AddHttpClient("Resend");
         services.AddHttpClient("PayPal");
+        services.AddHttpClient("TwoCheckout");
 
         // Payment services
         services.AddScoped<IPaymentService, PayPalPaymentService>();
+        services.AddScoped<IPaymentService, TwoCheckoutPaymentService>();
         services.AddScoped<IPaymentServiceFactory, PaymentServiceFactory>();
 
         // Memory cache for refresh tokens

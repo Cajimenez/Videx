@@ -33,7 +33,8 @@ public record PaymentSubscriptionRequest(
     decimal Amount,
     string Currency,
     string Description,
-    string? PaymentMethodId = null  // Stripe: PM id from frontend
+    string? PaymentMethodId = null,          // Stripe: PM id from frontend
+    Guid?   InternalSubscriptionId = null    // Used by redirect providers to embed in return URL
 );
 
 public record PaymentSubscriptionResult(

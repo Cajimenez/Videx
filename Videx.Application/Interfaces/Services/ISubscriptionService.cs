@@ -25,6 +25,12 @@ public interface ISubscriptionService
     /// </summary>
     Task<Result> ConfirmPayPalAsync(string externalSubscriptionId, Guid subscriptionId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Confirms a 2Checkout subscription after the user pays and is redirected back.
+    /// orderRef is the order reference returned by 2Checkout in the return URL.
+    /// </summary>
+    Task<Result> ConfirmTwoCheckoutAsync(string orderRef, Guid subscriptionId, CancellationToken ct = default);
+
 
     /// <summary>
     /// Updates a subscription's status by its external provider ID (used by webhooks).

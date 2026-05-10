@@ -148,7 +148,8 @@ public class SubscriptionService : ISubscriptionService
             Amount: PlanAmount,
             Currency: PlanCurrency,
             Description: PlanDescription,
-            PaymentMethodId: dto.PaymentToken
+            PaymentMethodId: dto.PaymentToken,
+            InternalSubscriptionId: subscription.Id
         );
 
         var paymentResult = await paymentService.CreateSubscriptionAsync(paymentRequest, ct);
@@ -217,6 +218,28 @@ public class SubscriptionService : ISubscriptionService
 
         await SendSubscriptionConfirmationAsync(sub, sub.UserId, ct);
 
+        return Result.Success();
+    }
+
+    public async Task<Result> ConfirmTwoCheckoutAsync(string orderRef, Guid subscriptionId, CancellationToken ct = default)
+    {
+        var sub = await _uow.Repository<Subscription>().GetByIdAsync(subscriptionId, ct);
+        if (sub == null)
+        {
+            sub = await _uow.Repository<Subscription>().Query()
+                .FirstOrDefaultAsync(s => s.ExternalSubscriptionId == orderRef, ct);
+        }
+        if (sub == null) return Result.Failure("Subscription not found.");
+
+        sub.Status               = SubscriptionStatus.Active;
+        sub.ExternalSubscriptionId = orderRef;
+        sub.StartDate            = DateTime.UtcNow;
+        sub.NextBillingDate      = DateTime.UtcNow.AddMonths(1);
+        sub.UpdatedAt            = DateTime.UtcNow;
+
+        await _uow.Repository<Subscription>().UpdateAsync(sub, ct);
+        await _uow.SaveChangesAsync(ct);
+        await SendSubscriptionConfirmationAsync(sub, sub.UserId, ct);
         return Result.Success();
     }
 
