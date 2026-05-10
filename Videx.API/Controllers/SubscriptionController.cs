@@ -77,6 +77,19 @@ public class SubscriptionController : ControllerBase
         return Ok(new { message = "Subscription activated" });
     }
 
+    /// <summary>
+    /// Called after the user completes payment on Tilopay and is redirected back.
+    /// The frontend reads all Tilopay query params from the return URL and posts them here.
+    /// The card token (crd) is stored for future monthly renewals.
+    /// </summary>
+    [HttpPost("tilopay/confirm")]
+    public async Task<IActionResult> ConfirmTilopay([FromBody] ConfirmTilopayDto dto, CancellationToken ct)
+    {
+        var result = await _subscriptionService.ConfirmTilopayAsync(dto, ct);
+        if (!result.IsSuccess) return BadRequest(new { error = result.Error });
+        return Ok(new { message = "Subscription activated" });
+    }
+
     [HttpPost("{id:guid}/cancel")]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken ct)
     {

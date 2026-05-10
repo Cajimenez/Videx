@@ -31,11 +31,28 @@ public interface ISubscriptionService
     /// </summary>
     Task<Result> ConfirmTwoCheckoutAsync(string orderRef, Guid subscriptionId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Confirms a Tilopay subscription after the user pays and is redirected back.
+    /// Stores the card token for future recurring billing.
+    /// </summary>
+    Task<Result> ConfirmTilopayAsync(ConfirmTilopayDto dto, CancellationToken ct = default);
 
     /// <summary>
-    /// Updates a subscription's status by its external provider ID (used by webhooks).
+    /// Charges all active Tilopay subscriptions whose NextBillingDate has passed.
+    /// Called by TilopayRecurringBillingJob. Returns the count of successfully renewed subscriptions.
+    /// </summary>
+    Task<int> ProcessTilopayRenewalsAsync(CancellationToken ct = default);
+
+
+    /// <summary>
+    /// Updates a subscription's status by its external provider ID (used by PayPal / 2Checkout webhooks).
     /// </summary>
     Task<Result> UpdateStatusByExternalIdAsync(string externalSubscriptionId, SubscriptionStatus status, CancellationToken ct = default);
+
+    /// <summary>
+    /// Updates a subscription's status by its internal ID (used by Tilopay IPN webhooks).
+    /// </summary>
+    Task<Result> UpdateStatusByIdAsync(Guid subscriptionId, SubscriptionStatus status, CancellationToken ct = default);
 
     /// <summary>
     /// Marks every Active subscription whose NextBillingDate has passed as Expired.

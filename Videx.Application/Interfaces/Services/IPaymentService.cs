@@ -25,6 +25,16 @@ public interface IPaymentService
     /// </summary>
     Task<Result<WebhookEventResult>> ProcessWebhookAsync(
         string payload, string? signature, CancellationToken ct = default);
+
+    /// <summary>
+    /// Charges a stored card token for a recurring payment (tokenization-based providers only).
+    /// Returns the provider's order/transaction ID on success.
+    /// Default implementation returns Failure — only override for providers that support it.
+    /// </summary>
+    Task<Result<string>> ChargeStoredCardAsync(
+        string cardToken, decimal amount, string currency, string orderNumber,
+        CancellationToken ct = default)
+        => Task.FromResult(Result<string>.Failure("Provider does not support stored-card charges."));
 }
 
 public record PaymentSubscriptionRequest(

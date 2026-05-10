@@ -63,6 +63,41 @@ public class WebhookController : ControllerBase
         return Ok();
     }
 
+    /// <summary>
+    /// Receives Tilopay IPN callbacks (JSON body).
+    /// ExternalSubscriptionId in the event result is our internal subscription UUID (string).
+    /// </summary>
+    [HttpPost("tilopay")]
+    public async Task<IActionResult> Tilopay(CancellationToken ct)
+    {
+        string payload;
+        using (var reader = new StreamReader(Request.Body))
+            payload = await reader.ReadToEndAsync(ct);
+
+        _logger.LogInformation("Tilopay IPN received, length={Len}", payload.Length);
+
+        var service = _factory.GetService("Tilopay");
+        var result  = await service.ProcessWebhookAsync(payload, null, ct);
+        if (!result.IsSuccess)
+        {
+            _logger.LogWarning("Tilopay IPN parsing failed: {Error}", result.Error);
+            return Ok(); // Return 200 so Tilopay doesn't keep retrying
+        }
+
+        var evt = result.Value!;
+        if (!string.IsNullOrEmpty(evt.ExternalSubscriptionId)
+            && Guid.TryParse(evt.ExternalSubscriptionId, out var subId))
+        {
+            var status = evt.IsActive
+                ? SubscriptionStatus.Active
+                : SubscriptionStatus.Expired;
+
+            await _subscriptionService.UpdateStatusByIdAsync(subId, status, ct);
+        }
+
+        return Ok();
+    }
+
     private async Task HandleTwoCheckoutEventAsync(WebhookEventResult evt, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(evt.ExternalSubscriptionId)) return;

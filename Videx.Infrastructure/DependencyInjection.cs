@@ -10,6 +10,7 @@ using Videx.Infrastructure.Jobs;
 using Videx.Infrastructure.Repositories;
 using Videx.Infrastructure.Services;
 
+
 namespace Videx.Infrastructure;
 
 public static class DependencyInjection
@@ -79,10 +80,12 @@ public static class DependencyInjection
         services.AddHttpClient("Resend");
         services.AddHttpClient("PayPal");
         services.AddHttpClient("TwoCheckout");
+        services.AddHttpClient("Tilopay");
 
         // Payment services
         services.AddScoped<IPaymentService, PayPalPaymentService>();
         services.AddScoped<IPaymentService, TwoCheckoutPaymentService>();
+        services.AddScoped<IPaymentService, TilopayPaymentService>();
         services.AddScoped<IPaymentServiceFactory, PaymentServiceFactory>();
 
         // Memory cache for refresh tokens
@@ -90,6 +93,7 @@ public static class DependencyInjection
 
         // Background jobs
         services.AddHostedService<SubscriptionExpirationJob>();
+        services.AddHostedService<TilopayRecurringBillingJob>();
         // R2CorsSetupJob removed — CORS is configured statically in the Cloudflare dashboard
 
         return services;

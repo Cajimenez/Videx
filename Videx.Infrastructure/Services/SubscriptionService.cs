@@ -243,6 +243,92 @@ public class SubscriptionService : ISubscriptionService
         return Result.Success();
     }
 
+    public async Task<Result> ConfirmTilopayAsync(ConfirmTilopayDto dto, CancellationToken ct = default)
+    {
+        var sub = await _uow.Repository<Subscription>().GetByIdAsync(dto.SubscriptionId, ct);
+        if (sub == null) return Result.Failure("Subscription not found.");
+
+        if (dto.Code != "1")
+        {
+            _logger?.LogWarning(
+                "Tilopay payment not approved for subscription {SubId}: code={Code} description={Desc}",
+                dto.SubscriptionId, dto.Code, dto.Description);
+            return Result.Failure($"Payment was not approved (code {dto.Code}: {dto.Description}).");
+        }
+
+        // Store the card token as ExternalSubscriptionId — used by the recurring billing job
+        sub.Status                 = SubscriptionStatus.Active;
+        sub.ExternalSubscriptionId = dto.CardToken;
+        sub.StartDate              = DateTime.UtcNow;
+        sub.NextBillingDate        = DateTime.UtcNow.AddMonths(1);
+        sub.UpdatedAt              = DateTime.UtcNow;
+
+        await _uow.Repository<Subscription>().UpdateAsync(sub, ct);
+        await _uow.SaveChangesAsync(ct);
+        await SendSubscriptionConfirmationAsync(sub, sub.UserId, ct);
+
+        _logger?.LogInformation(
+            "Tilopay subscription {SubId} confirmed (tpt={Tpt})", dto.SubscriptionId, dto.Tpt);
+        return Result.Success();
+    }
+
+    public async Task<int> ProcessTilopayRenewalsAsync(CancellationToken ct = default)
+    {
+        if (_paymentFactory == null) return 0;
+
+        var now = DateTime.UtcNow;
+
+        // Find active Tilopay subscriptions whose billing date has passed
+        var due = await _uow.Repository<Subscription>().Query()
+            .Where(s => s.PaymentMethod == "Tilopay"
+                     && s.Status == SubscriptionStatus.Active
+                     && s.NextBillingDate.HasValue
+                     && s.NextBillingDate.Value <= now
+                     && !string.IsNullOrEmpty(s.ExternalSubscriptionId)
+                     && s.ExternalSubscriptionId != "PENDING")
+            .ToListAsync(ct);
+
+        if (due.Count == 0) return 0;
+
+        IPaymentService tilopay;
+        try { tilopay = _paymentFactory.GetPaymentService("Tilopay"); }
+        catch { return 0; }
+
+        var renewed = 0;
+        foreach (var sub in due)
+        {
+            var orderNumber = $"{sub.Id}-R{now:yyyyMMddHHmmss}";
+            var chargeResult = await tilopay.ChargeStoredCardAsync(
+                sub.ExternalSubscriptionId!, sub.Amount, sub.Currency, orderNumber, ct);
+
+            if (chargeResult.IsSuccess)
+            {
+                sub.NextBillingDate = sub.NextBillingDate!.Value.AddMonths(1);
+                sub.UpdatedAt       = now;
+                await _uow.Repository<Subscription>().UpdateAsync(sub, ct);
+                renewed++;
+
+                _logger?.LogInformation(
+                    "Tilopay renewal succeeded for subscription {SubId}", sub.Id);
+            }
+            else
+            {
+                // Mark as expired so the user knows payment failed
+                sub.Status    = SubscriptionStatus.Expired;
+                sub.EndDate   = now;
+                sub.UpdatedAt = now;
+                await _uow.Repository<Subscription>().UpdateAsync(sub, ct);
+
+                _logger?.LogWarning(
+                    "Tilopay renewal failed for subscription {SubId}: {Error}",
+                    sub.Id, chargeResult.Error);
+            }
+        }
+
+        await _uow.SaveChangesAsync(ct);
+        return renewed;
+    }
+
     public async Task<Result> CancelAsync(Guid id, string userId, CancellationToken ct = default)
     {
         var sub = await _uow.Repository<Subscription>().GetByIdAsync(id, ct);
@@ -281,6 +367,21 @@ public class SubscriptionService : ISubscriptionService
         sub.Status = status;
         sub.UpdatedAt = DateTime.UtcNow;
         if (status == SubscriptionStatus.Cancelled)
+            sub.EndDate = DateTime.UtcNow;
+
+        await _uow.Repository<Subscription>().UpdateAsync(sub, ct);
+        await _uow.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+
+    public async Task<Result> UpdateStatusByIdAsync(Guid subscriptionId, SubscriptionStatus status, CancellationToken ct = default)
+    {
+        var sub = await _uow.Repository<Subscription>().GetByIdAsync(subscriptionId, ct);
+        if (sub == null) return Result.Failure($"No subscription found with ID: {subscriptionId}");
+
+        sub.Status    = status;
+        sub.UpdatedAt = DateTime.UtcNow;
+        if (status == SubscriptionStatus.Cancelled || status == SubscriptionStatus.Expired)
             sub.EndDate = DateTime.UtcNow;
 
         await _uow.Repository<Subscription>().UpdateAsync(sub, ct);
