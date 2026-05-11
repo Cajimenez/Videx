@@ -310,6 +310,27 @@ public class VideoService : IVideoService
         return Result.Success();
     }
 
+    public async Task<Result<int>> DeleteAllByBusinessAsync(Guid businessId, string ownerId, CancellationToken ct = default)
+    {
+        var business = await _uow.Repository<Business>().GetByIdAsync(businessId, ct);
+        if (business == null) return Result<int>.Failure("Business not found.");
+        if (business.OwnerId != ownerId) return Result<int>.Failure("Unauthorized.");
+
+        var now   = DateTime.UtcNow;
+        var count = await _uow.Repository<Video>().Query()
+            .Where(v => v.BusinessId == businessId && !v.IsDeleted)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(v => v.IsDeleted,  true)
+                .SetProperty(v => v.UpdatedAt,  now),
+                ct);
+
+        _logger.LogInformation(
+            "DeleteAllByBusiness: soft-deleted {Count} video(s) for business {BusinessId}",
+            count, businessId);
+
+        return Result<int>.Success(count);
+    }
+
     public async Task<Result> IncrementViewCountAsync(Guid id, CancellationToken ct = default)
     {
         var video = await _uow.Repository<Video>().GetByIdAsync(id, ct);

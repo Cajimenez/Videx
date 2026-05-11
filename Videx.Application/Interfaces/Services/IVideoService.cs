@@ -12,6 +12,12 @@ public interface IVideoService
     Task<Result<VideoDto>> UploadAsync(IFormFile file, UploadVideoDto dto, string ownerId, CancellationToken ct = default);
     Task<Result<VideoDto>> UpdateAsync(Guid id, UploadVideoDto dto, string ownerId, CancellationToken ct = default);
     Task<Result> DeleteAsync(Guid id, string ownerId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Soft-deletes every video that belongs to the given business.
+    /// Caller must own the business. Returns the number of videos deleted.
+    /// </summary>
+    Task<Result<int>> DeleteAllByBusinessAsync(Guid businessId, string ownerId, CancellationToken ct = default);
     Task<Result> IncrementViewCountAsync(Guid id, CancellationToken ct = default);
     Task<Result<string>> GetVideoStreamUrlAsync(Guid id, CancellationToken ct = default);
     /// <summary>Returns the raw storage key (used by the proxy stream endpoint).</summary>

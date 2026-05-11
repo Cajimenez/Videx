@@ -245,6 +245,20 @@ public class VideoController : ControllerBase
     }
 
     /// <summary>
+    /// Deletes every video that belongs to the given business in one operation.
+    /// The caller must be the business owner.
+    /// Returns the count of videos deleted.
+    /// </summary>
+    [HttpDelete("business/{businessId:guid}/all")]
+    [Authorize(Roles = UserRole.BusinessOwner)]
+    public async Task<IActionResult> DeleteAllByBusiness(Guid businessId, CancellationToken ct)
+    {
+        var result = await _videoService.DeleteAllByBusinessAsync(businessId, UserId, ct);
+        if (!result.IsSuccess) return BadRequest(new { error = result.Error });
+        return Ok(new { deleted = result.Value });
+    }
+
+    /// <summary>
     /// Registers a video that was already uploaded directly to R2 by the Hetzner watcher script.
     /// No file upload needed — just metadata + the R2 storage path.
     /// </summary>
