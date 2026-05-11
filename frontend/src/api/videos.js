@@ -20,5 +20,6 @@ export const videoApi = {
     headers: { 'Content-Type': 'multipart/form-data' }
   }),
   update: (id, data) => apiClient.put(`/video/${id}`, data),
-  delete: (id) => apiClient.delete(`/video/${id}`)
+  delete: (id) => apiClient.delete(`/video/${id}`),
+  deleteAllByBusiness: (businessId) => apiClient.delete(`/video/business/${businessId}/all`)
 }

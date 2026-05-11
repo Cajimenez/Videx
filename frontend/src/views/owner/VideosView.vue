@@ -5,9 +5,21 @@
         <h4 class="fw-bold mb-1" style="color:#fff;">{{ $t('video.myVideos') }}</h4>
         <p class="text-muted small mb-0">{{ videos.length }} video{{ videos.length !== 1 ? 's' : '' }}</p>
       </div>
-      <button class="btn btn-videx-primary" @click="showUpload = !showUpload" v-if="bizId && canUpload">
-        <i class="bi bi-cloud-upload me-2"></i>{{ $t('video.uploadVideo') }}
-      </button>
+      <div class="d-flex gap-2">
+        <button class="btn btn-videx-primary" @click="showUpload = !showUpload" v-if="bizId && canUpload">
+          <i class="bi bi-cloud-upload me-2"></i>{{ $t('video.uploadVideo') }}
+        </button>
+        <button
+          v-if="bizId && videos.length > 0"
+          class="btn"
+          style="background:rgba(220,53,69,.1);border:1px solid rgba(220,53,69,.3);color:#f87171;"
+          @click="deleteAllVideos"
+          :disabled="deletingAll"
+        >
+          <span v-if="deletingAll" class="spinner-border spinner-border-sm me-2" style="width:.85rem;height:.85rem;"></span>
+          <i v-else class="bi bi-trash me-2"></i>{{ $t('video.deleteAll') }}
+        </button>
+      </div>
     </div>
 
     <!-- Trial banner -->
@@ -266,6 +278,25 @@ async function deleteVideo(id) {
     await videoStore.remove(id)
   } catch (e) {
     alert(t('video.failedToDelete'))
+  }
+}
+
+const deletingAll = ref(false)
+
+async function deleteAllVideos() {
+  const count = videos.value.length
+  const plural = count !== 1 ? 's' : ''
+  const msg = t('video.confirmDeleteAll', { count, plural })
+  if (!confirm(msg)) return
+  deletingAll.value = true
+  try {
+    await videoApi.deleteAllByBusiness(bizId.value)
+    await videoStore.fetchByBusiness(bizId.value)
+    alert(t('video.deleteAllSuccess', { count, plural }))
+  } catch (e) {
+    alert(t('video.failedToDeleteAll'))
+  } finally {
+    deletingAll.value = false
   }
 }
 
