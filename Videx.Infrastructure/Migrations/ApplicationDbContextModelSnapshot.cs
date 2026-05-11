@@ -585,11 +585,16 @@ namespace Videx.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BusinessId");
+                    b.HasIndex("RecordedAt")
+                        .HasDatabaseName("IX_Videos_RecordedAt");
 
                     b.HasIndex("StoreLocationId");
 
-                    b.HasIndex("ZoneId");
+                    b.HasIndex("BusinessId", "RecordedAt")
+                        .HasDatabaseName("IX_Videos_BusinessId_RecordedAt");
+
+                    b.HasIndex("ZoneId", "RecordedAt")
+                        .HasDatabaseName("IX_Videos_ZoneId_RecordedAt");
 
                     b.ToTable("Videos");
                 });

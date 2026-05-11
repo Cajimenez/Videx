@@ -23,4 +23,14 @@ public interface IVideoService
     /// <summary>Returns the raw storage key (used by the proxy stream endpoint).</summary>
     Task<Result<string>> GetStoragePathAsync(Guid id, CancellationToken ct = default);
     Task<Result<VideoDto>> RegisterFromStorageAsync(RegisterVideoDto dto, string ownerId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns videos grouped into continuous playback sessions.
+    /// Consecutive videos from the same zone (gap ≤ toleranceSeconds) are merged into one session.
+    /// Used by the public browse page.
+    /// </summary>
+    Task<Result<PagedResult<VideoSessionDto>>> GetSessionsAsync(
+        VideoFilterDto filter,
+        int gapToleranceSeconds = 3,
+        CancellationToken ct = default);
 }

@@ -21,5 +21,6 @@ export const videoApi = {
   }),
   update: (id, data) => apiClient.put(`/video/${id}`, data),
   delete: (id) => apiClient.delete(`/video/${id}`),
-  deleteAllByBusiness: (businessId) => apiClient.delete(`/video/business/${businessId}/all`)
+  deleteAllByBusiness: (businessId) => apiClient.delete(`/video/business/${businessId}/all`),
+  getSessions: (params) => apiClient.get('/video/sessions', { params })
 }

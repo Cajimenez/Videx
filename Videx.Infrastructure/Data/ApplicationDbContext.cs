@@ -67,6 +67,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.HasOne(x => x.Zone).WithMany(x => x.Videos)
                 .HasForeignKey(x => x.ZoneId).OnDelete(DeleteBehavior.ClientSetNull);
             e.HasQueryFilter(x => !x.IsDeleted);
+
+            // Indexes for time-based and zone-based queries
+            e.HasIndex(x => x.RecordedAt)
+             .HasDatabaseName("IX_Videos_RecordedAt");
+            e.HasIndex(x => new { x.ZoneId, x.RecordedAt })
+             .HasDatabaseName("IX_Videos_ZoneId_RecordedAt");
+            e.HasIndex(x => new { x.BusinessId, x.RecordedAt })
+             .HasDatabaseName("IX_Videos_BusinessId_RecordedAt");
         });
 
         // Subscription

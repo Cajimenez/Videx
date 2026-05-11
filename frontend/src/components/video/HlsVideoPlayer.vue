@@ -9,6 +9,7 @@
     :class="props.class"
     :style="props.style"
     @error="onNativeError"
+    @ended="emit('ended')"
   >
     <slot>Your browser does not support video playback.</slot>
   </video>
@@ -55,7 +56,7 @@ const props = defineProps({
   style:    { type: [String, Object], default: '' },
 })
 
-const emit = defineEmits(['error'])
+const emit = defineEmits(['error', 'ended'])
 
 const videoEl = ref(null)
 let hls = null

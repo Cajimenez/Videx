@@ -182,6 +182,29 @@ public class VideoService : IVideoService
         if (filter.DateTo.HasValue) query = query.Where(v => v.RecordedAt <= filter.DateTo.Value);
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm)) query = query.Where(v => v.Title.Contains(filter.SearchTerm));
 
+        // Time-of-day filtering (applied after any date constraints)
+        // When date + time are both set, combine into an exact DateTime range for full index use.
+        // When only time is set (no date), fall back to TimeOfDay comparison.
+        if (filter.DateFrom.HasValue && filter.TimeFrom.HasValue)
+        {
+            var from = filter.DateFrom.Value.Date.Add(filter.TimeFrom.Value);
+            query = query.Where(v => v.RecordedAt >= from);
+        }
+        else if (filter.TimeFrom.HasValue)
+        {
+            query = query.Where(v => v.RecordedAt.TimeOfDay >= filter.TimeFrom.Value);
+        }
+
+        if (filter.DateTo.HasValue && filter.TimeTo.HasValue)
+        {
+            var to = filter.DateTo.Value.Date.Add(filter.TimeTo.Value);
+            query = query.Where(v => v.RecordedAt <= to);
+        }
+        else if (filter.TimeTo.HasValue)
+        {
+            query = query.Where(v => v.RecordedAt.TimeOfDay <= filter.TimeTo.Value);
+        }
+
         var total = await query.CountAsync(ct);
         var items = await query
             .OrderByDescending(v => v.RecordedAt)
@@ -354,6 +377,154 @@ public class VideoService : IVideoService
         var video = await _uow.Repository<Video>().GetByIdAsync(id, ct);
         if (video == null) return Result<string>.Failure("Video not found.");
         return Result<string>.Success(video.StoragePath);
+    }
+
+    public async Task<Result<PagedResult<VideoSessionDto>>> GetSessionsAsync(
+        VideoFilterDto filter,
+        int gapToleranceSeconds = 3,
+        CancellationToken ct = default)
+    {
+        // ── Build the base query (same visibility rules as GetFilteredAsync) ──
+        var subscribedBusinessIds = await _uow.Repository<Subscription>().Query()
+            .Where(s => s.Status == SubscriptionStatus.Active)
+            .Select(s => s.BusinessId).Distinct().ToListAsync(ct);
+
+        var trialBusinessIds = await _uow.Repository<Business>().Query()
+            .Where(b => b.TrialEndsAt != null && b.TrialEndsAt > DateTime.UtcNow)
+            .Select(b => b.Id).ToListAsync(ct);
+
+        var visibleBusinessIds = subscribedBusinessIds.Union(trialBusinessIds).ToList();
+
+        var query = _uow.Repository<Video>().Query()
+            .Include(v => v.Business)
+            .Include(v => v.StoreLocation)
+            .Include(v => v.Zone)
+            .Where(v => v.Status == VideoStatus.Active && visibleBusinessIds.Contains(v.BusinessId));
+
+        // ── Apply filters ──
+        if (filter.BusinessId.HasValue)        query = query.Where(v => v.BusinessId        == filter.BusinessId.Value);
+        if (filter.StoreLocationId.HasValue)   query = query.Where(v => v.StoreLocationId   == filter.StoreLocationId.Value);
+        if (filter.ZoneId.HasValue)            query = query.Where(v => v.ZoneId            == filter.ZoneId.Value);
+        if (!string.IsNullOrWhiteSpace(filter.City))
+            query = query.Where(v => v.StoreLocation != null && v.StoreLocation.City == filter.City);
+        if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
+            query = query.Where(v => v.Title.Contains(filter.SearchTerm));
+
+        // Date + time combined for index-friendly filtering
+        if (filter.DateFrom.HasValue && filter.TimeFrom.HasValue)
+            query = query.Where(v => v.RecordedAt >= filter.DateFrom.Value.Date.Add(filter.TimeFrom.Value));
+        else if (filter.DateFrom.HasValue)
+            query = query.Where(v => v.RecordedAt >= filter.DateFrom.Value.Date);
+        else if (filter.TimeFrom.HasValue)
+            query = query.Where(v => v.RecordedAt.TimeOfDay >= filter.TimeFrom.Value);
+
+        if (filter.DateTo.HasValue && filter.TimeTo.HasValue)
+            query = query.Where(v => v.RecordedAt <= filter.DateTo.Value.Date.Add(filter.TimeTo.Value));
+        else if (filter.DateTo.HasValue)
+            query = query.Where(v => v.RecordedAt < filter.DateTo.Value.Date.AddDays(1));
+        else if (filter.TimeTo.HasValue)
+            query = query.Where(v => v.RecordedAt.TimeOfDay <= filter.TimeTo.Value);
+
+        // Fetch all matching videos ordered for grouping (zone first, then time)
+        var videos = await query
+            .OrderBy(v => v.ZoneId)
+            .ThenBy(v => v.RecordedAt)
+            .ToListAsync(ct);
+
+        // ── Group consecutive videos into sessions ──
+        var sessions = GroupIntoSessions(videos, gapToleranceSeconds);
+
+        // ── Paginate at the session level ──
+        var totalSessions = sessions.Count;
+        var pagedSessions = sessions
+            .OrderByDescending(s => s.StartTime)
+            .Skip((filter.PageNumber - 1) * filter.PageSize)
+            .Take(filter.PageSize)
+            .ToList();
+
+        return Result<PagedResult<VideoSessionDto>>.Success(
+            PagedResult<VideoSessionDto>.Create(pagedSessions, totalSessions, filter.PageNumber, filter.PageSize));
+    }
+
+    // ── Session grouping ─────────────────────────────────────────────────────
+
+    private static List<VideoSessionDto> GroupIntoSessions(
+        IReadOnlyList<Video> orderedVideos,
+        int gapToleranceSeconds)
+    {
+        var sessions = new List<VideoSessionDto>();
+        if (orderedVideos.Count == 0) return sessions;
+
+        // Videos are already ordered by ZoneId then RecordedAt
+        var i = 0;
+        while (i < orderedVideos.Count)
+        {
+            var first = orderedVideos[i];
+            var segment = new List<Video> { first };
+
+            // Extend the session as long as the next video is from the same zone
+            // and starts within gapToleranceSeconds of the current segment's end
+            while (i + 1 < orderedVideos.Count)
+            {
+                var current = segment[^1];
+                var next    = orderedVideos[i + 1];
+
+                // Different zone → start a new session
+                if (next.ZoneId != current.ZoneId) break;
+
+                // Compute gap between current segment end and next segment start
+                var currentEnd = current.RecordedAt.AddSeconds(
+                    current.DurationSeconds > 0 ? current.DurationSeconds : 0);
+                var gapSeconds = (next.RecordedAt - currentEnd).TotalSeconds;
+
+                // Allow a small negative gap (overlap) or positive gap within tolerance
+                if (gapSeconds >= -gapToleranceSeconds && gapSeconds <= gapToleranceSeconds)
+                {
+                    segment.Add(next);
+                    i++;
+                }
+                else break;
+            }
+
+            sessions.Add(BuildSession(segment));
+            i++;
+        }
+
+        return sessions;
+    }
+
+    private static VideoSessionDto BuildSession(List<Video> segments)
+    {
+        var first = segments[0];
+        var last  = segments[^1];
+
+        var totalSeconds = segments.Sum(v => v.DurationSeconds);
+        var endTime      = last.RecordedAt.AddSeconds(last.DurationSeconds > 0 ? last.DurationSeconds : 0);
+
+        // Build a readable title: "{ZoneName} · {StartTime:HH:mm} – {EndTime:HH:mm}"
+        var zoneName  = first.Zone?.Name ?? "Unknown";
+        var startStr  = first.RecordedAt.ToString("HH:mm");
+        var endStr    = endTime != first.RecordedAt ? endTime.ToString("HH:mm") : string.Empty;
+        var timeRange = string.IsNullOrEmpty(endStr) ? startStr : $"{startStr} – {endStr}";
+        var title     = $"{zoneName} · {first.RecordedAt:yyyy-MM-dd} · {timeRange}";
+
+        return new VideoSessionDto(
+            Id:                   first.Id,
+            VideoIds:             segments.Select(v => v.Id).ToList(),
+            Title:                title,
+            BusinessId:           first.BusinessId,
+            BusinessName:         first.Business?.Name ?? string.Empty,
+            StoreLocationId:      first.StoreLocationId,
+            StoreLocationName:    first.StoreLocation?.Name,
+            City:                 first.StoreLocation?.City,
+            ZoneId:               first.ZoneId,
+            ZoneName:             first.Zone?.Name,
+            StartTime:            first.RecordedAt,
+            EndTime:              endTime,
+            TotalDurationSeconds: totalSeconds,
+            SegmentCount:         segments.Count,
+            TotalViewCount:       segments.Sum(v => v.ViewCount)
+        );
     }
 
     public async Task<Result<VideoDto>> RegisterFromStorageAsync(RegisterVideoDto dto, string ownerId, CancellationToken ct = default)

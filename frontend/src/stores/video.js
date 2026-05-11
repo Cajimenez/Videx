@@ -41,5 +41,25 @@ export const useVideoStore = defineStore('video', () => {
     videos.value = videos.value.filter(v => v.id !== id)
   }
 
-  return { videos, currentVideo, loading, pagination, fetchFiltered, fetchById, fetchByBusiness, upload, remove }
+  // ── Sessions (grouped consecutive videos) ───────────────────────────────
+  const sessions = ref([])
+  const sessionsPagination = ref({ totalCount: 0, pageNumber: 1, pageSize: 12, totalPages: 0 })
+  const sessionsLoading = ref(false)
+
+  async function fetchSessions(params = {}) {
+    sessionsLoading.value = true
+    try {
+      const { data } = await videoApi.getSessions(params)
+      sessions.value = data.items
+      sessionsPagination.value = data
+    } finally {
+      sessionsLoading.value = false
+    }
+  }
+
+  return {
+    videos, currentVideo, loading, pagination,
+    fetchFiltered, fetchById, fetchByBusiness, upload, remove,
+    sessions, sessionsPagination, sessionsLoading, fetchSessions,
+  }
 })

@@ -42,6 +42,23 @@ public class VideoController : ControllerBase
         return Ok(result.Value);
     }
 
+    /// <summary>
+    /// Returns videos grouped into continuous playback sessions.
+    /// Consecutive videos from the same zone (start-to-end gap ≤ 3 s by default)
+    /// are merged into a single session that the player will play seamlessly.
+    /// Used by the public browse / search page.
+    /// </summary>
+    [HttpGet("sessions")]
+    public async Task<IActionResult> GetSessions(
+        [FromQuery] VideoFilterDto filter,
+        [FromQuery] int gapTolerance = 3,
+        CancellationToken ct = default)
+    {
+        var result = await _videoService.GetSessionsAsync(filter, gapTolerance, ct);
+        if (!result.IsSuccess) return BadRequest(new { error = result.Error });
+        return Ok(result.Value);
+    }
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
     {

@@ -55,6 +55,18 @@
         <input type="date" class="form-control" v-model="filters.dateTo" @change="emitFilters" />
       </div>
 
+      <!-- Time from -->
+      <div class="col-6 col-md-2">
+        <label class="form-label small fw-semibold text-muted">{{ $t('video.filters.timeFromLabel') }}</label>
+        <input type="time" class="form-control" v-model="filters.timeFrom" @change="emitFilters" />
+      </div>
+
+      <!-- Time to -->
+      <div class="col-6 col-md-2">
+        <label class="form-label small fw-semibold text-muted">{{ $t('video.filters.timeToLabel') }}</label>
+        <input type="time" class="form-control" v-model="filters.timeTo" @change="emitFilters" />
+      </div>
+
       <!-- Clear -->
       <div class="col-12 col-md-1">
         <button class="btn w-100" style="background:var(--bg3);border:1px solid var(--border2);color:var(--muted);" @click="clearFilters" :title="$t('video.filters.clear')">
@@ -95,6 +107,8 @@ const filters = reactive({
   zoneId: '',
   dateFrom: '',
   dateTo: '',
+  timeFrom: '',
+  timeTo: '',
 })
 
 onMounted(async () => {
@@ -146,7 +160,9 @@ const activeChips = computed(() => {
     if (zone) chips.push({ key: 'zoneId', label: `📷 ${zone.name}` })
   }
   if (filters.dateFrom) chips.push({ key: 'dateFrom', label: `From ${filters.dateFrom}` })
-  if (filters.dateTo) chips.push({ key: 'dateTo', label: `To ${filters.dateTo}` })
+  if (filters.dateTo)   chips.push({ key: 'dateTo',   label: `To ${filters.dateTo}` })
+  if (filters.timeFrom) chips.push({ key: 'timeFrom', label: `⏰ From ${filters.timeFrom}` })
+  if (filters.timeTo)   chips.push({ key: 'timeTo',   label: `⏰ To ${filters.timeTo}` })
   return chips
 })
 
@@ -172,7 +188,10 @@ function emitFilters() {
   if (filters.storeLocationId) params.storeLocationId = filters.storeLocationId
   if (filters.zoneId) params.zoneId = filters.zoneId
   if (filters.dateFrom) params.dateFrom = filters.dateFrom
-  if (filters.dateTo) params.dateTo = filters.dateTo
+  if (filters.dateTo)   params.dateTo   = filters.dateTo
+  // Send time as "HH:mm" — .NET TimeSpan parses "11:00" as 11 hours, which is correct
+  if (filters.timeFrom) params.timeFrom = filters.timeFrom
+  if (filters.timeTo)   params.timeTo   = filters.timeTo
   emit('filter', params)
 }
 

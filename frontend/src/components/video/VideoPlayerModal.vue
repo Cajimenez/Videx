@@ -5,8 +5,17 @@
 
         <!-- Header -->
         <div class="modal-header border-0 pb-1">
-          <h5 class="modal-title fw-semibold text-truncate me-3">{{ video?.title }}</h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" @click="cleanup"></button>
+          <div class="d-flex flex-column me-3 min-w-0">
+            <h5 class="modal-title fw-semibold text-truncate mb-0">{{ modalTitle }}</h5>
+            <span v-if="isSession && activeItem?.segmentCount > 1"
+              class="text-muted" style="font-size:.72rem;">
+              <i class="bi bi-collection-play-fill me-1" style="color:var(--purple2);"></i>
+              {{ activeItem.segmentCount }} {{ activeItem.segmentCount === 1 ? $t('video.segment') : $t('video.segments') }}
+              &nbsp;·&nbsp;
+              <i class="bi bi-infinity me-1" style="color:var(--gold);"></i>{{ $t('video.continuousPlayback') }}
+            </span>
+          </div>
+          <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" @click="cleanup"></button>
         </div>
 
         <div class="modal-body p-0">
@@ -14,41 +23,64 @@
 
             <!-- Left: video player -->
             <div class="col-lg-8 p-3">
-              <!-- Loading -->
-              <div v-if="loading" class="ratio ratio-16x9 bg-black rounded d-flex align-items-center justify-content-center">
-                <div class="text-center">
-                  <div class="spinner-border text-light mb-2"></div>
-                  <p class="text-muted small">{{ $t('video.loadingVideos') }}</p>
+
+              <!-- ── SESSION player ── -->
+              <template v-if="isSession">
+                <VideoSessionPlayer
+                  v-if="activeItem"
+                  :videoIds="activeItem.videoIds"
+                  :totalDurationSeconds="activeItem.totalDurationSeconds"
+                />
+
+                <!-- Session meta -->
+                <div class="mt-2 small text-muted d-flex flex-wrap gap-3" v-if="activeItem">
+                  <span><i class="bi bi-building me-1"></i>{{ activeItem.businessName }}</span>
+                  <span v-if="activeItem.storeLocationName"><i class="bi bi-geo-alt me-1"></i>{{ activeItem.storeLocationName }}</span>
+                  <span v-if="activeItem.zoneName"><i class="bi bi-camera-video me-1"></i>{{ activeItem.zoneName }}</span>
+                  <span><i class="bi bi-calendar3 me-1"></i>{{ formatDate(activeItem.startTime) }}</span>
+                  <span><i class="bi bi-clock me-1"></i>{{ timeRange }}</span>
+                  <span><i class="bi bi-eye me-1"></i>{{ activeItem.totalViewCount?.toLocaleString() }}</span>
                 </div>
-              </div>
+              </template>
 
-              <!-- Error -->
-              <div v-else-if="error" class="ratio ratio-16x9 bg-black rounded d-flex align-items-center justify-content-center">
-                <div class="text-center px-4">
-                  <i class="bi bi-exclamation-triangle text-warning display-4 d-block mb-2"></i>
-                  <p class="text-white small">{{ error }}</p>
+              <!-- ── SINGLE VIDEO player ── -->
+              <template v-else>
+                <!-- Loading -->
+                <div v-if="loading" class="ratio ratio-16x9 bg-black rounded d-flex align-items-center justify-content-center">
+                  <div class="text-center">
+                    <div class="spinner-border text-light mb-2"></div>
+                    <p class="text-muted small">{{ $t('video.loadingVideos') }}</p>
+                  </div>
                 </div>
-              </div>
 
-              <!-- Player (HLS + MP4) -->
-              <HlsVideoPlayer
-                v-else-if="streamUrl"
-                :src="streamUrl"
-                :autoplay="true"
-                :controls="true"
-                class="w-100 rounded"
-                style="max-height:55vh;"
-                @error="onVideoError"
-              />
+                <!-- Error -->
+                <div v-else-if="error" class="ratio ratio-16x9 bg-black rounded d-flex align-items-center justify-content-center">
+                  <div class="text-center px-4">
+                    <i class="bi bi-exclamation-triangle text-warning display-4 d-block mb-2"></i>
+                    <p class="text-white small">{{ error }}</p>
+                  </div>
+                </div>
 
-              <!-- Meta -->
-              <div class="mt-2 small text-muted d-flex flex-wrap gap-3" v-if="video && !loading">
-                <span><i class="bi bi-building me-1"></i>{{ video.businessName }}</span>
-                <span v-if="video.storeLocationName"><i class="bi bi-geo-alt me-1"></i>{{ video.storeLocationName }}</span>
-                <span v-if="video.zoneName"><i class="bi bi-camera-video me-1"></i>{{ video.zoneName }}</span>
-                <span><i class="bi bi-calendar3 me-1"></i>{{ formatDate(video.recordedAt) }}</span>
-                <span><i class="bi bi-eye me-1"></i>{{ video.viewCount?.toLocaleString() }}</span>
-              </div>
+                <!-- Player (HLS + MP4) -->
+                <HlsVideoPlayer
+                  v-else-if="streamUrl"
+                  :src="streamUrl"
+                  :autoplay="true"
+                  :controls="true"
+                  class="w-100 rounded"
+                  style="max-height:55vh;"
+                  @error="onVideoError"
+                />
+
+                <!-- Single video meta -->
+                <div class="mt-2 small text-muted d-flex flex-wrap gap-3" v-if="activeItem && !loading">
+                  <span><i class="bi bi-building me-1"></i>{{ activeItem.businessName }}</span>
+                  <span v-if="activeItem.storeLocationName"><i class="bi bi-geo-alt me-1"></i>{{ activeItem.storeLocationName }}</span>
+                  <span v-if="activeItem.zoneName"><i class="bi bi-camera-video me-1"></i>{{ activeItem.zoneName }}</span>
+                  <span><i class="bi bi-calendar3 me-1"></i>{{ formatDate(activeItem.recordedAt) }}</span>
+                  <span><i class="bi bi-eye me-1"></i>{{ activeItem.viewCount?.toLocaleString() }}</span>
+                </div>
+              </template>
             </div>
 
             <!-- Right: comments -->
@@ -152,10 +184,39 @@ import { getMediaUrl } from '@/utils/media'
 import EmojiPicker from '@/components/comments/EmojiPicker.vue'
 import GifPicker from '@/components/comments/GifPicker.vue'
 import HlsVideoPlayer from '@/components/video/HlsVideoPlayer.vue'
+import VideoSessionPlayer from '@/components/video/VideoSessionPlayer.vue'
 
 dayjs.extend(relativeTime)
 
-const props = defineProps({ video: Object })
+// Accept either a single `video` object OR a `session` object
+const props = defineProps({
+  video:   { type: Object, default: null },
+  session: { type: Object, default: null },
+})
+
+// Determine which mode we're in
+const isSession  = computed(() => !!props.session && !props.video)
+const activeItem = computed(() => props.session ?? props.video ?? null)
+
+const modalTitle = computed(() => {
+  if (!activeItem.value) return ''
+  if (isSession.value) return activeItem.value.zoneName || activeItem.value.title || ''
+  return activeItem.value.title || ''
+})
+
+const timeRange = computed(() => {
+  if (!isSession.value || !activeItem.value) return ''
+  const start = dayjs(activeItem.value.startTime).format('HH:mm')
+  const end   = dayjs(activeItem.value.endTime).format('HH:mm')
+  return start === end ? start : `${start} – ${end}`
+})
+
+// videoId to use for comments: session → first video, single → video.id
+const commentVideoId = computed(() => {
+  if (!activeItem.value) return null
+  if (isSession.value) return activeItem.value.videoIds?.[0] ?? null
+  return activeItem.value.id ?? null
+})
 
 const auth = useAuthStore()
 const modalEl = ref(null)
@@ -179,10 +240,11 @@ function insertEmoji(emoji) { newComment.value += emoji }
 
 async function sendGif(url) {
   showGif.value = false
+  if (!commentVideoId.value) return
   posting.value = true
   commentError.value = ''
   try {
-    const { data } = await commentApi.create({ videoId: props.video.id, content: url, isGif: true })
+    const { data } = await commentApi.create({ videoId: commentVideoId.value, content: url, isGif: true })
     comments.value.unshift(data)
   } catch (e) {
     commentError.value = e.response?.data?.error || 'Failed to post GIF.'
@@ -205,36 +267,52 @@ const userInitials = computed(() => {
   return `${f}${l}`.toUpperCase() || '?'
 })
 
+// Watch BOTH props — whichever changes triggers the modal
+function openWith(item, asSession) {
+  if (!item) return
+  streamUrl.value = null
+  error.value = null
+  comments.value = []
+  newComment.value = ''
+  commentError.value = ''
+
+  if (!modalInstance) modalInstance = new Modal(modalEl.value)
+  modalInstance.show()
+
+  if (asSession) {
+    // Session mode: VideoSessionPlayer handles its own loading; just load comments
+    const vidId = item.videoIds?.[0]
+    if (vidId) loadComments(vidId)
+  } else {
+    // Single video mode: fetch stream URL + comments
+    loading.value = true
+    Promise.all([
+      videoApi.getStreamUrl(item.id),
+      loadComments(item.id),
+    ]).then(([urlResp]) => {
+      streamUrl.value = urlResp.data.url
+    }).catch((e) => {
+      error.value = e.response?.data?.error || 'Could not load video stream.'
+    }).finally(() => {
+      loading.value = false
+    })
+  }
+}
+
+watch(
+  () => props.session,
+  (s) => { if (s) openWith(s, true) },
+  { deep: true }
+)
+
 watch(
   () => props.video,
-  async (newVideo) => {
-    if (!newVideo) return
-    streamUrl.value = null
-    error.value = null
-    comments.value = []
-    newComment.value = ''
-    commentError.value = ''
-    loading.value = true
-
-    if (!modalInstance) modalInstance = new Modal(modalEl.value)
-    modalInstance.show()
-
-    try {
-      const [urlResp] = await Promise.all([
-        videoApi.getStreamUrl(newVideo.id),
-        loadComments(newVideo.id)
-      ])
-      streamUrl.value = urlResp.data.url
-    } catch (e) {
-      error.value = e.response?.data?.error || 'Could not load video stream.'
-    } finally {
-      loading.value = false
-    }
-  },
+  (v) => { if (v) openWith(v, false) },
   { deep: true }
 )
 
 async function loadComments(videoId) {
+  if (!videoId) return
   loadingComments.value = true
   try {
     const { data } = await commentApi.getByVideo(videoId)
@@ -245,12 +323,12 @@ async function loadComments(videoId) {
 }
 
 async function postComment() {
-  if (!newComment.value.trim() || posting.value) return
+  if (!newComment.value.trim() || posting.value || !commentVideoId.value) return
   posting.value = true
   commentError.value = ''
   try {
     const { data } = await commentApi.create({
-      videoId: props.video.id,
+      videoId: commentVideoId.value,
       content: newComment.value.trim()
     })
     comments.value.unshift(data)
