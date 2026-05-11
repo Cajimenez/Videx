@@ -79,13 +79,13 @@ public static class DependencyInjection
         // HttpClient factories
         services.AddHttpClient("Resend");
         services.AddHttpClient("PayPal");
-        services.AddHttpClient("TwoCheckout");
-        services.AddHttpClient("Tilopay");
 
-        // Payment services
+        // Payment services — PayPal is active; Tilopay and 2Checkout are implemented but
+        // kept on hold until the credit-card payment feature is ready to launch.
+        // To activate: uncomment the lines below and add the provider credentials to Railway.
         services.AddScoped<IPaymentService, PayPalPaymentService>();
-        services.AddScoped<IPaymentService, TwoCheckoutPaymentService>();
-        services.AddScoped<IPaymentService, TilopayPaymentService>();
+        // services.AddScoped<IPaymentService, TwoCheckoutPaymentService>();  // on hold
+        // services.AddScoped<IPaymentService, TilopayPaymentService>();      // on hold
         services.AddScoped<IPaymentServiceFactory, PaymentServiceFactory>();
 
         // Memory cache for refresh tokens
@@ -93,7 +93,8 @@ public static class DependencyInjection
 
         // Background jobs
         services.AddHostedService<SubscriptionExpirationJob>();
-        services.AddHostedService<TilopayRecurringBillingJob>();
+        // TilopayRecurringBillingJob — on hold until Tilopay is activated
+        // services.AddHostedService<TilopayRecurringBillingJob>();
         // R2CorsSetupJob removed — CORS is configured statically in the Cloudflare dashboard
 
         return services;
