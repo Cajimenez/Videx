@@ -178,8 +178,8 @@ public class VideoService : IVideoService
         if (filter.StoreLocationId.HasValue) query = query.Where(v => v.StoreLocationId == filter.StoreLocationId.Value);
         if (filter.ZoneId.HasValue) query = query.Where(v => v.ZoneId == filter.ZoneId.Value);
         if (!string.IsNullOrWhiteSpace(filter.City)) query = query.Where(v => v.StoreLocation != null && v.StoreLocation.City == filter.City);
-        if (filter.DateFrom.HasValue) query = query.Where(v => v.RecordedAt >= filter.DateFrom.Value);
-        if (filter.DateTo.HasValue) query = query.Where(v => v.RecordedAt <= filter.DateTo.Value);
+        if (filter.DateFrom.HasValue) query = query.Where(v => v.RecordedAt >= Utc(filter.DateFrom.Value));
+        if (filter.DateTo.HasValue) query = query.Where(v => v.RecordedAt <= Utc(filter.DateTo.Value));
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm)) query = query.Where(v => v.Title.Contains(filter.SearchTerm));
 
         // Time-of-day filtering (applied after any date constraints)
@@ -187,7 +187,7 @@ public class VideoService : IVideoService
         // When only time is set (no date), fall back to TimeOfDay comparison.
         if (filter.DateFrom.HasValue && filter.TimeFrom.HasValue)
         {
-            var from = filter.DateFrom.Value.Date.Add(filter.TimeFrom.Value);
+            var from = Utc(filter.DateFrom.Value.Date.Add(filter.TimeFrom.Value));
             query = query.Where(v => v.RecordedAt >= from);
         }
         else if (filter.TimeFrom.HasValue)
@@ -197,7 +197,7 @@ public class VideoService : IVideoService
 
         if (filter.DateTo.HasValue && filter.TimeTo.HasValue)
         {
-            var to = filter.DateTo.Value.Date.Add(filter.TimeTo.Value);
+            var to = Utc(filter.DateTo.Value.Date.Add(filter.TimeTo.Value));
             query = query.Where(v => v.RecordedAt <= to);
         }
         else if (filter.TimeTo.HasValue)
@@ -412,16 +412,16 @@ public class VideoService : IVideoService
 
         // Date + time combined for index-friendly filtering
         if (filter.DateFrom.HasValue && filter.TimeFrom.HasValue)
-            query = query.Where(v => v.RecordedAt >= filter.DateFrom.Value.Date.Add(filter.TimeFrom.Value));
+            query = query.Where(v => v.RecordedAt >= Utc(filter.DateFrom.Value.Date.Add(filter.TimeFrom.Value)));
         else if (filter.DateFrom.HasValue)
-            query = query.Where(v => v.RecordedAt >= filter.DateFrom.Value.Date);
+            query = query.Where(v => v.RecordedAt >= Utc(filter.DateFrom.Value.Date));
         else if (filter.TimeFrom.HasValue)
             query = query.Where(v => v.RecordedAt.TimeOfDay >= filter.TimeFrom.Value);
 
         if (filter.DateTo.HasValue && filter.TimeTo.HasValue)
-            query = query.Where(v => v.RecordedAt <= filter.DateTo.Value.Date.Add(filter.TimeTo.Value));
+            query = query.Where(v => v.RecordedAt <= Utc(filter.DateTo.Value.Date.Add(filter.TimeTo.Value)));
         else if (filter.DateTo.HasValue)
-            query = query.Where(v => v.RecordedAt < filter.DateTo.Value.Date.AddDays(1));
+            query = query.Where(v => v.RecordedAt < Utc(filter.DateTo.Value.Date.AddDays(1)));
         else if (filter.TimeTo.HasValue)
             query = query.Where(v => v.RecordedAt.TimeOfDay <= filter.TimeTo.Value);
 
@@ -573,4 +573,11 @@ public class VideoService : IVideoService
         await _uow.SaveChangesAsync(ct);
         return await GetByIdAsync(video.Id, ct);
     }
+
+    /// <summary>
+    /// Npgsql requires DateTimeKind.Utc for timestamptz columns.
+    /// Model-bound DateTime values arrive as Kind=Unspecified — this ensures they're treated as UTC.
+    /// </summary>
+    private static DateTime Utc(DateTime dt) =>
+        dt.Kind == DateTimeKind.Utc ? dt : DateTime.SpecifyKind(dt, DateTimeKind.Utc);
 }
