@@ -16,11 +16,13 @@ public class ZoneMappingProfile : Profile
                 z.IsActive,
                 z.StoreLocationId,
                 z.StoreLocation != null ? z.StoreLocation.Name : string.Empty,
-                z.CreatedAt
+                z.CreatedAt,
+                z.CameraSlug
             ));
 
         CreateMap<CreateZoneDto, Zone>()
-            .ForMember(dest => dest.Name, opt => opt.MapFrom(src => src.Name))
-            .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description));
+            .ForMember(dest => dest.Name,        opt => opt.MapFrom(src => src.Name))
+            .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description))
+            .ForMember(dest => dest.CameraSlug,  opt => opt.MapFrom(src => src.CameraSlug));
     }
 }

@@ -62,9 +62,10 @@ public class ZoneService : IZoneService
         if (zone == null) return Result<ZoneDto>.Failure("Zone not found.");
         if (zone.StoreLocation.Business.OwnerId != ownerId) return Result<ZoneDto>.Failure("Unauthorized.");
 
-        zone.Name = dto.Name;
+        zone.Name        = dto.Name;
         zone.Description = dto.Description;
-        zone.UpdatedAt = DateTime.UtcNow;
+        zone.CameraSlug  = dto.CameraSlug;
+        zone.UpdatedAt   = DateTime.UtcNow;
         await _uow.Repository<Zone>().UpdateAsync(zone, ct);
         await _uow.SaveChangesAsync(ct);
 

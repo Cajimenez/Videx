@@ -7,5 +7,6 @@ public record ZoneDto(
     bool IsActive,
     Guid StoreLocationId,
     string StoreLocationName,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    string? CameraSlug = null
 );

@@ -6,6 +6,9 @@ public class Zone : BaseEntity
     public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
 
+    /// <summary>Camera slug used by the OC Solutions timeline API (e.g. "cam1").</summary>
+    public string? CameraSlug { get; set; }
+
     // FK
     public Guid StoreLocationId { get; set; }
     public StoreLocation StoreLocation { get; set; } = null!;

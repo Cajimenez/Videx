@@ -143,10 +143,18 @@
                 <input type="text" class="form-control" v-model="zoneForm.name" required
                   :placeholder="$t('zone.namePlaceholder')" />
               </div>
-              <div class="mb-2">
+              <div class="mb-3">
                 <label class="form-label fw-semibold">{{ $t('zone.description') }}</label>
                 <input type="text" class="form-control" v-model="zoneForm.description"
                   :placeholder="$t('zone.descriptionPlaceholder')" />
+              </div>
+              <div class="mb-2">
+                <label class="form-label fw-semibold">{{ $t('zone.cameraSlug') }}</label>
+                <input type="text" class="form-control" v-model="zoneForm.cameraSlug"
+                  :placeholder="$t('zone.cameraSlugPlaceholder')" />
+                <div class="form-text text-muted" style="font-size:.75rem;">
+                  {{ $t('zone.cameraSlugHint') }}
+                </div>
               </div>
             </div>
             <div class="modal-footer border-0 pt-0">
@@ -206,7 +214,7 @@ const savingZone = ref(false)
 const editingZone = ref(null)
 const activeLocationId = ref(null)
 let zoneModalInstance = null
-const zoneForm = reactive({ name: '', description: '' })
+const zoneForm = reactive({ name: '', description: '', cameraSlug: '' })
 
 onMounted(async () => {
   await bizStore.fetchMy()
@@ -282,11 +290,13 @@ function openZoneModal(locationId, zone = null) {
   activeLocationId.value = locationId
   editingZone.value = zone
   if (zone) {
-    zoneForm.name = zone.name
+    zoneForm.name        = zone.name
     zoneForm.description = zone.description || ''
+    zoneForm.cameraSlug  = zone.cameraSlug  || ''
   } else {
-    zoneForm.name = ''
+    zoneForm.name        = ''
     zoneForm.description = ''
+    zoneForm.cameraSlug  = ''
   }
   if (!zoneModalInstance) zoneModalInstance = new Modal(zoneModalRef.value)
   zoneModalInstance.show()

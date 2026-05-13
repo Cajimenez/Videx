@@ -79,6 +79,14 @@ public static class DependencyInjection
         // HttpClient factories
         services.AddHttpClient("Resend");
         services.AddHttpClient("PayPal");
+        services.AddHttpClient("OcSolutions", client =>
+        {
+            var baseUrl = config["OcSolutions:BaseUrl"] ?? "https://api.videx.ocsolutionscr.com";
+            var apiKey  = config["OcSolutions:ApiKey"] ?? string.Empty;
+            client.BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/");
+            client.DefaultRequestHeaders.Add("x-api-key", apiKey);
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
 
         // Payment services — PayPal is active; Tilopay and 2Checkout are implemented but
         // kept on hold until the credit-card payment feature is ready to launch.
