@@ -107,7 +107,6 @@
             :src="srcA"
             :autoplay="false"
             :controls="activeSlot === 0"
-            :muted="activeSlot !== 0"
             :class="activeSlot === 0 ? 'ocs-video-front' : 'ocs-video-back'"
             @ended="onSegmentEnded"
             @error="onPlayerError"
@@ -117,7 +116,6 @@
             :src="srcB"
             :autoplay="false"
             :controls="activeSlot === 1"
-            :muted="activeSlot !== 1"
             :class="activeSlot === 1 ? 'ocs-video-front' : 'ocs-video-back'"
             @ended="onSegmentEnded"
             @error="onPlayerError"
@@ -445,25 +443,37 @@ function onPlayerError(msg) {
 
 // ── Dual-buffer helpers ───────────────────────────────────────────────────────
 
-/** Start playback on a player component, seeking to `offset` seconds first.
- *  Works whether the video is already buffered (preloaded) or just loading. */
+/** Raw video element from a HlsVideoPlayer component ref */
+function vid(playerComp) { return playerComp?.videoEl?.value ?? null }
+
+/** Silence a video without touching Vue props (instant, no batch delay) */
+function silencePlayer(playerComp) {
+  const v = vid(playerComp)
+  if (v) { v.muted = true; v.volume = 0 }
+}
+
+/** Start playback on a player, bypassing Vue reactivity so there is zero
+ *  audio/visual gap.  Handles both pre-buffered (instant) and loading states. */
 function startPlayback(playerComp, offset = 0) {
-  const video = playerComp?.videoEl?.value
-  if (!video) return
+  const v = vid(playerComp)
+  if (!v) return
+
+  // Un-mute directly on the DOM element — Vue hasn't flushed yet at this point
+  v.muted  = false
+  v.volume = 1
 
   const doPlay = () => {
-    if (offset > 0) {
-      video.currentTime = Math.max(0, Math.min(offset, video.duration || offset))
-    }
-    video.play().catch(() => {})
+    if (offset > 0)
+      v.currentTime = Math.max(0, Math.min(offset, v.duration || offset))
+    v.play().catch(() => {})
   }
 
-  // readyState >= 2 → HAVE_CURRENT_DATA → safe to seek & play
-  if (video.readyState >= 2) {
+  // readyState >= 2 → HAVE_CURRENT_DATA → safe to play immediately
+  if (v.readyState >= 2) {
     doPlay()
   } else {
-    // Not buffered yet (fresh src) — play as soon as the browser has enough data
-    video.addEventListener('canplay', doPlay, { once: true })
+    // Not buffered yet — play the moment the browser has enough data
+    v.addEventListener('canplay', doPlay, { once: true })
   }
 }
 
@@ -610,6 +620,12 @@ function playSegment(seg, offset, idx) {
     srcA.value = nextSeg?.url ?? null
   }
 
+  // Pre-silence the preload player so its audio never bleeds through
+  nextTick(() => {
+    const preloadComp = activeSlot.value === 0 ? playerB.value : playerA.value
+    silencePlayer(preloadComp)
+  })
+
   // Play after watchers have propagated the new src to the component
   nextTick(() => {
     const ap = activeSlot.value === 0 ? playerA.value : playerB.value
@@ -621,28 +637,39 @@ function playSegment(seg, offset, idx) {
 }
 
 /** Called by @ended on whichever player just finished.
- *  Flips the active slot (the preloaded one becomes visible) and plays it
- *  immediately — no loader, no black frame. */
+ *  Flips the active slot so the pre-buffered back player becomes visible,
+ *  then plays it immediately — no loader, no black frame, no audio gap. */
 function onSegmentEnded() {
   const nextIdx = activeIdx.value + 1
   if (nextIdx >= segments.value.length) return   // playlist finished
 
   const nextSeg   = segments.value[nextIdx]
   const afterNext = segments.value[nextIdx + 1]
+  const newSlot   = 1 - activeSlot.value
 
-  // Toggle which slot is front; the back one was already preloading nextSeg
-  activeSlot.value   = 1 - activeSlot.value
+  // ── Step 1: act on native video elements NOW, before Vue's reactive flush ──
+  // Silence the player that just ended
+  silencePlayer(activeSlot.value === 0 ? playerA.value : playerB.value)
+
+  // Start the preloaded player immediately (it has already been buffering)
+  const nextPlayer = newSlot === 0 ? playerA.value : playerB.value
+  startPlayback(nextPlayer, 0)
+
+  // ── Step 2: update Vue state (triggers CSS class swap, label, etc.) ────────
+  activeSlot.value   = newSlot
   activeIdx.value    = nextIdx
   currentLabel.value = `${fmtTime(nextSeg.start)} – ${fmtTime(nextSeg.end)}`
   offsetLabel.value  = ''
 
-  // Play the newly-front player (should be buffered → near-instant start)
-  const ap = activeSlot.value === 0 ? playerA.value : playerB.value
-  startPlayback(ap, 0)
-
-  // Preload the segment after next into the now-back slot
-  if (activeSlot.value === 0) srcB.value = afterNext?.url ?? null
-  else                         srcA.value = afterNext?.url ?? null
+  // Feed the now-idle slot the segment after next so it preloads while we watch.
+  // Silence it immediately so its audio never bleeds through.
+  if (newSlot === 0) {
+    srcB.value = afterNext?.url ?? null
+    nextTick(() => silencePlayer(playerB.value))
+  } else {
+    srcA.value = afterNext?.url ?? null
+    nextTick(() => silencePlayer(playerA.value))
+  }
 
   // Comments for the new segment
   if (sel.zoneId && nextSeg.start) loadSegmentComments(makeSegmentId(sel.zoneId, nextSeg.start))
@@ -764,15 +791,13 @@ onMounted(async () => {
 .ocs-video-front {
   z-index: 2;
   opacity: 1;
-  transition: opacity 0.25s ease;
 }
 
-/* Back = silently preloading, invisible */
+/* Back = silently preloading, invisible but actively buffering */
 .ocs-video-back {
   z-index: 1;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.25s ease;
 }
 
 .ocs-now {
