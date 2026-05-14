@@ -1,7 +1,6 @@
 <template>
   <div class="container-fluid px-3 px-md-4 py-4">
 
-    <!-- Page header -->
     <div class="mb-4">
       <h2 class="fw-bold mb-1" style="color:#fff;">{{ $t('video.browseVideos') }}</h2>
     </div>
@@ -39,11 +38,20 @@
         </select>
       </div>
 
-      <!-- Date -->
+      <!-- Date From -->
       <div class="ocs-field">
         <label class="ocs-label">{{ $t('video.filters.dateFromLabel') }}</label>
-        <input type="date" class="ocs-control" v-model="sel.date"
+        <input type="date" class="ocs-control" v-model="sel.dateFrom"
           @change="onDateChange" :disabled="!sel.zoneId"
+          style="color-scheme:dark;" />
+      </div>
+
+      <!-- Date To -->
+      <div class="ocs-field">
+        <label class="ocs-label">{{ $t('video.filters.dateToLabel') }}</label>
+        <input type="date" class="ocs-control" v-model="sel.dateTo"
+          @change="onDateChange" :disabled="!sel.zoneId || !sel.dateFrom"
+          :min="sel.dateFrom"
           style="color-scheme:dark;" />
       </div>
 
@@ -52,15 +60,17 @@
         <label class="ocs-label">{{ $t('ocs.timeBlock') }}</label>
         <select class="ocs-control" v-model="sel.block" @change="onBlockChange"
           :disabled="!timeBlocks.length || loading.dayAvailability">
-          <option value="">{{ $t('ocs.chooseTimeBlock') }}</option>
+          <option value="">
+            {{ loading.dayAvailability ? $t('common.loading') : $t('ocs.chooseTimeBlock') }}
+          </option>
           <option
-            v-for="blk in timeBlocks" :key="blk.start"
-            :value="blk.start"
-            :disabled="!(blockAvail[blk.start]?.count > 0)"
+            v-for="blk in timeBlocks" :key="blk.key"
+            :value="blk.key"
+            :disabled="!(blockAvail[blk.key]?.count > 0)"
           >
-            {{ blk.start }} – {{ blk.end }}
-            <template v-if="blockAvail[blk.start]?.count > 0">
-              &nbsp;({{ blockAvail[blk.start].count }})
+            {{ blk.label }}
+            <template v-if="blockAvail[blk.key]?.count > 0">
+              ({{ blockAvail[blk.key].count }})
             </template>
           </option>
         </select>
@@ -78,13 +88,16 @@
 
     </div>
 
-    <!-- Helper message -->
-    <p v-if="helperMsg" class="ocs-helper">{{ helperMsg }}</p>
+    <!-- Helper / error message -->
+    <p v-if="helperMsg" class="ocs-helper" :class="{ 'ocs-helper-error': isError }">
+      <i v-if="isError" class="bi bi-exclamation-triangle-fill me-1"></i>
+      {{ helperMsg }}
+    </p>
 
-    <!-- ── Stage: player + segments ──────────────────────────────────────── -->
+    <!-- ── Stage ──────────────────────────────────────────────────────────── -->
     <div v-if="stageVisible" class="ocs-stage">
 
-      <!-- Left: video player + timeline bar -->
+      <!-- Player -->
       <div class="ocs-player-panel">
         <video ref="videoEl" class="ocs-video" controls playsinline></video>
 
@@ -93,7 +106,6 @@
           <span v-if="offsetLabel">{{ $t('ocs.offset') }}: {{ offsetLabel }}</span>
         </div>
 
-        <!-- Graphical timeline bar -->
         <div v-if="segments.length" class="ocs-timeline-wrap">
           <div class="ocs-timeline">
             <div
@@ -110,16 +122,14 @@
         </div>
       </div>
 
-      <!-- Right: segments list -->
+      <!-- Segments sidebar -->
       <div class="ocs-side-panel">
         <div class="ocs-side-title">{{ $t('ocs.segments') }}</div>
 
         <div v-if="loading.timeline" class="ocs-empty">
           <span class="spinner-border spinner-border-sm me-1"></span>{{ $t('common.loading') }}
         </div>
-        <div v-else-if="!segments.length" class="ocs-empty">
-          {{ $t('ocs.noSegmentsForBlock') }}
-        </div>
+        <div v-else-if="!segments.length" class="ocs-empty">{{ $t('ocs.noSegmentsForBlock') }}</div>
         <div
           v-else
           v-for="(seg, i) in segments" :key="i"
@@ -127,7 +137,7 @@
           :class="{ 'ocs-row-active': activeIdx === i }"
           @click="playSegment(seg, 0, i)"
         >
-          <img :src="seg.thumb || ''" :alt="`Segment ${i + 1}`" class="ocs-thumb"
+          <img :src="seg.thumb || ''" :alt="`Seg ${i + 1}`" class="ocs-thumb"
             @error="($event.target.style.display='none')" />
           <div>
             <div class="ocs-row-title">{{ selectedZoneName }}</div>
@@ -141,7 +151,7 @@
 
     </div>
 
-    <!-- Empty state before any selection -->
+    <!-- Empty state -->
     <div v-else-if="!loading.businesses" class="text-center py-5 text-muted">
       <i class="bi bi-camera-video display-4"></i>
       <p class="mt-3">{{ $t('ocs.selectToStart') }}</p>
@@ -160,46 +170,38 @@ import { ocsApi }      from '@/api/ocs'
 
 const { t } = useI18n()
 
-// ── Refs ──────────────────────────────────────────────────────────────────────
 const videoEl = ref(null)
 
-// ── State ─────────────────────────────────────────────────────────────────────
-const businesses  = ref([])
-const locations   = ref([])
-const zones       = ref([])     // all zones for selected location
-const daySegs     = ref([])     // full-day segment list (raw from /timeline)
-const segments    = ref([])     // segments for selected 30-min block
-const timeBlocks  = ref([])     // 48 × 30-min blocks
-const blockAvail  = ref({})     // start → { count, seconds }
+const businesses = ref([])
+const locations  = ref([])
+const zones      = ref([])
+const daySegs    = ref([])
+const segments   = ref([])
+const timeBlocks = ref([])
+const blockAvail = ref({})
 const activeIdx   = ref(-1)
 const currentLabel = ref('')
 const offsetLabel  = ref('')
-const helperMsg   = ref('')
-const statusMsg   = ref('')
+const helperMsg    = ref('')
+const statusMsg    = ref('')
+const isError      = ref(false)
 
 const loading = reactive({
-  businesses:      false,
-  locations:       false,
-  zones:           false,
-  dayAvailability: false,
-  timeline:        false,
+  businesses: false, locations: false, zones: false,
+  dayAvailability: false, timeline: false,
 })
 
 const sel = reactive({
-  businessId: '',
-  locationId: '',
-  zoneId:     '',
-  date:       '',
-  block:      '',
+  businessId: '', locationId: '', zoneId: '',
+  dateFrom: '', dateTo: '', block: '',
 })
 
 // ── Computed ──────────────────────────────────────────────────────────────────
 const cameraZones = computed(() => zones.value.filter(z => z.cameraSlug))
 
-const selectedZoneName = computed(() => {
-  const z = zones.value.find(z => z.id === sel.zoneId)
-  return z ? z.name : ''
-})
+const selectedZoneName = computed(() =>
+  zones.value.find(z => z.id === sel.zoneId)?.name ?? ''
+)
 
 const stageVisible = computed(() => segments.value.length > 0 || loading.timeline)
 
@@ -208,24 +210,38 @@ function fmtTime(iso) {
   return new Date(iso).toISOString().slice(11, 19)
 }
 
-function buildBlocks() {
+function fmtDate(iso) {
+  return new Date(iso).toISOString().slice(0, 10)
+}
+
+/** Build 30-min blocks for the full date range dateFrom..dateTo */
+function buildBlocks(dateFrom, dateTo) {
   const out = []
-  for (let h = 0; h < 24; h++) {
-    for (const m of [0, 30]) {
-      const start = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
-      const d = new Date(`2000-01-01T${start}:00Z`)
-      d.setUTCMinutes(d.getUTCMinutes() + 30)
-      out.push({ start, end: d.toISOString().slice(11, 16) })
-    }
+  const multiDay = dateFrom !== dateTo
+  const cursor = new Date(`${dateFrom}T00:00:00Z`)
+  const end    = new Date(`${dateTo}T23:59:59Z`)
+
+  while (cursor <= end) {
+    const blockEnd = new Date(cursor)
+    blockEnd.setUTCMinutes(blockEnd.getUTCMinutes() + 30)
+
+    const startStr = cursor.toISOString().slice(11, 16)
+    const endStr   = blockEnd.toISOString().slice(11, 16)
+    const dateStr  = cursor.toISOString().slice(0, 10)
+    const key      = cursor.toISOString().replace('.000Z', 'Z')
+    const label    = multiDay ? `${dateStr} ${startStr}` : `${startStr} – ${endStr}`
+
+    out.push({ key, label, startIso: key, endIso: blockEnd.toISOString().replace('.000Z', 'Z') })
+    cursor.setUTCMinutes(cursor.getUTCMinutes() + 30)
   }
   return out
 }
 
-function calcAvailability(date, segs) {
+function calcAvailability(blocks, segs) {
   const avail = {}
-  for (const blk of buildBlocks()) {
-    const blkStart = new Date(`${date}T${blk.start}:00Z`).getTime()
-    const blkEnd   = blkStart + 30 * 60 * 1000
+  for (const blk of blocks) {
+    const blkStart = new Date(blk.startIso).getTime()
+    const blkEnd   = new Date(blk.endIso).getTime()
     const overlapping = segs.filter(s => {
       const s0 = new Date(s.start).getTime()
       const s1 = new Date(s.end).getTime()
@@ -236,138 +252,118 @@ function calcAvailability(date, segs) {
       const s1 = Math.min(new Date(s.end).getTime(), blkEnd)
       return sum + Math.max(0, (s1 - s0) / 1000)
     }, 0)
-    avail[blk.start] = { count: overlapping.length, seconds }
+    avail[blk.key] = { count: overlapping.length, seconds }
   }
   return avail
 }
 
 function segStyle(seg) {
-  if (!sel.block) return {}
-  const rangeStart = new Date(`${sel.date}T${sel.block}:00Z`).getTime()
-  const d = new Date(rangeStart)
-  d.setUTCMinutes(d.getUTCMinutes() + 30)
-  const rangeEnd = d.getTime()
+  const blk = timeBlocks.value.find(b => b.key === sel.block)
+  if (!blk) return {}
+  const rangeStart = new Date(blk.startIso).getTime()
+  const rangeEnd   = new Date(blk.endIso).getTime()
   const total = Math.max(1, rangeEnd - rangeStart)
   const s0 = new Date(seg.start).getTime()
   const s1 = new Date(seg.end).getTime()
-  const left  = Math.max(0, ((s0 - rangeStart) / total) * 100)
-  const width = Math.max(0.25, ((s1 - s0) / total) * 100)
-  return { left: `${left}%`, width: `${width}%` }
+  return {
+    left:  `${Math.max(0, ((s0 - rangeStart) / total) * 100)}%`,
+    width: `${Math.max(0.25, ((s1 - s0) / total) * 100)}%`,
+  }
 }
 
-function resetPlayer(msg = '') {
+function setHelper(msg, error = false) {
+  helperMsg.value = msg
+  isError.value   = error
+}
+
+function resetPlayer() {
   segments.value = []
   activeIdx.value = -1
   currentLabel.value = ''
   offsetLabel.value  = ''
   statusMsg.value    = ''
   if (videoEl.value) videoEl.value.removeAttribute('src')
-  if (msg) helperMsg.value = msg
 }
 
-// ── Event handlers ────────────────────────────────────────────────────────────
+// ── Cascade handlers ──────────────────────────────────────────────────────────
 async function onBusinessChange() {
-  sel.locationId = ''
-  sel.zoneId     = ''
-  sel.date       = ''
-  sel.block      = ''
-  locations.value = []
-  zones.value    = []
-  timeBlocks.value = []
-  blockAvail.value = {}
-  daySegs.value  = []
+  Object.assign(sel, { locationId: '', zoneId: '', dateFrom: '', dateTo: '', block: '' })
+  locations.value = []; zones.value = []; timeBlocks.value = []; blockAvail.value = {}; daySegs.value = []
   resetPlayer()
-
-  if (!sel.businessId) {
-    helperMsg.value = t('ocs.selectBusiness')
-    return
-  }
-  helperMsg.value = t('ocs.selectLocation')
+  if (!sel.businessId) { setHelper(t('ocs.selectBusiness')); return }
+  setHelper(t('ocs.selectLocation'))
   loading.locations = true
-  try {
-    const { data } = await locationApi.getByBusiness(sel.businessId)
-    locations.value = data
-  } finally {
-    loading.locations = false
-  }
+  try { const { data } = await locationApi.getByBusiness(sel.businessId); locations.value = data }
+  finally { loading.locations = false }
 }
 
 async function onLocationChange() {
-  sel.zoneId  = ''
-  sel.date    = ''
-  sel.block   = ''
-  zones.value = []
-  timeBlocks.value = []
-  blockAvail.value = {}
-  daySegs.value  = []
+  Object.assign(sel, { zoneId: '', dateFrom: '', dateTo: '', block: '' })
+  zones.value = []; timeBlocks.value = []; blockAvail.value = {}; daySegs.value = []
   resetPlayer()
-
-  if (!sel.locationId) {
-    helperMsg.value = t('ocs.selectLocation')
-    return
-  }
-  helperMsg.value = t('ocs.selectCamera')
+  if (!sel.locationId) { setHelper(t('ocs.selectLocation')); return }
+  setHelper(t('ocs.selectCamera'))
   loading.zones = true
   try {
     const { data } = await zoneApi.getByLocation(sel.locationId)
     zones.value = data
-    if (!data.some(z => z.cameraSlug)) {
-      helperMsg.value = t('ocs.noCameraZones')
-    }
-  } finally {
-    loading.zones = false
-  }
+    if (!data.some(z => z.cameraSlug)) setHelper(t('ocs.noCameraZones'))
+  } finally { loading.zones = false }
 }
 
 function onZoneChange() {
-  sel.date  = ''
-  sel.block = ''
-  timeBlocks.value = []
-  blockAvail.value = {}
-  daySegs.value  = []
+  Object.assign(sel, { dateFrom: '', dateTo: '', block: '' })
+  timeBlocks.value = []; blockAvail.value = {}; daySegs.value = []
   resetPlayer()
-  if (!sel.zoneId) {
-    helperMsg.value = t('ocs.selectCamera')
-    return
-  }
-  helperMsg.value = t('ocs.selectDate')
+  setHelper(sel.zoneId ? t('ocs.selectDate') : t('ocs.selectCamera'))
 }
 
 async function onDateChange() {
   sel.block = ''
-  timeBlocks.value = []
-  blockAvail.value = {}
-  daySegs.value  = []
+  timeBlocks.value = []; blockAvail.value = {}; daySegs.value = []
   resetPlayer()
 
-  if (!sel.zoneId || !sel.date) return
+  // Keep dateTo in sync: must be >= dateFrom
+  if (sel.dateFrom && (!sel.dateTo || sel.dateTo < sel.dateFrom)) {
+    sel.dateTo = sel.dateFrom
+  }
+  if (!sel.zoneId || !sel.dateFrom || !sel.dateTo) return
 
-  helperMsg.value = t('ocs.loadingAvailability')
+  setHelper(t('ocs.loadingAvailability'))
   loading.dayAvailability = true
   try {
-    const from = `${sel.date}T00:00:00Z`
-    const to   = `${sel.date}T23:59:59Z`
-    const { data } = await ocsApi.timeline(sel.zoneId, from, to)
-    daySegs.value = Array.isArray(data) ? data : []
+    const from = `${sel.dateFrom}T00:00:00Z`
+    const to   = `${sel.dateTo}T23:59:59Z`
+    const resp = await ocsApi.timeline(sel.zoneId, from, to)
 
-    if (!daySegs.value.length) {
-      helperMsg.value = t('ocs.noRecordingsDate')
-      timeBlocks.value = []
+    // Detect API-level errors (non-array body = auth error or server error)
+    if (!Array.isArray(resp.data)) {
+      const msg = resp.data?.error || resp.data?.message || 'Error connecting to camera API.'
+      setHelper(`Error de cámara: ${msg}`, true)
       return
     }
 
-    blockAvail.value = calcAvailability(sel.date, daySegs.value)
-    timeBlocks.value = buildBlocks()
+    daySegs.value = resp.data
+    if (!daySegs.value.length) {
+      setHelper(t('ocs.noRecordingsDate'))
+      return
+    }
 
-    const blocksWithVideo = Object.values(blockAvail.value).filter(b => b.count > 0).length
-    const totalMin = Math.round(
-      Object.values(blockAvail.value).reduce((s, b) => s + b.seconds, 0) / 60
-    )
-    helperMsg.value = blocksWithVideo
-      ? t('ocs.selectBlock') + ` — ${blocksWithVideo} bloques, ${totalMin} min.`
+    const blocks = buildBlocks(sel.dateFrom, sel.dateTo)
+    blockAvail.value = calcAvailability(blocks, daySegs.value)
+    timeBlocks.value = blocks
+
+    const withVideo = Object.values(blockAvail.value).filter(b => b.count > 0).length
+    const totalMin  = Math.round(Object.values(blockAvail.value).reduce((s, b) => s + b.seconds, 0) / 60)
+    setHelper(withVideo
+      ? `${t('ocs.selectBlock')} — ${withVideo} bloques disponibles, ${totalMin} min.`
       : t('ocs.noRecordingsDate')
-  } catch {
-    helperMsg.value = t('ocs.noRecordingsDate')
+    )
+  } catch (err) {
+    const status = err?.response?.status
+    if (status === 401) setHelper('Error 401: API key de cámara no configurada en el servidor.', true)
+    else if (status === 404) setHelper('Zona no encontrada o sin cámara configurada.', true)
+    else setHelper(`Error al conectar con la API de cámara. (${err?.message ?? status ?? 'desconocido'})`, true)
   } finally {
     loading.dayAvailability = false
   }
@@ -379,35 +375,39 @@ function onBlockChange() {
 }
 
 async function loadTimeline() {
-  if (!sel.zoneId || !sel.date || !sel.block) return
+  if (!sel.zoneId || !sel.block) return
+  const blk = timeBlocks.value.find(b => b.key === sel.block)
+  if (!blk) return
 
   loading.timeline = true
-  segments.value  = []
-  activeIdx.value = -1
-
-  const blkStart = new Date(`${sel.date}T${sel.block}:00Z`)
-  const blkEnd   = new Date(blkStart)
-  blkEnd.setUTCMinutes(blkEnd.getUTCMinutes() + 30)
-  const from = blkStart.toISOString().replace('.000Z', 'Z')
-  const to   = blkEnd.toISOString().replace('.000Z', 'Z')
+  segments.value = []; activeIdx.value = -1
 
   try {
-    const { data } = await ocsApi.timeline(sel.zoneId, from, to)
-    segments.value = Array.isArray(data) ? data : []
+    const resp = await ocsApi.timeline(sel.zoneId, blk.startIso, blk.endIso)
 
+    if (!Array.isArray(resp.data)) {
+      const msg = resp.data?.error || 'Error de cámara.'
+      statusMsg.value = msg
+      setHelper(msg, true)
+      return
+    }
+
+    segments.value = resp.data
     if (segments.value.length) {
       playSegment(segments.value[0], 0, 0)
       statusMsg.value = t('ocs.recordingsFound', {
         count: segments.value.length,
-        from: fmtTime(from),
-        to:   fmtTime(to),
+        from:  fmtTime(blk.startIso),
+        to:    fmtTime(blk.endIso),
       })
     } else {
       statusMsg.value = t('ocs.noSegmentsForBlock')
-      helperMsg.value = t('ocs.noSegmentsForBlock')
     }
   } catch (err) {
-    statusMsg.value = err?.message || 'Error loading timeline.'
+    const status = err?.response?.status
+    statusMsg.value = status === 401
+      ? 'Error 401: API key no configurada.'
+      : `Error: ${err?.message ?? status ?? 'desconocido'}`
   } finally {
     loading.timeline = false
   }
@@ -415,24 +415,22 @@ async function loadTimeline() {
 
 function playSegment(seg, offset, idx) {
   if (!videoEl.value) return
-  activeIdx.value     = idx
-  currentLabel.value  = `${fmtTime(seg.start)} – ${fmtTime(seg.end)}`
-  offsetLabel.value   = `${Math.round(offset)}s`
-  videoEl.value.src   = seg.url
+  activeIdx.value    = idx
+  currentLabel.value = `${fmtTime(seg.start)} – ${fmtTime(seg.end)}`
+  offsetLabel.value  = `${Math.round(offset)}s`
+  videoEl.value.src  = seg.url
   videoEl.value.onloadedmetadata = () => {
-    const safeOffset = Math.max(0, Math.min(offset, videoEl.value.duration || offset))
-    videoEl.value.currentTime = safeOffset
+    videoEl.value.currentTime = Math.max(0, Math.min(offset, videoEl.value.duration || offset))
     videoEl.value.play().catch(() => {})
   }
 }
 
 // ── Mount ─────────────────────────────────────────────────────────────────────
 onMounted(async () => {
-  helperMsg.value = t('ocs.selectBusiness')
+  setHelper(t('ocs.selectBusiness'))
   loading.businesses = true
   try {
     const { data } = await businessApi.getAll()
-    // getAll may return paginated { items } or a plain array
     businesses.value = Array.isArray(data) ? data : (data.items ?? [])
   } finally {
     loading.businesses = false
@@ -441,36 +439,35 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* ── Filter bar ──────────────────────────────────────────────────────────── */
 .ocs-filters {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr 1fr 1fr 120px;
-  gap: 14px;
+  grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1fr 110px;
+  gap: 12px;
   align-items: end;
   background: var(--bg2, #0d0c18);
   border: 1px solid var(--border, #2d2a43);
   border-radius: 14px;
-  padding: 18px 22px 22px;
+  padding: 16px 20px 20px;
 }
 
 .ocs-field { display: flex; flex-direction: column; gap: 6px; }
 
 .ocs-label {
   color: var(--muted, #827c96);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .ocs-control {
   width: 100%;
-  height: 44px;
+  height: 42px;
   border-radius: 8px;
   border: 1px solid #34324b;
   background: var(--bg3, #171628);
   color: #ede9f8;
-  padding: 0 12px;
-  font-size: 14px;
+  padding: 0 10px;
+  font-size: 13px;
   font-weight: 600;
   outline: none;
   min-width: 0;
@@ -480,13 +477,13 @@ onMounted(async () => {
 .ocs-control option:disabled { color: #5f5a70; }
 
 .ocs-button {
-  height: 44px;
+  height: 42px;
   width: 100%;
   border: 0;
   border-radius: 8px;
   background: var(--gold, #f59e0b);
   color: #090711;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 900;
   cursor: pointer;
   display: flex;
@@ -496,10 +493,9 @@ onMounted(async () => {
 }
 .ocs-button:disabled { opacity: .45; cursor: not-allowed; }
 
-/* ── Helper ──────────────────────────────────────────────────────────────── */
-.ocs-helper { color: var(--muted, #827c96); font-size: 13px; min-height: 18px; }
+.ocs-helper       { color: var(--muted, #827c96); font-size: 13px; min-height: 18px; }
+.ocs-helper-error { color: #f87171 !important; }
 
-/* ── Stage ───────────────────────────────────────────────────────────────── */
 .ocs-stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
@@ -507,7 +503,6 @@ onMounted(async () => {
   margin-top: 8px;
 }
 
-/* Player panel */
 .ocs-player-panel {
   background: var(--bg2, #0d0c18);
   border: 1px solid var(--border, #2d2a43);
@@ -532,7 +527,6 @@ onMounted(async () => {
   border-top: 1px solid var(--border, #2d2a43);
 }
 
-/* Timeline bar */
 .ocs-timeline-wrap { padding: 12px 14px 14px; border-top: 1px solid var(--border, #2d2a43); }
 
 .ocs-timeline {
@@ -559,7 +553,6 @@ onMounted(async () => {
 .ocs-gap-note { margin-top: 8px; color: var(--muted, #827c96); font-size: 12px; }
 .ocs-status   { margin-top: 4px; color: var(--muted, #827c96); font-size: 12px; }
 
-/* Segments sidebar */
 .ocs-side-panel {
   background: var(--bg2, #0d0c18);
   border: 1px solid var(--border, #2d2a43);
@@ -592,8 +585,8 @@ onMounted(async () => {
   cursor: pointer;
   transition: background .15s;
 }
-.ocs-row:hover    { background: rgba(255,255,255,.04); }
-.ocs-row-active   { background: rgba(124,58,237,.12); }
+.ocs-row:hover  { background: rgba(255,255,255,.04); }
+.ocs-row-active { background: rgba(124,58,237,.12); }
 
 .ocs-thumb {
   width: 96px;
@@ -607,28 +600,15 @@ onMounted(async () => {
 .ocs-row-title { font-size: 13px; font-weight: 800; color: #fff; margin-bottom: 4px; }
 .ocs-row-meta  { color: var(--muted, #827c96); font-size: 12px; line-height: 1.4; }
 
-/* ── Responsive ──────────────────────────────────────────────────────────── */
-@media (max-width: 1100px) {
-  .ocs-filters {
-    grid-template-columns: repeat(3, 1fr);
-  }
+@media (max-width: 1200px) {
+  .ocs-filters { grid-template-columns: repeat(4, 1fr); }
 }
-
-@media (max-width: 768px) {
-  .ocs-filters {
-    grid-template-columns: 1fr 1fr;
-  }
-  .ocs-stage {
-    grid-template-columns: 1fr;
-  }
-  .ocs-side-panel {
-    max-height: 400px;
-  }
+@media (max-width: 900px) {
+  .ocs-filters { grid-template-columns: repeat(2, 1fr); }
+  .ocs-stage   { grid-template-columns: 1fr; }
+  .ocs-side-panel { max-height: 400px; }
 }
-
 @media (max-width: 480px) {
-  .ocs-filters {
-    grid-template-columns: 1fr;
-  }
+  .ocs-filters { grid-template-columns: 1fr; }
 }
 </style>

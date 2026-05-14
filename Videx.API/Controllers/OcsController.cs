@@ -38,7 +38,10 @@ public class OcsController : ControllerBase
 
         var resp = await client.GetAsync(url, ct);
         var body = await resp.Content.ReadAsStringAsync(ct);
-        return Content(body, "application/json");
+
+        // Forward the upstream status code so the frontend can distinguish
+        // "no recordings" (200 + []) from auth/server errors (401, 500, etc.)
+        return new ContentResult { Content = body, ContentType = "application/json", StatusCode = (int)resp.StatusCode };
     }
 
     // GET /api/v1/ocs/playback?zoneId=...&at=2026-05-13T00:40:10Z
@@ -56,7 +59,8 @@ public class OcsController : ControllerBase
 
         var resp = await client.GetAsync(url, ct);
         var body = await resp.Content.ReadAsStringAsync(ct);
-        return Content(body, "application/json");
+
+        return new ContentResult { Content = body, ContentType = "application/json", StatusCode = (int)resp.StatusCode };
     }
 
     private async Task<string?> GetCameraSlug(Guid zoneId, CancellationToken ct)
