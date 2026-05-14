@@ -127,6 +127,57 @@
           <p class="ocs-gap-note">{{ $t('ocs.gapNote') }}</p>
           <p v-if="statusMsg" class="ocs-status">{{ statusMsg }}</p>
         </div>
+
+        <!-- ── Comments ──────────────────────────────────────────────── -->
+        <div v-if="currentSegId" class="ocs-comments">
+          <div class="ocs-comments-title">
+            <i class="bi bi-chat-dots me-2" style="color:var(--gold);"></i>
+            {{ $t('comment.title') }} ({{ segComments.length }})
+          </div>
+
+          <!-- Post form -->
+          <div v-if="auth.isLoggedIn" class="ocs-comment-form">
+            <input type="text" class="ocs-control ocs-comment-input"
+              v-model="newComment"
+              :placeholder="$t('comment.placeholder')"
+              @keyup.enter="postSegmentComment"
+              maxlength="500" />
+            <button class="ocs-button ocs-comment-btn"
+              @click="postSegmentComment"
+              :disabled="!newComment.trim() || postingComment">
+              <span v-if="postingComment" class="spinner-border spinner-border-sm"></span>
+              <i v-else class="bi bi-send-fill"></i>
+            </button>
+          </div>
+          <div v-else class="ocs-comment-login">
+            <RouterLink to="/login" style="color:var(--gold);">{{ $t('comment.loginToComment') }}</RouterLink>
+          </div>
+          <div v-if="commentError" class="ocs-helper-error small mt-1">{{ commentError }}</div>
+
+          <!-- List -->
+          <div v-if="loadingComments" class="ocs-empty">
+            <span class="spinner-border spinner-border-sm me-1" style="color:var(--gold);"></span>
+          </div>
+          <div v-else-if="segComments.length === 0" class="ocs-empty">{{ $t('comment.noComments') }}</div>
+          <div v-else class="ocs-comment-list">
+            <div v-for="c in segComments" :key="c.id" class="ocs-comment-row">
+              <div class="ocs-comment-avatar">{{ c.userFullName?.[0] || '?' }}</div>
+              <div class="flex-grow-1">
+                <div class="ocs-comment-meta">
+                  <span class="ocs-comment-name">{{ c.userFullName }}</span>
+                  <span class="ocs-comment-time">{{ fromNow(c.createdAt) }}</span>
+                  <button v-if="auth.user?.id === c.userId"
+                    class="btn btn-sm btn-link p-0 ms-auto" style="color:#f87171;"
+                    @click="deleteSegmentComment(c.id)">
+                    <i class="bi bi-trash3 small"></i>
+                  </button>
+                </div>
+                <p class="ocs-comment-body">{{ c.content }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </div>
 
       <!-- Segments sidebar -->
@@ -175,10 +226,14 @@ import { businessApi } from '@/api/businesses'
 import { locationApi } from '@/api/locations'
 import { zoneApi }     from '@/api/zones'
 import { ocsApi }      from '@/api/ocs'
+import { commentApi }  from '@/api/comments'
+import { useAuthStore } from '@/stores/auth'
+import { fromNow }     from '@/utils/dateUtils'
 import HlsVideoPlayer  from '@/components/video/HlsVideoPlayer.vue'
 
 const { t } = useI18n()
 const route  = useRoute()
+const auth   = useAuthStore()
 
 const playerRef  = ref(null)   // HlsVideoPlayer component ref
 const currentSrc = ref(null)   // reactive src fed into <HlsVideoPlayer>
@@ -196,6 +251,14 @@ const offsetLabel  = ref('')
 const helperMsg    = ref('')
 const statusMsg    = ref('')
 const isError      = ref(false)
+
+// ── Comments ──────────────────────────────────────────────────────────────────
+const segComments      = ref([])
+const loadingComments  = ref(false)
+const newComment       = ref('')
+const postingComment   = ref(false)
+const commentError     = ref('')
+const currentSegId     = ref(null)
 
 const loading = reactive({
   businesses: false, locations: false, zones: false,
@@ -287,6 +350,51 @@ function setHelper(msg, error = false) {
   isError.value   = error
 }
 
+/** Deterministic UUID from zoneId + segment start — no backend changes needed */
+function makeSegmentId(zoneId, start) {
+  const raw = zoneId.replace(/-/g, '')
+  let h = 5381
+  for (const c of start) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0
+  const hx = h.toString(16).padStart(8, '0')
+  const mixed = raw.slice(0, 20) + hx + raw.slice(28, 32)
+  return [mixed.slice(0,8), mixed.slice(8,12),
+    '4' + mixed.slice(13,16), '8' + mixed.slice(17,20),
+    mixed.slice(20,32)].join('-')
+}
+
+async function loadSegmentComments(segId) {
+  currentSegId.value = segId
+  segComments.value  = []
+  loadingComments.value = true
+  try {
+    const { data } = await commentApi.getByVideo(segId)
+    segComments.value = Array.isArray(data) ? data : []
+  } catch { segComments.value = [] }
+  finally { loadingComments.value = false }
+}
+
+async function postSegmentComment() {
+  if (!newComment.value.trim() || postingComment.value || !currentSegId.value) return
+  postingComment.value = true
+  commentError.value   = ''
+  try {
+    const { data } = await commentApi.create({ videoId: currentSegId.value, content: newComment.value.trim() })
+    segComments.value.unshift(data)
+    newComment.value = ''
+  } catch (e) {
+    commentError.value = e.response?.data?.error || 'Failed to post comment.'
+  } finally {
+    postingComment.value = false
+  }
+}
+
+async function deleteSegmentComment(id) {
+  try {
+    await commentApi.delete(id)
+    segComments.value = segComments.value.filter(c => c.id !== id)
+  } catch { /* ignore */ }
+}
+
 function resetPlayer() {
   segments.value     = []
   activeIdx.value    = -1
@@ -294,6 +402,10 @@ function resetPlayer() {
   offsetLabel.value  = ''
   statusMsg.value    = ''
   currentSrc.value   = null
+  segComments.value  = []
+  currentSegId.value = null
+  newComment.value   = ''
+  commentError.value = ''
 }
 
 function onPlayerError(msg) {
@@ -433,6 +545,8 @@ function playSegment(seg, offset, idx) {
   currentLabel.value = `${fmtTime(seg.start)} – ${fmtTime(seg.end)}`
   offsetLabel.value  = offset > 0 ? `${Math.round(offset)}s` : ''
   currentSrc.value   = seg.url
+  // Load comments for this segment
+  if (sel.zoneId && seg.start) loadSegmentComments(makeSegmentId(sel.zoneId, seg.start))
 
   // Seek to offset once metadata is available (offset > 0 only)
   if (offset > 0) {
@@ -639,5 +753,47 @@ onMounted(async () => {
 }
 @media (max-width: 480px) {
   .ocs-filters { grid-template-columns: 1fr; }
+}
+
+/* ── Comments ───────────────────────────────────────────────────────────── */
+.ocs-comments {
+  border-top: 1px solid var(--border, #2d2a43);
+  padding: 14px 14px 18px;
+}
+.ocs-comments-title {
+  font-weight: 800; font-size: 13px; color: #fff;
+  margin-bottom: 12px;
+}
+.ocs-comment-form {
+  display: flex; gap: 8px; margin-bottom: 14px;
+}
+.ocs-comment-input { flex: 1; height: 38px; }
+.ocs-comment-btn {
+  width: 38px; height: 38px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.ocs-comment-login {
+  font-size: 12px; margin-bottom: 12px;
+  padding: 8px 12px;
+  background: var(--bg3, #171628);
+  border-radius: 8px;
+  border: 1px solid var(--border, #2d2a43);
+}
+.ocs-comment-list { display: flex; flex-direction: column; gap: 12px; }
+.ocs-comment-row  { display: flex; gap: 10px; align-items: flex-start; }
+.ocs-comment-avatar {
+  width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+  background: var(--videx-gradient, #7c3aed);
+  display: flex; align-items: center; justify-content: center;
+  font-size: .75rem; font-weight: 700; color: #fff;
+}
+.ocs-comment-meta {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 2px;
+}
+.ocs-comment-name { font-size: 12px; font-weight: 700; color: #fff; }
+.ocs-comment-time { font-size: 11px; color: var(--muted, #827c96); }
+.ocs-comment-body {
+  font-size: 12px; color: #ccc; margin: 0; white-space: pre-wrap;
 }
 </style>
