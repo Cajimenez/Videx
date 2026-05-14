@@ -1,0 +1,86 @@
+name: Videx CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '9.0.x'
+
+    - name: Restore dependencies
+      run: dotnet restore
+
+    - name: Build
+      run: dotnet build --no-restore
+
+    - name: Test
+      run: dotnet test --no-build --verbosity normal
+
+  build-frontend:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20.x'
+
+    - name: Install dependencies
+      run: cd frontend && npm ci
+
+    - name: Build frontend
+      run: cd frontend && npm run build
+
+  docker-deploy:
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Log in to GitHub Container Registry
+      uses: docker/login-action@v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Build and push Docker image
+      uses: docker/build-push-action@v5
+      with:
+        context: .
+        push: true
+        tags: |
+          ghcr.io/${{ github.repository_owner }}/videx-api:latest
+          ghcr.io/${{ github.repository_owner }}/videx-api:${{ github.sha }}
+
+    - name: Switch Railway to pre-built image and redeploy
+      run: |
+        IMAGE="ghcr.io/${{ github.repository_owner }}/videx-api:${{ github.sha }}"
+        echo "Deploying image: $IMAGE"
+
+        # Point Railway service instance to the new image (bypasses Metal builder)
+        curl -s -X POST https://backboard.railway.app/graphql/v2 \
+          -H "Authorization: Bearer ${{ secrets.RAILWAY_TOKEN }}" \
+          -H "Content-Type: application/json" \
+          -d "{\"query\": \"mutation { serviceInstanceUpdate(serviceId: \\\"d7b58b75-80e2-448c-978b-6adb3f0232cd\\\", environmentId: \\\"5527886c-757c-461b-b8cc-7961372edea8\\\", input: { source: { image: \\\"$IMAGE\\\" } }) }\"}"
+
+        # Trigger a new deployment (now pulls image directly — no build step)
+        curl -s -X POST https://backboard.railway.app/graphql/v2 \
+          -H "Authorization: Bearer ${{ secrets.RAILWAY_TOKEN }}" \
+          -H "Content-Type: application/json" \
+          -d "{\"query\": \"mutation { serviceInstanceRedeploy(serviceId: \\\"d7b58b75-80e2-448c-978b-6adb3f0232cd\\\", environmentId: \\\"5527886c-757c-461b-b8cc-7961372edea8\\\") }\"}"
