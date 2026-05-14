@@ -100,8 +100,10 @@
       <!-- Player -->
       <div class="ocs-player-panel">
         <!-- Dual-buffer: A and B stack in the same frame.
-             The "front" one is visible+active; the "back" one silently preloads. -->
-        <div class="ocs-player-wrap">
+             The "front" one is visible+active; the "back" one silently preloads.
+             We fullscreen the CONTAINER (not the individual <video>) so that
+             the CSS slot-swap remains visible inside fullscreen mode. -->
+        <div ref="playerWrap" class="ocs-player-wrap">
           <HlsVideoPlayer
             ref="playerA"
             :src="srcA"
@@ -109,6 +111,7 @@
             :play-trigger="playTriggerA"
             :controls="activeSlot === 0"
             :class="activeSlot === 0 ? 'ocs-video-front' : 'ocs-video-back'"
+            controlslist="nofullscreen"
             @ended="onSegmentEnded"
             @error="onPlayerError"
           />
@@ -119,9 +122,15 @@
             :play-trigger="playTriggerB"
             :controls="activeSlot === 1"
             :class="activeSlot === 1 ? 'ocs-video-front' : 'ocs-video-back'"
+            controlslist="nofullscreen"
             @ended="onSegmentEnded"
             @error="onPlayerError"
           />
+          <!-- Custom fullscreen button — fullscreens the container, not the <video>,
+               so the slot-swap CSS continues to work while in fullscreen. -->
+          <button class="ocs-fs-btn" :title="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'" @click="toggleFullscreen">
+            <i :class="isFullscreen ? 'bi bi-fullscreen-exit' : 'bi bi-fullscreen'"></i>
+          </button>
         </div>
 
         <div class="ocs-now">
@@ -235,7 +244,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { businessApi } from '@/api/businesses'
@@ -257,11 +266,38 @@ const auth   = useAuthStore()
 // On @ended we swap which slot is "front" and immediately play — no loader visible.
 const playerA       = ref(null)
 const playerB       = ref(null)
+const playerWrap    = ref(null)     // container div — we fullscreen THIS, not the <video>
 const srcA          = ref(null)
 const srcB          = ref(null)
 const activeSlot    = ref(0)        // 0 = A is front/playing, 1 = B is front/playing
 const playTriggerA  = ref(0)        // increment → HlsVideoPlayer plays A (post-flush)
 const playTriggerB  = ref(0)        // increment → HlsVideoPlayer plays B (post-flush)
+const isFullscreen  = ref(false)
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {})
+  } else {
+    playerWrap.value?.requestFullscreen().catch(() => {})
+  }
+}
+
+function onFullscreenChange() {
+  const fse = document.fullscreenElement
+  isFullscreen.value = !!fse
+  // Fallback for browsers that ignore controlslist="nofullscreen" (e.g. Firefox):
+  // if a raw <video> element got fullscreened instead of the container,
+  // immediately redirect so the CSS slot-swap keeps working.
+  const wrap = playerWrap.value
+  if (!fse || !wrap || fse === wrap) return
+  const vA = vid(playerA.value)
+  const vB = vid(playerB.value)
+  if (fse === vA || fse === vB) {
+    document.exitFullscreen()
+      .then(() => wrap.requestFullscreen?.())
+      .catch(() => {})
+  }
+}
 
 const businesses = ref([])
 const locations  = ref([])
@@ -711,7 +747,14 @@ function onSegmentEnded() {
   if (sel.zoneId && nextSeg.start) loadSegmentComments(makeSegmentId(sel.zoneId, nextSeg.start))
 }
 
-// ── Mount ─────────────────────────────────────────────────────────────────────
+// ── Mount / unmount ───────────────────────────────────────────────────────────
+onMounted(async () => {
+  document.addEventListener('fullscreenchange', onFullscreenChange)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
+})
+
 onMounted(async () => {
   setHelper('ocs.selectBusiness')
   loading.businesses = true
@@ -810,6 +853,40 @@ onMounted(async () => {
   aspect-ratio: 16 / 9;
   background: #090815;
   overflow: hidden;
+}
+
+/* When the CONTAINER is fullscreened the videos fill the whole screen */
+.ocs-player-wrap:fullscreen,
+.ocs-player-wrap:-webkit-full-screen {
+  width: 100vw !important;
+  height: 100vh !important;
+  aspect-ratio: unset !important;
+}
+
+/* Custom fullscreen toggle button */
+.ocs-fs-btn {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  z-index: 10;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, .55);
+  border: none;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.ocs-player-wrap:hover .ocs-fs-btn,
+.ocs-player-wrap:fullscreen .ocs-fs-btn,
+.ocs-player-wrap:-webkit-full-screen .ocs-fs-btn {
+  opacity: 1;
 }
 
 /* Both video elements fill the same frame */
