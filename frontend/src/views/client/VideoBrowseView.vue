@@ -99,14 +99,30 @@
 
       <!-- Player -->
       <div class="ocs-player-panel">
-        <HlsVideoPlayer
-          ref="playerRef"
-          :src="currentSrc"
-          :autoplay="true"
-          :controls="true"
-          class="ocs-video"
-          @error="onPlayerError"
-        />
+        <!-- Dual-buffer: A and B stack in the same frame.
+             The "front" one is visible+active; the "back" one silently preloads. -->
+        <div class="ocs-player-wrap">
+          <HlsVideoPlayer
+            ref="playerA"
+            :src="srcA"
+            :autoplay="false"
+            :controls="activeSlot === 0"
+            :muted="activeSlot !== 0"
+            :class="activeSlot === 0 ? 'ocs-video-front' : 'ocs-video-back'"
+            @ended="onSegmentEnded"
+            @error="onPlayerError"
+          />
+          <HlsVideoPlayer
+            ref="playerB"
+            :src="srcB"
+            :autoplay="false"
+            :controls="activeSlot === 1"
+            :muted="activeSlot !== 1"
+            :class="activeSlot === 1 ? 'ocs-video-front' : 'ocs-video-back'"
+            @ended="onSegmentEnded"
+            @error="onPlayerError"
+          />
+        </div>
 
         <div class="ocs-now">
           <span>{{ currentLabel || $t('ocs.noSegmentSelected') }}</span>
@@ -219,7 +235,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { businessApi } from '@/api/businesses'
@@ -235,8 +251,15 @@ const { t } = useI18n()
 const route  = useRoute()
 const auth   = useAuthStore()
 
-const playerRef  = ref(null)   // HlsVideoPlayer component ref
-const currentSrc = ref(null)   // reactive src fed into <HlsVideoPlayer>
+// ── Dual-buffer player (Netflix-style seamless advance) ──────────────────────
+// Two HlsVideoPlayer instances stacked in the same frame.
+// While slot A is playing, slot B silently preloads the next segment.
+// On @ended we swap which slot is "front" and immediately play — no loader visible.
+const playerA    = ref(null)
+const playerB    = ref(null)
+const srcA       = ref(null)
+const srcB       = ref(null)
+const activeSlot = ref(0)       // 0 = A is front/playing, 1 = B is front/playing
 
 const businesses = ref([])
 const locations  = ref([])
@@ -349,6 +372,8 @@ function segStyle(seg) {
 }
 
 function setHelper(key, params = {}, error = false) {
+  // Guard: if params is passed as a boolean (legacy calls), treat it as the error flag
+  if (typeof params === 'boolean') { error = params; params = {} }
   helperData.key    = key
   helperData.params = params
   helperData.error  = error
@@ -405,7 +430,9 @@ function resetPlayer() {
   currentLabel.value = ''
   offsetLabel.value  = ''
   statusMsg.value    = ''
-  currentSrc.value   = null
+  srcA.value         = null
+  srcB.value         = null
+  activeSlot.value   = 0
   segComments.value  = []
   currentSegId.value = null
   newComment.value   = ''
@@ -413,7 +440,31 @@ function resetPlayer() {
 }
 
 function onPlayerError(msg) {
-  statusMsg.value = msg || 'Error al reproducir el video.'
+  statusMsg.value = msg || t('ocs.errorGeneric')
+}
+
+// ── Dual-buffer helpers ───────────────────────────────────────────────────────
+
+/** Start playback on a player component, seeking to `offset` seconds first.
+ *  Works whether the video is already buffered (preloaded) or just loading. */
+function startPlayback(playerComp, offset = 0) {
+  const video = playerComp?.videoEl?.value
+  if (!video) return
+
+  const doPlay = () => {
+    if (offset > 0) {
+      video.currentTime = Math.max(0, Math.min(offset, video.duration || offset))
+    }
+    video.play().catch(() => {})
+  }
+
+  // readyState >= 2 → HAVE_CURRENT_DATA → safe to seek & play
+  if (video.readyState >= 2) {
+    doPlay()
+  } else {
+    // Not buffered yet (fresh src) — play as soon as the browser has enough data
+    video.addEventListener('canplay', doPlay, { once: true })
+  }
 }
 
 // ── Cascade handlers ──────────────────────────────────────────────────────────
@@ -517,9 +568,9 @@ async function loadTimeline() {
     const resp = await ocsApi.timeline(sel.zoneId, blk.startIso, blk.endIso)
 
     if (!Array.isArray(resp.data)) {
-      const msg = resp.data?.error || t('ocs.errorGeneric')
-      statusMsg.value = msg
-      setHelper(msg, true)
+      const apiMsg = resp.data?.error || resp.data?.message
+      statusMsg.value = apiMsg || t('ocs.errorGeneric')
+      setHelper(apiMsg ? 'ocs.errorCamera' : 'ocs.errorGeneric', apiMsg ? { msg: apiMsg } : {}, true)
       return
     }
 
@@ -548,21 +599,53 @@ function playSegment(seg, offset, idx) {
   activeIdx.value    = idx
   currentLabel.value = `${fmtTime(seg.start)} – ${fmtTime(seg.end)}`
   offsetLabel.value  = offset > 0 ? `${Math.round(offset)}s` : ''
-  currentSrc.value   = seg.url
-  // Load comments for this segment
-  if (sel.zoneId && seg.start) loadSegmentComments(makeSegmentId(sel.zoneId, seg.start))
 
-  // Seek to offset once metadata is available (offset > 0 only)
-  if (offset > 0) {
-    const video = playerRef.value?.videoEl
-    if (video) {
-      const doSeek = () => {
-        video.currentTime = Math.max(0, Math.min(offset, video.duration || offset))
-        video.removeEventListener('loadedmetadata', doSeek)
-      }
-      video.addEventListener('loadedmetadata', doSeek, { once: true })
-    }
+  // Set active slot → selected segment; inactive slot → next segment (preload)
+  const nextSeg = segments.value[idx + 1]
+  if (activeSlot.value === 0) {
+    srcA.value = seg.url
+    srcB.value = nextSeg?.url ?? null
+  } else {
+    srcB.value = seg.url
+    srcA.value = nextSeg?.url ?? null
   }
+
+  // Play after watchers have propagated the new src to the component
+  nextTick(() => {
+    const ap = activeSlot.value === 0 ? playerA.value : playerB.value
+    startPlayback(ap, offset)
+  })
+
+  // Load comments
+  if (sel.zoneId && seg.start) loadSegmentComments(makeSegmentId(sel.zoneId, seg.start))
+}
+
+/** Called by @ended on whichever player just finished.
+ *  Flips the active slot (the preloaded one becomes visible) and plays it
+ *  immediately — no loader, no black frame. */
+function onSegmentEnded() {
+  const nextIdx = activeIdx.value + 1
+  if (nextIdx >= segments.value.length) return   // playlist finished
+
+  const nextSeg   = segments.value[nextIdx]
+  const afterNext = segments.value[nextIdx + 1]
+
+  // Toggle which slot is front; the back one was already preloading nextSeg
+  activeSlot.value   = 1 - activeSlot.value
+  activeIdx.value    = nextIdx
+  currentLabel.value = `${fmtTime(nextSeg.start)} – ${fmtTime(nextSeg.end)}`
+  offsetLabel.value  = ''
+
+  // Play the newly-front player (should be buffered → near-instant start)
+  const ap = activeSlot.value === 0 ? playerA.value : playerB.value
+  startPlayback(ap, 0)
+
+  // Preload the segment after next into the now-back slot
+  if (activeSlot.value === 0) srcB.value = afterNext?.url ?? null
+  else                         srcA.value = afterNext?.url ?? null
+
+  // Comments for the new segment
+  if (sel.zoneId && nextSeg.start) loadSegmentComments(makeSegmentId(sel.zoneId, nextSeg.start))
 }
 
 // ── Mount ─────────────────────────────────────────────────────────────────────
@@ -657,11 +740,39 @@ onMounted(async () => {
   overflow: hidden;
 }
 
-.ocs-video {
+/* Dual-buffer player wrapper ─────────────────────────────────────────── */
+.ocs-player-wrap {
+  position: relative;
   width: 100%;
-  display: block;
   aspect-ratio: 16 / 9;
   background: #090815;
+  overflow: hidden;
+}
+
+/* Both video elements fill the same frame */
+.ocs-video-front,
+.ocs-video-back {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: #090815;
+}
+
+/* Front = playing, fully visible */
+.ocs-video-front {
+  z-index: 2;
+  opacity: 1;
+  transition: opacity 0.25s ease;
+}
+
+/* Back = silently preloading, invisible */
+.ocs-video-back {
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
 }
 
 .ocs-now {
