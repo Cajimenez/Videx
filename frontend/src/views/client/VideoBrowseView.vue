@@ -135,7 +135,9 @@
 
         <div class="ocs-now">
           <span>{{ currentLabel || $t('ocs.noSegmentSelected') }}</span>
-          <span v-if="offsetLabel">{{ $t('ocs.offset') }}: {{ offsetLabel }}</span>
+          <span v-if="totalQueueDuration > 0" class="ocs-queue-timer">
+            {{ fmtDuration(cumulativeTime) }} / {{ fmtDuration(totalQueueDuration) }}
+          </span>
         </div>
 
         <div v-if="segments.length" class="ocs-timeline-wrap">
@@ -273,6 +275,43 @@ const activeSlot    = ref(0)        // 0 = A is front/playing, 1 = B is front/pl
 const playTriggerA  = ref(0)        // increment → HlsVideoPlayer plays A (post-flush)
 const playTriggerB  = ref(0)        // increment → HlsVideoPlayer plays B (post-flush)
 const isFullscreen  = ref(false)
+
+// ── Queue-level time tracking ─────────────────────────────────────────────────
+const currentSegmentTime = ref(0)   // live currentTime of the active segment (seconds)
+
+const totalQueueDuration = computed(() =>
+  segments.value.reduce((s, seg) => s + (seg.duration ?? 0), 0)
+)
+
+const completedDuration = computed(() => {
+  if (activeIdx.value <= 0) return 0
+  return segments.value
+    .slice(0, activeIdx.value)
+    .reduce((s, seg) => s + (seg.duration ?? 0), 0)
+})
+
+const cumulativeTime = computed(() => completedDuration.value + currentSegmentTime.value)
+
+/** Format seconds → M:SS or H:MM:SS */
+function fmtDuration(totalSec) {
+  const s = Math.floor(totalSec)
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = s % 60
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
+  return `${m}:${String(sec).padStart(2, '0')}`
+}
+
+let stopTimeTracker = null
+function startTimeTracker(activeComp) {
+  stopTimeTracker?.()
+  currentSegmentTime.value = 0
+  const v = vid(activeComp)
+  if (!v) return
+  const onTimeUpdate = () => { currentSegmentTime.value = v.currentTime || 0 }
+  v.addEventListener('timeupdate', onTimeUpdate)
+  stopTimeTracker = () => v.removeEventListener('timeupdate', onTimeUpdate)
+}
 
 function toggleFullscreen() {
   if (document.fullscreenElement) {
@@ -463,7 +502,9 @@ async function deleteSegmentComment(id) {
 }
 
 function resetPlayer() {
-  stopEndWatcher?.(); stopEndWatcher = null
+  stopEndWatcher?.();  stopEndWatcher  = null
+  stopTimeTracker?.(); stopTimeTracker = null
+  currentSegmentTime.value = 0
   segments.value     = []
   activeIdx.value    = -1
   currentLabel.value = ''
@@ -697,6 +738,7 @@ function playSegment(seg, offset, idx) {
     silencePlayer(pp)          // preload slot must never bleed audio
     startPlayback(ap, offset)  // start active slot
     startEndWatcher(ap, pp)    // arm end-proximity watcher
+    startTimeTracker(ap)       // track cumulative queue time
   })
 
   // Load comments
@@ -743,6 +785,7 @@ function onSegmentEnded() {
   const pp = newSlot === 0 ? playerB.value : playerA.value
   silencePlayer(pp)            // silence back player immediately
   startEndWatcher(ap, pp)
+  startTimeTracker(ap)         // re-arm on the new active player
 
   if (sel.zoneId && nextSeg.start) loadSegmentComments(makeSegmentId(sel.zoneId, nextSeg.start))
 }
@@ -753,6 +796,8 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', onFullscreenChange)
+  stopEndWatcher?.()
+  stopTimeTracker?.()
 })
 
 onMounted(async () => {
@@ -916,11 +961,21 @@ onMounted(async () => {
 .ocs-now {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 12px;
   padding: 10px 14px;
   color: var(--muted, #827c96);
   font-size: 12px;
   border-top: 1px solid var(--border, #2d2a43);
+}
+
+.ocs-queue-timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: 13px;
+  color: #fff;
+  letter-spacing: .3px;
+  white-space: nowrap;
 }
 
 .ocs-timeline-wrap { padding: 12px 14px 14px; border-top: 1px solid var(--border, #2d2a43); }
