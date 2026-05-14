@@ -248,9 +248,12 @@ const blockAvail = ref({})
 const activeIdx   = ref(-1)
 const currentLabel = ref('')
 const offsetLabel  = ref('')
-const helperMsg    = ref('')
 const statusMsg    = ref('')
-const isError      = ref(false)
+
+// ── Reactive helper message (re-evaluates on locale change) ───────────────────
+const helperData = reactive({ key: '', params: {}, error: false })
+const helperMsg  = computed(() => helperData.key ? t(helperData.key, helperData.params) : '')
+const isError    = computed(() => helperData.error)
 
 // ── Comments ──────────────────────────────────────────────────────────────────
 const segComments      = ref([])
@@ -345,9 +348,10 @@ function segStyle(seg) {
   }
 }
 
-function setHelper(msg, error = false) {
-  helperMsg.value = msg
-  isError.value   = error
+function setHelper(key, params = {}, error = false) {
+  helperData.key    = key
+  helperData.params = params
+  helperData.error  = error
 }
 
 /** Deterministic UUID from zoneId + segment start — no backend changes needed */
@@ -417,8 +421,8 @@ async function onBusinessChange() {
   Object.assign(sel, { locationId: '', zoneId: '', dateFrom: '', dateTo: '', block: '' })
   locations.value = []; zones.value = []; timeBlocks.value = []; blockAvail.value = {}; daySegs.value = []
   resetPlayer()
-  if (!sel.businessId) { setHelper(t('ocs.selectBusiness')); return }
-  setHelper(t('ocs.selectLocation'))
+  if (!sel.businessId) { setHelper('ocs.selectBusiness'); return }
+  setHelper('ocs.selectLocation')
   loading.locations = true
   try { const { data } = await locationApi.getByBusiness(sel.businessId); locations.value = data }
   finally { loading.locations = false }
@@ -428,13 +432,13 @@ async function onLocationChange() {
   Object.assign(sel, { zoneId: '', dateFrom: '', dateTo: '', block: '' })
   zones.value = []; timeBlocks.value = []; blockAvail.value = {}; daySegs.value = []
   resetPlayer()
-  if (!sel.locationId) { setHelper(t('ocs.selectLocation')); return }
-  setHelper(t('ocs.selectCamera'))
+  if (!sel.locationId) { setHelper('ocs.selectLocation'); return }
+  setHelper('ocs.selectCamera')
   loading.zones = true
   try {
     const { data } = await zoneApi.getByLocation(sel.locationId)
     zones.value = data
-    if (!data.some(z => z.cameraSlug)) setHelper(t('ocs.noCameraZones'))
+    if (!data.some(z => z.cameraSlug)) setHelper('ocs.noCameraZones')
   } finally { loading.zones = false }
 }
 
@@ -442,7 +446,7 @@ function onZoneChange() {
   Object.assign(sel, { dateFrom: '', dateTo: '', block: '' })
   timeBlocks.value = []; blockAvail.value = {}; daySegs.value = []
   resetPlayer()
-  setHelper(sel.zoneId ? t('ocs.selectDate') : t('ocs.selectCamera'))
+  setHelper(sel.zoneId ? 'ocs.selectDate' : 'ocs.selectCamera')
 }
 
 async function onDateChange() {
@@ -456,7 +460,7 @@ async function onDateChange() {
   }
   if (!sel.zoneId || !sel.dateFrom || !sel.dateTo) return
 
-  setHelper(t('ocs.loadingAvailability'))
+  setHelper('ocs.loadingAvailability')
   loading.dayAvailability = true
   try {
     const from = `${sel.dateFrom}T00:00:00Z`
@@ -466,13 +470,13 @@ async function onDateChange() {
     // Detect API-level errors (non-array body = auth error or server error)
     if (!Array.isArray(resp.data)) {
       const msg = resp.data?.error || resp.data?.message || t('ocs.errorGeneric')
-      setHelper(t('ocs.errorCamera', { msg }), true)
+      setHelper('ocs.errorCamera', { msg }, true)
       return
     }
 
     daySegs.value = resp.data
     if (!daySegs.value.length) {
-      setHelper(t('ocs.noRecordingsDate'))
+      setHelper('ocs.noRecordingsDate')
       return
     }
 
@@ -482,15 +486,15 @@ async function onDateChange() {
 
     const withVideo = Object.values(blockAvail.value).filter(b => b.count > 0).length
     const totalMin  = Math.round(Object.values(blockAvail.value).reduce((s, b) => s + b.seconds, 0) / 60)
-    setHelper(withVideo
-      ? `${t('ocs.selectBlock')} — ${t('ocs.availabilityMsg', { count: withVideo, minutes: totalMin })}`
-      : t('ocs.noRecordingsDate')
+    setHelper(
+      withVideo ? 'ocs.selectBlockAvailable' : 'ocs.noRecordingsDate',
+      withVideo ? { count: withVideo, minutes: totalMin } : {}
     )
   } catch (err) {
     const status = err?.response?.status
-    if (status === 401) setHelper(t('ocs.errorApiKey401'), true)
-    else if (status === 404) setHelper(t('ocs.errorZoneNotFound'), true)
-    else setHelper(t('ocs.errorConnect', { code: err?.message ?? status ?? t('ocs.unknown') }), true)
+    if (status === 401) setHelper('ocs.errorApiKey401', {}, true)
+    else if (status === 404) setHelper('ocs.errorZoneNotFound', {}, true)
+    else setHelper('ocs.errorConnect', { code: err?.message ?? status ?? t('ocs.unknown') }, true)
   } finally {
     loading.dayAvailability = false
   }
@@ -563,7 +567,7 @@ function playSegment(seg, offset, idx) {
 
 // ── Mount ─────────────────────────────────────────────────────────────────────
 onMounted(async () => {
-  setHelper(t('ocs.selectBusiness'))
+  setHelper('ocs.selectBusiness')
   loading.businesses = true
   try {
     const { data } = await businessApi.getAll()

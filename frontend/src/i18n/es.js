@@ -324,6 +324,7 @@ export default {
     selectCamera: 'Ahora selecciona la cámara o zona.',
     selectDate: 'Ahora selecciona la fecha.',
     selectBlock: 'Ahora selecciona el horario disponible.',
+    selectBlockAvailable: 'Selecciona un horario — {count} bloques disponibles, {minutes} min.',
     noRecordingsDate: 'No hay grabaciones para esta fecha. Prueba otro día.',
     loadingAvailability: 'Buscando grabaciones para la fecha seleccionada...',
     recordingsFound: '{count} segmento(s) encontrados entre {from} y {to}.',

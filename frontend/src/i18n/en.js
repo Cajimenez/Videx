@@ -324,6 +324,7 @@ export default {
     selectCamera: 'Now select the camera or zone.',
     selectDate: 'Now select the date.',
     selectBlock: 'Now select an available time block.',
+    selectBlockAvailable: 'Select a time block — {count} blocks available, {minutes} min.',
     noRecordingsDate: 'No recordings for this date. Try another day.',
     loadingAvailability: 'Loading availability for selected date...',
     recordingsFound: '{count} segment(s) found between {from} and {to}.',
