@@ -106,6 +106,7 @@
             ref="playerA"
             :src="srcA"
             :autoplay="false"
+            :play-trigger="playTriggerA"
             :controls="activeSlot === 0"
             :class="activeSlot === 0 ? 'ocs-video-front' : 'ocs-video-back'"
             @ended="onSegmentEnded"
@@ -115,6 +116,7 @@
             ref="playerB"
             :src="srcB"
             :autoplay="false"
+            :play-trigger="playTriggerB"
             :controls="activeSlot === 1"
             :class="activeSlot === 1 ? 'ocs-video-front' : 'ocs-video-back'"
             @ended="onSegmentEnded"
@@ -253,11 +255,13 @@ const auth   = useAuthStore()
 // Two HlsVideoPlayer instances stacked in the same frame.
 // While slot A is playing, slot B silently preloads the next segment.
 // On @ended we swap which slot is "front" and immediately play — no loader visible.
-const playerA    = ref(null)
-const playerB    = ref(null)
-const srcA       = ref(null)
-const srcB       = ref(null)
-const activeSlot = ref(0)       // 0 = A is front/playing, 1 = B is front/playing
+const playerA       = ref(null)
+const playerB       = ref(null)
+const srcA          = ref(null)
+const srcB          = ref(null)
+const activeSlot    = ref(0)        // 0 = A is front/playing, 1 = B is front/playing
+const playTriggerA  = ref(0)        // increment → HlsVideoPlayer plays A (post-flush)
+const playTriggerB  = ref(0)        // increment → HlsVideoPlayer plays B (post-flush)
 
 const businesses = ref([])
 const locations  = ref([])
@@ -432,6 +436,8 @@ function resetPlayer() {
   srcA.value         = null
   srcB.value         = null
   activeSlot.value   = 0
+  playTriggerA.value = 0
+  playTriggerB.value = 0
   segComments.value  = []
   currentSegId.value = null
   newComment.value   = ''
@@ -662,15 +668,16 @@ function playSegment(seg, offset, idx) {
 }
 
 /** Called by @ended on whichever player just finished.
- *  Flips the active slot so the pre-buffered back player becomes visible,
- *  then plays it immediately — no loader, no black frame, no audio gap.
  *
- *  WHY async + await nextTick:
- *  Calling play() before Vue flushes reactive changes races against Vue's
- *  microtask flush.  Vue may re-patch the video element (controls, class,
- *  src) mid-play(), causing an AbortError.  By awaiting nextTick we let
- *  Vue finish all DOM work first, then start playback on a stable element. */
-async function onSegmentEnded() {
+ *  HOW PLAYBACK IS TRIGGERED:
+ *  We do NOT call play() here directly — that has always raced Vue's reactive
+ *  flush and caused AbortErrors that silently left the video paused.
+ *
+ *  Instead we increment playTriggerA or playTriggerB.  HlsVideoPlayer watches
+ *  that prop with { flush: 'post' }, which means the callback runs only AFTER
+ *  Vue has finished patching every DOM attribute for this render cycle.
+ *  play() called there never races anything. */
+function onSegmentEnded() {
   const nextIdx = activeIdx.value + 1
   if (nextIdx >= segments.value.length) return   // playlist finished
 
@@ -678,33 +685,29 @@ async function onSegmentEnded() {
   const afterNext = segments.value[nextIdx + 1]
   const newSlot   = 1 - activeSlot.value
 
-  // ── Step 1: silence the old player immediately (raw DOM, no Vue flush) ──
+  // Silence the player that just ended (direct DOM, instant)
   silencePlayer(activeSlot.value === 0 ? playerA.value : playerB.value)
 
-  // ── Step 2: flip all Vue-reactive state in one batch ────────────────────
+  // Flip all reactive state in one batch so Vue flushes everything together
   activeSlot.value   = newSlot
   activeIdx.value    = nextIdx
   currentLabel.value = `${fmtTime(nextSeg.start)} – ${fmtTime(nextSeg.end)}`
   offsetLabel.value  = ''
 
-  // Feed the now-idle slot the segment after next (starts buffering)
+  // Feed the now-idle slot the segment after next so it starts buffering
   if (newSlot === 0) srcB.value = afterNext?.url ?? null
   else               srcA.value = afterNext?.url ?? null
 
-  // ── Step 3: wait for Vue to finish patching the DOM ─────────────────────
-  // After this await every :controls/:class/:src binding is settled.
-  // play() called below will never race a pending Vue patch.
-  await nextTick()
+  // Incrementing the trigger for the new active slot schedules a post-flush
+  // play() call inside HlsVideoPlayer — guaranteed to run after the DOM settles
+  if (newSlot === 0) playTriggerA.value++
+  else               playTriggerB.value++
 
-  // ── Step 4: play the new front player, silence the new back player ───────
   const ap = newSlot === 0 ? playerA.value : playerB.value
   const pp = newSlot === 0 ? playerB.value : playerA.value
-
-  silencePlayer(pp)   // back player must never bleed audio
-  startPlayback(ap, 0)
+  silencePlayer(pp)            // silence back player immediately
   startEndWatcher(ap, pp)
 
-  // Comments for the new segment
   if (sel.zoneId && nextSeg.start) loadSegmentComments(makeSegmentId(sel.zoneId, nextSeg.start))
 }
 

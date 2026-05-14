@@ -20,18 +20,20 @@
  * --------------
  * Wraps <video> with HLS.js support.
  *
- * - If src ends in .m3u8  → use HLS.js (or native HLS on Safari)
- * - Otherwise              → set src directly on the <video> element
- *
  * Props:
- *   src      {String}  — stream URL (.m3u8 or direct video)
- *   autoplay {Boolean} — autoplay (default true)
- *   controls {Boolean} — show controls (default true)
- *   class    {String}  — CSS classes forwarded to <video>
- *   style    {String}  — inline styles forwarded to <video>
+ *   src         {String}  — stream URL (.m3u8 or direct video)
+ *   autoplay    {Boolean} — autoplay on initial load (default false)
+ *   controls    {Boolean} — show native controls (default true)
+ *   playTrigger {Number}  — increment to trigger play from outside.
+ *                           The watcher uses flush:'post' so it fires
+ *                           AFTER Vue finishes all DOM updates — safe
+ *                           to call play() here with no reactive races.
+ *   class       {String}  — CSS classes forwarded to <video>
+ *   style       {String}  — inline styles forwarded to <video>
  *
  * Emits:
  *   error(message) — fired on any playback / HLS error
+ *   ended          — fired when the video reaches the end
  */
 
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
@@ -47,12 +49,12 @@ async function getHls() {
 }
 
 const props = defineProps({
-  src:      { type: String,  default: null },
-  autoplay: { type: Boolean, default: false },
-  controls: { type: Boolean, default: true },
-  muted:    { type: Boolean, default: false },
-  class:    { type: String,  default: '' },
-  style:    { type: [String, Object], default: '' },
+  src:         { type: String,  default: null },
+  autoplay:    { type: Boolean, default: false },
+  controls:    { type: Boolean, default: true },
+  playTrigger: { type: Number,  default: 0 },   // increment to trigger play
+  class:       { type: String,  default: '' },
+  style:       { type: [String, Object], default: '' },
 })
 
 const emit = defineEmits(['error', 'ended'])
@@ -64,7 +66,6 @@ let hls = null
 
 function isHls(url) {
   if (!url) return false
-  // strip query string before checking extension
   return url.split('?')[0].toLowerCase().endsWith('.m3u8')
 }
 
@@ -90,11 +91,10 @@ async function attachSrc(url) {
     const Hls = await getHls()
 
     if (Hls.isSupported()) {
-      // Use HLS.js (Chrome, Firefox, Edge, etc.)
       hls = new Hls({
-        enableWorker: true,
-        startPosition: 0,      // always start from the beginning for VOD segments
-        maxBufferLength: 60,   // buffer up to 60 s ahead — ensures preload is ready
+        enableWorker:   true,
+        startPosition:  0,    // always start from the beginning for VOD segments
+        maxBufferLength: 60,  // buffer up to 60 s ahead
       })
       hls.loadSource(url)
       hls.attachMedia(video)
@@ -137,6 +137,39 @@ async function attachSrc(url) {
   }
 }
 
+// ── playTrigger — the reliable way to start playback from the parent ─────────
+//
+// flush: 'post' means this watcher runs AFTER Vue has finished updating the
+// DOM for this render cycle.  Calling play() here is safe: no pending Vue
+// patch can interrupt the play() Promise or reset video attributes.
+//
+// Muted-first strategy: Chrome always allows muted autoplay regardless of
+// user-gesture policy.  We unmute inside .then() once playback is confirmed.
+watch(() => props.playTrigger, (val) => {
+  if (!val) return          // skip the initial 0
+  const v = videoEl.value
+  if (!v) return
+
+  v.muted  = true
+  v.volume = 0
+  v.play()
+    .then(() => {
+      v.muted  = false
+      v.volume = 1
+    })
+    .catch((err) => {
+      // AbortError can still happen in rare timing cases — retry after one frame
+      if (err?.name === 'AbortError') {
+        requestAnimationFrame(() => {
+          v.muted = true
+          v.play()
+            .then(() => { v.muted = false; v.volume = 1 })
+            .catch(() => {})
+        })
+      }
+    })
+}, { flush: 'post' })
+
 // ── lifecycle ────────────────────────────────────────────────────────────────
 
 onMounted(() => {
@@ -151,15 +184,13 @@ onBeforeUnmount(() => {
   destroyHls()
 })
 
-// ── expose internal video element so parents can seek ────────────────────────
+// ── expose internal video element so parents can seek / silence ──────────────
 defineExpose({ videoEl })
 
 // ── error from native <video> tag ────────────────────────────────────────────
 
 function onNativeError() {
   const code = videoEl.value?.error?.code
-  // MEDIA_ERR_SRC_NOT_SUPPORTED (4) or MEDIA_ERR_DECODE (3) usually mean
-  // the codec is unsupported in this browser.
   if (code === 3 || code === 4) {
     emit('error', 'This video cannot be played in your browser (unsupported format). It may still be loading — please wait a moment and try again.')
   } else {
