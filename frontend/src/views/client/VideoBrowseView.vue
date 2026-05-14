@@ -170,6 +170,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { businessApi } from '@/api/businesses'
 import { locationApi } from '@/api/locations'
 import { zoneApi }     from '@/api/zones'
@@ -177,6 +178,7 @@ import { ocsApi }      from '@/api/ocs'
 import HlsVideoPlayer  from '@/components/video/HlsVideoPlayer.vue'
 
 const { t } = useI18n()
+const route  = useRoute()
 
 const playerRef  = ref(null)   // HlsVideoPlayer component ref
 const currentSrc = ref(null)   // reactive src fed into <HlsVideoPlayer>
@@ -454,6 +456,13 @@ onMounted(async () => {
     businesses.value = Array.isArray(data) ? data : (data.items ?? [])
   } finally {
     loading.businesses = false
+  }
+
+  // Pre-select business when arriving from the Businesses page
+  const preselect = route.query.businessId
+  if (preselect && businesses.value.some(b => b.id === preselect)) {
+    sel.businessId = preselect
+    await onBusinessChange()
   }
 })
 </script>

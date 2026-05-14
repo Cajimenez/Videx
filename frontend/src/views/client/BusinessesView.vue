@@ -25,7 +25,7 @@
     </div>
     <div v-else class="row g-4">
       <div class="col-md-4 col-lg-3" v-for="biz in businesses" :key="biz.id">
-        <RouterLink :to="`/businesses/${biz.id}`" class="text-decoration-none">
+        <RouterLink :to="{ name: 'videos', query: { businessId: biz.id } }" class="text-decoration-none">
           <div class="videx-card p-4 h-100 text-center">
             <div class="biz-logo-circle mb-3 mx-auto">
               <img v-if="biz.logoUrl" :src="getMediaUrl(biz.logoUrl)" alt="logo"
