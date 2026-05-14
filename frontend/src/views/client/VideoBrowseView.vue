@@ -453,8 +453,9 @@ function silencePlayer(playerComp) {
   if (v) { v.muted = true; v.volume = 0 }
 }
 
-/** Un-mute and play. If the player is already running (pre-started by the end
- *  watcher), just seek to `offset` and let it keep going — zero gap guaranteed. */
+/** Un-mute and play. Always calls play() — even if the video was already
+ *  running from the end-proximity watcher — because seeking to `offset`
+ *  can momentarily pause the decoder and we must re-arm playback. */
 function startPlayback(playerComp, offset = 0) {
   const v = vid(playerComp)
   if (!v) return
@@ -463,17 +464,15 @@ function startPlayback(playerComp, offset = 0) {
   v.muted  = false
   v.volume = 1
 
-  if (!v.paused) {
-    // Already running (pre-started silently) — seek to start, done
-    v.currentTime = offset
-    return
-  }
+  // Always seek to the requested position (0 for auto-advance).
+  // For an in-buffer seek this is instant; calling play() right after
+  // covers any momentary pause the seek may cause.
+  v.currentTime = offset
 
-  if (offset > 0 && v.readyState >= 1)
-    v.currentTime = offset
-
-  // Call play() directly — faster than waiting for 'canplay' (readyState >= 3).
-  // Browser starts as soon as it has the current frame (readyState >= 2).
+  // Always call play() — handles:
+  //   • pre-started (already playing) → effective no-op
+  //   • paused by seek               → resumes immediately
+  //   • still buffering               → browser starts when data arrives
   v.play().catch(() => {})
 }
 
