@@ -423,6 +423,7 @@ async function deleteSegmentComment(id) {
 }
 
 function resetPlayer() {
+  stopEndWatcher?.(); stopEndWatcher = null
   segments.value     = []
   activeIdx.value    = -1
   currentLabel.value = ''
@@ -452,29 +453,54 @@ function silencePlayer(playerComp) {
   if (v) { v.muted = true; v.volume = 0 }
 }
 
-/** Start playback on a player, bypassing Vue reactivity so there is zero
- *  audio/visual gap.  Handles both pre-buffered (instant) and loading states. */
+/** Un-mute and play. If the player is already running (pre-started by the end
+ *  watcher), just seek to `offset` and let it keep going — zero gap guaranteed. */
 function startPlayback(playerComp, offset = 0) {
   const v = vid(playerComp)
   if (!v) return
 
-  // Un-mute directly on the DOM element — Vue hasn't flushed yet at this point
+  // Bypass Vue's batched flush — set audio state on the raw element right now
   v.muted  = false
   v.volume = 1
 
-  const doPlay = () => {
-    if (offset > 0)
-      v.currentTime = Math.max(0, Math.min(offset, v.duration || offset))
-    v.play().catch(() => {})
+  if (!v.paused) {
+    // Already running (pre-started silently) — seek to start, done
+    v.currentTime = offset
+    return
   }
 
-  // readyState >= 2 → HAVE_CURRENT_DATA → safe to play immediately
-  if (v.readyState >= 2) {
-    doPlay()
-  } else {
-    // Not buffered yet — play the moment the browser has enough data
-    v.addEventListener('canplay', doPlay, { once: true })
+  if (offset > 0 && v.readyState >= 1)
+    v.currentTime = offset
+
+  // Call play() directly — faster than waiting for 'canplay' (readyState >= 3).
+  // Browser starts as soon as it has the current frame (readyState >= 2).
+  v.play().catch(() => {})
+}
+
+// ── End-proximity watcher ─────────────────────────────────────────────────────
+// While segment N plays we watch its timeupdate. When < 3 s remain we silently
+// pre-start the back player so it is already running when @ended fires.
+// On swap we just unmute it — truly zero-gap.
+let stopEndWatcher = null
+
+function startEndWatcher(activeComp, preloadComp) {
+  stopEndWatcher?.()
+  const v = vid(activeComp)
+  if (!v) return
+
+  let preStarted = false
+  function check() {
+    if (preStarted) return
+    const rem = v.duration - v.currentTime
+    if (Number.isFinite(rem) && rem > 0 && rem < 3) {
+      preStarted = true
+      const pv = vid(preloadComp)
+      if (pv) { pv.muted = true; pv.volume = 0; pv.play().catch(() => {}) }
+    }
   }
+
+  v.addEventListener('timeupdate', check)
+  stopEndWatcher = () => v.removeEventListener('timeupdate', check)
 }
 
 // ── Cascade handlers ──────────────────────────────────────────────────────────
@@ -620,16 +646,13 @@ function playSegment(seg, offset, idx) {
     srcA.value = nextSeg?.url ?? null
   }
 
-  // Pre-silence the preload player so its audio never bleeds through
-  nextTick(() => {
-    const preloadComp = activeSlot.value === 0 ? playerB.value : playerA.value
-    silencePlayer(preloadComp)
-  })
-
-  // Play after watchers have propagated the new src to the component
+  // After Vue propagates the new srcs: play active, silence preload, arm watcher
   nextTick(() => {
     const ap = activeSlot.value === 0 ? playerA.value : playerB.value
-    startPlayback(ap, offset)
+    const pp = activeSlot.value === 0 ? playerB.value : playerA.value
+    silencePlayer(pp)          // preload slot must never bleed audio
+    startPlayback(ap, offset)  // start active slot
+    startEndWatcher(ap, pp)    // arm end-proximity watcher
   })
 
   // Load comments
@@ -661,8 +684,8 @@ function onSegmentEnded() {
   currentLabel.value = `${fmtTime(nextSeg.start)} – ${fmtTime(nextSeg.end)}`
   offsetLabel.value  = ''
 
-  // Feed the now-idle slot the segment after next so it preloads while we watch.
-  // Silence it immediately so its audio never bleeds through.
+  // Feed the now-idle slot the segment after next so it starts buffering.
+  // Silence it immediately so it never bleeds audio.
   if (newSlot === 0) {
     srcB.value = afterNext?.url ?? null
     nextTick(() => silencePlayer(playerB.value))
@@ -670,6 +693,11 @@ function onSegmentEnded() {
     srcA.value = afterNext?.url ?? null
     nextTick(() => silencePlayer(playerA.value))
   }
+
+  // Arm the end-proximity watcher for the segment that just became active
+  const ap = newSlot === 0 ? playerA.value : playerB.value
+  const pp = newSlot === 0 ? playerB.value : playerA.value
+  startEndWatcher(ap, pp)
 
   // Comments for the new segment
   if (sel.zoneId && nextSeg.start) loadSegmentComments(makeSegmentId(sel.zoneId, nextSeg.start))

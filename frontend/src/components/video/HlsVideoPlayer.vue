@@ -94,8 +94,8 @@ async function attachSrc(url) {
       // Use HLS.js (Chrome, Firefox, Edge, etc.)
       hls = new Hls({
         enableWorker: true,
-        lowLatencyMode: true,
-        startPosition: -1,
+        startPosition: 0,      // always start from the beginning for VOD segments
+        maxBufferLength: 60,   // buffer up to 60 s ahead — ensures preload is ready
       })
       hls.loadSource(url)
       hls.attachMedia(video)
