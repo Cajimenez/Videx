@@ -152,6 +152,9 @@ onBeforeUnmount(() => {
   destroyHls()
 })
 
+// ── expose internal video element so parents can seek ────────────────────────
+defineExpose({ videoEl })
+
 // ── error from native <video> tag ────────────────────────────────────────────
 
 function onNativeError() {

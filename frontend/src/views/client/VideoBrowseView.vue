@@ -99,7 +99,14 @@
 
       <!-- Player -->
       <div class="ocs-player-panel">
-        <video ref="videoEl" class="ocs-video" controls playsinline></video>
+        <HlsVideoPlayer
+          ref="playerRef"
+          :src="currentSrc"
+          :autoplay="true"
+          :controls="true"
+          class="ocs-video"
+          @error="onPlayerError"
+        />
 
         <div class="ocs-now">
           <span>{{ currentLabel || $t('ocs.noSegmentSelected') }}</span>
@@ -167,10 +174,12 @@ import { businessApi } from '@/api/businesses'
 import { locationApi } from '@/api/locations'
 import { zoneApi }     from '@/api/zones'
 import { ocsApi }      from '@/api/ocs'
+import HlsVideoPlayer  from '@/components/video/HlsVideoPlayer.vue'
 
 const { t } = useI18n()
 
-const videoEl = ref(null)
+const playerRef  = ref(null)   // HlsVideoPlayer component ref
+const currentSrc = ref(null)   // reactive src fed into <HlsVideoPlayer>
 
 const businesses = ref([])
 const locations  = ref([])
@@ -277,12 +286,16 @@ function setHelper(msg, error = false) {
 }
 
 function resetPlayer() {
-  segments.value = []
-  activeIdx.value = -1
+  segments.value     = []
+  activeIdx.value    = -1
   currentLabel.value = ''
   offsetLabel.value  = ''
   statusMsg.value    = ''
-  if (videoEl.value) videoEl.value.removeAttribute('src')
+  currentSrc.value   = null
+}
+
+function onPlayerError(msg) {
+  statusMsg.value = msg || 'Error al reproducir el video.'
 }
 
 // ── Cascade handlers ──────────────────────────────────────────────────────────
@@ -414,14 +427,21 @@ async function loadTimeline() {
 }
 
 function playSegment(seg, offset, idx) {
-  if (!videoEl.value) return
   activeIdx.value    = idx
   currentLabel.value = `${fmtTime(seg.start)} – ${fmtTime(seg.end)}`
-  offsetLabel.value  = `${Math.round(offset)}s`
-  videoEl.value.src  = seg.url
-  videoEl.value.onloadedmetadata = () => {
-    videoEl.value.currentTime = Math.max(0, Math.min(offset, videoEl.value.duration || offset))
-    videoEl.value.play().catch(() => {})
+  offsetLabel.value  = offset > 0 ? `${Math.round(offset)}s` : ''
+  currentSrc.value   = seg.url
+
+  // Seek to offset once metadata is available (offset > 0 only)
+  if (offset > 0) {
+    const video = playerRef.value?.videoEl
+    if (video) {
+      const doSeek = () => {
+        video.currentTime = Math.max(0, Math.min(offset, video.duration || offset))
+        video.removeEventListener('loadedmetadata', doSeek)
+      }
+      video.addEventListener('loadedmetadata', doSeek, { once: true })
+    }
   }
 }
 
