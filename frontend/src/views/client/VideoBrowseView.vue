@@ -382,7 +382,7 @@ async function postSegmentComment() {
     segComments.value.unshift(data)
     newComment.value = ''
   } catch (e) {
-    commentError.value = e.response?.data?.error || 'Failed to post comment.'
+    commentError.value = e.response?.data?.error || t('comment.failedToPost')
   } finally {
     postingComment.value = false
   }
@@ -465,8 +465,8 @@ async function onDateChange() {
 
     // Detect API-level errors (non-array body = auth error or server error)
     if (!Array.isArray(resp.data)) {
-      const msg = resp.data?.error || resp.data?.message || 'Error connecting to camera API.'
-      setHelper(`Error de cámara: ${msg}`, true)
+      const msg = resp.data?.error || resp.data?.message || t('ocs.errorGeneric')
+      setHelper(t('ocs.errorCamera', { msg }), true)
       return
     }
 
@@ -483,14 +483,14 @@ async function onDateChange() {
     const withVideo = Object.values(blockAvail.value).filter(b => b.count > 0).length
     const totalMin  = Math.round(Object.values(blockAvail.value).reduce((s, b) => s + b.seconds, 0) / 60)
     setHelper(withVideo
-      ? `${t('ocs.selectBlock')} — ${withVideo} bloques disponibles, ${totalMin} min.`
+      ? `${t('ocs.selectBlock')} — ${t('ocs.availabilityMsg', { count: withVideo, minutes: totalMin })}`
       : t('ocs.noRecordingsDate')
     )
   } catch (err) {
     const status = err?.response?.status
-    if (status === 401) setHelper('Error 401: API key de cámara no configurada en el servidor.', true)
-    else if (status === 404) setHelper('Zona no encontrada o sin cámara configurada.', true)
-    else setHelper(`Error al conectar con la API de cámara. (${err?.message ?? status ?? 'desconocido'})`, true)
+    if (status === 401) setHelper(t('ocs.errorApiKey401'), true)
+    else if (status === 404) setHelper(t('ocs.errorZoneNotFound'), true)
+    else setHelper(t('ocs.errorConnect', { code: err?.message ?? status ?? t('ocs.unknown') }), true)
   } finally {
     loading.dayAvailability = false
   }
@@ -513,7 +513,7 @@ async function loadTimeline() {
     const resp = await ocsApi.timeline(sel.zoneId, blk.startIso, blk.endIso)
 
     if (!Array.isArray(resp.data)) {
-      const msg = resp.data?.error || 'Error de cámara.'
+      const msg = resp.data?.error || t('ocs.errorGeneric')
       statusMsg.value = msg
       setHelper(msg, true)
       return
@@ -533,8 +533,8 @@ async function loadTimeline() {
   } catch (err) {
     const status = err?.response?.status
     statusMsg.value = status === 401
-      ? 'Error 401: API key no configurada.'
-      : `Error: ${err?.message ?? status ?? 'desconocido'}`
+      ? t('ocs.errorApiKeyShort')
+      : t('ocs.errorCode', { code: err?.message ?? status ?? t('ocs.unknown') })
   } finally {
     loading.timeline = false
   }
