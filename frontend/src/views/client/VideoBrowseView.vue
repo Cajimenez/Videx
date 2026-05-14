@@ -663,8 +663,14 @@ function playSegment(seg, offset, idx) {
 
 /** Called by @ended on whichever player just finished.
  *  Flips the active slot so the pre-buffered back player becomes visible,
- *  then plays it immediately — no loader, no black frame, no audio gap. */
-function onSegmentEnded() {
+ *  then plays it immediately — no loader, no black frame, no audio gap.
+ *
+ *  WHY async + await nextTick:
+ *  Calling play() before Vue flushes reactive changes races against Vue's
+ *  microtask flush.  Vue may re-patch the video element (controls, class,
+ *  src) mid-play(), causing an AbortError.  By awaiting nextTick we let
+ *  Vue finish all DOM work first, then start playback on a stable element. */
+async function onSegmentEnded() {
   const nextIdx = activeIdx.value + 1
   if (nextIdx >= segments.value.length) return   // playlist finished
 
@@ -672,33 +678,30 @@ function onSegmentEnded() {
   const afterNext = segments.value[nextIdx + 1]
   const newSlot   = 1 - activeSlot.value
 
-  // ── Step 1: act on native video elements NOW, before Vue's reactive flush ──
-  // Silence the player that just ended
+  // ── Step 1: silence the old player immediately (raw DOM, no Vue flush) ──
   silencePlayer(activeSlot.value === 0 ? playerA.value : playerB.value)
 
-  // Start the preloaded player immediately (it has already been buffering)
-  const nextPlayer = newSlot === 0 ? playerA.value : playerB.value
-  startPlayback(nextPlayer, 0)
-
-  // ── Step 2: update Vue state (triggers CSS class swap, label, etc.) ────────
+  // ── Step 2: flip all Vue-reactive state in one batch ────────────────────
   activeSlot.value   = newSlot
   activeIdx.value    = nextIdx
   currentLabel.value = `${fmtTime(nextSeg.start)} – ${fmtTime(nextSeg.end)}`
   offsetLabel.value  = ''
 
-  // Feed the now-idle slot the segment after next so it starts buffering.
-  // Silence it immediately so it never bleeds audio.
-  if (newSlot === 0) {
-    srcB.value = afterNext?.url ?? null
-    nextTick(() => silencePlayer(playerB.value))
-  } else {
-    srcA.value = afterNext?.url ?? null
-    nextTick(() => silencePlayer(playerA.value))
-  }
+  // Feed the now-idle slot the segment after next (starts buffering)
+  if (newSlot === 0) srcB.value = afterNext?.url ?? null
+  else               srcA.value = afterNext?.url ?? null
 
-  // Arm the end-proximity watcher for the segment that just became active
+  // ── Step 3: wait for Vue to finish patching the DOM ─────────────────────
+  // After this await every :controls/:class/:src binding is settled.
+  // play() called below will never race a pending Vue patch.
+  await nextTick()
+
+  // ── Step 4: play the new front player, silence the new back player ───────
   const ap = newSlot === 0 ? playerA.value : playerB.value
   const pp = newSlot === 0 ? playerB.value : playerA.value
+
+  silencePlayer(pp)   // back player must never bleed audio
+  startPlayback(ap, 0)
   startEndWatcher(ap, pp)
 
   // Comments for the new segment
