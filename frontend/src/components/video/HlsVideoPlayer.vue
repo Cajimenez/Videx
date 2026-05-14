@@ -4,7 +4,6 @@
     v-bind="$attrs"
     :controls="props.controls"
     :autoplay="props.autoplay"
-    :muted="props.muted"
     playsinline
     :class="props.class"
     :style="props.style"

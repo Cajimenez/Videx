@@ -453,27 +453,30 @@ function silencePlayer(playerComp) {
   if (v) { v.muted = true; v.volume = 0 }
 }
 
-/** Un-mute and play. Always calls play() — even if the video was already
- *  running from the end-proximity watcher — because seeking to `offset`
- *  can momentarily pause the decoder and we must re-arm playback. */
+/** Un-mute and play. Uses play-muted-then-unmute so Chrome autoplay policy
+ *  never blocks us (muted autoplay is always allowed), then unmutes once the
+ *  promise resolves. We never touch Vue props so Vue re-renders cannot reset
+ *  the mute state we set here. */
 function startPlayback(playerComp, offset = 0) {
   const v = vid(playerComp)
   if (!v) return
 
-  // Bypass Vue's batched flush — set audio state on the raw element right now
-  v.muted  = false
-  v.volume = 1
+  if (offset > 0) v.currentTime = offset
 
-  // Always seek to the requested position (0 for auto-advance).
-  // For an in-buffer seek this is instant; calling play() right after
-  // covers any momentary pause the seek may cause.
-  v.currentTime = offset
-
-  // Always call play() — handles:
-  //   • pre-started (already playing) → effective no-op
-  //   • paused by seek               → resumes immediately
-  //   • still buffering               → browser starts when data arrives
-  v.play().catch(() => {})
+  // Play muted first — always permitted by Chrome autoplay policy
+  v.muted  = true
+  v.volume = 0
+  v.play()
+    .then(() => {
+      // Unmute only after playback is confirmed running
+      v.muted  = false
+      v.volume = 1
+    })
+    .catch(() => {
+      // If even muted play failed, still unmute so we're ready for a retry
+      v.muted  = false
+      v.volume = 1
+    })
 }
 
 // ── End-proximity watcher ─────────────────────────────────────────────────────
