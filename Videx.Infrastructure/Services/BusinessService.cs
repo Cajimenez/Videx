@@ -4,6 +4,7 @@ using Videx.Application.DTOs.Business;
 using Videx.Application.Interfaces.Services;
 using Videx.Domain.Common;
 using Videx.Domain.Entities;
+using Videx.Domain.Enums;
 using Videx.Domain.Interfaces;
 
 namespace Videx.Infrastructure.Services;
@@ -32,10 +33,24 @@ public class BusinessService : IBusinessService
 
     public async Task<Result<PagedResult<BusinessDto>>> GetAllAsync(int page, int pageSize, string? search, CancellationToken ct = default)
     {
+        // Only show businesses with an active subscription OR an active free trial
+        var subscribedBusinessIds = await _uow.Repository<Subscription>().Query()
+            .Where(s => s.Status == SubscriptionStatus.Active)
+            .Select(s => s.BusinessId)
+            .Distinct()
+            .ToListAsync(ct);
+
+        var trialBusinessIds = await _uow.Repository<Business>().Query()
+            .Where(b => b.TrialEndsAt != null && b.TrialEndsAt > DateTime.UtcNow)
+            .Select(b => b.Id)
+            .ToListAsync(ct);
+
+        var visibleIds = subscribedBusinessIds.Union(trialBusinessIds).ToHashSet();
+
         var query = _uow.Repository<Business>().Query()
             .Include(b => b.StoreLocations)
             .Include(b => b.Videos)
-            .Where(b => b.IsActive);
+            .Where(b => b.IsActive && visibleIds.Contains(b.Id));
 
         if (!string.IsNullOrWhiteSpace(search))
             query = query.Where(b => b.Name.Contains(search) || b.Category.Contains(search));
