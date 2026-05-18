@@ -389,28 +389,44 @@ function fmtDate(iso) {
 }
 
 // ── Costa Rica time helpers (UTC-6, no DST) ───────────────────────────────────
-// Keys / ISO strings sent to the API always stay UTC.
-// Only display labels are converted to CR local time.
-const CR_OFFSET_MS = -6 * 60 * 60 * 1000   // UTC-6
+const CR_OFFSET_MS = -6 * 60 * 60 * 1000   // UTC-6  →  UTC = CR + 6 h
 
+/** "HH:MM" in CR local time for a given UTC Date */
 function crHHMM(utcDate) {
-  // Returns "HH:MM" in Costa Rica local time (subtract 6 h from UTC)
   return new Date(utcDate.getTime() + CR_OFFSET_MS)
     .toISOString().slice(11, 16)
 }
 
+/** "YYYY-MM-DD" in CR local time for a given UTC Date */
 function crDateStr(utcDate) {
-  // Returns "YYYY-MM-DD" in Costa Rica local time
   return new Date(utcDate.getTime() + CR_OFFSET_MS)
     .toISOString().slice(0, 10)
 }
 
-/** Build 30-min blocks for the full date range dateFrom..dateTo */
+/**
+ * Convert a CR calendar date string ("YYYY-MM-DD") to the UTC Date that
+ * represents the START of that CR day (CR 00:00 = UTC 06:00 same day).
+ */
+function crDayStartUtc(dateStr) {
+  return new Date(new Date(`${dateStr}T00:00:00Z`).getTime() - CR_OFFSET_MS)
+}
+
+/**
+ * Convert a CR calendar date string ("YYYY-MM-DD") to the UTC Date that
+ * represents the END of that CR day (CR 23:59:59 = UTC 05:59:59 next day).
+ */
+function crDayEndUtc(dateStr) {
+  return new Date(new Date(`${dateStr}T23:59:59Z`).getTime() - CR_OFFSET_MS)
+}
+
+/** Build 30-min blocks for the full date range dateFrom..dateTo (CR dates).
+ *  cursor/end are expressed in UTC so that block keys and ISO values align
+ *  with what the API returns, but labels are shown in CR local time. */
 function buildBlocks(dateFrom, dateTo) {
   const out = []
   const multiDay = dateFrom !== dateTo
-  const cursor = new Date(`${dateFrom}T00:00:00Z`)
-  const end    = new Date(`${dateTo}T23:59:59Z`)
+  const cursor = crDayStartUtc(dateFrom)   // CR 00:00 → UTC 06:00
+  const end    = crDayEndUtc(dateTo)       // CR 23:59:59 → UTC next-day 05:59:59
 
   while (cursor <= end) {
     const blockEnd = new Date(cursor)
@@ -652,8 +668,9 @@ async function onDateChange() {
   setHelper('ocs.loadingAvailability')
   loading.dayAvailability = true
   try {
-    const from = `${sel.dateFrom}T00:00:00Z`
-    const to   = `${sel.dateTo}T23:59:59Z`
+    // Query the full UTC range that covers the selected CR calendar days
+    const from = crDayStartUtc(sel.dateFrom).toISOString()
+    const to   = crDayEndUtc(sel.dateTo).toISOString()
     const resp = await ocsApi.timeline(sel.zoneId, from, to)
 
     // Detect API-level errors (non-array body = auth error or server error)
