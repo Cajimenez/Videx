@@ -381,7 +381,9 @@ const stageVisible = computed(() => segments.value.length > 0 || loading.timelin
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function fmtTime(iso) {
-  return new Date(iso).toISOString().slice(11, 19)
+  // Display in Costa Rica local time (UTC-6, no DST)
+  return new Date(new Date(iso).getTime() + CR_OFFSET_MS)
+    .toISOString().slice(11, 19)
 }
 
 function fmtDate(iso) {
