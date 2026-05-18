@@ -4,16 +4,16 @@
       <RouterLink class="navbar-brand" to="/">
         <i class="bi bi-play-circle-fill me-2" style="color:var(--gold);"></i>VidexCr
       </RouterLink>
-      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
+      <button class="navbar-toggler border-0" type="button" @click="menuOpen = !menuOpen">
         <span class="navbar-toggler-icon"></span>
       </button>
-      <div class="collapse navbar-collapse" id="navMenu">
+      <div class="navbar-collapse" :class="{ collapse: !menuOpen, show: menuOpen }" id="navMenu">
         <ul class="navbar-nav me-auto">
           <li class="nav-item">
-            <RouterLink class="nav-link" to="/businesses">{{ $t('nav.businesses') }}</RouterLink>
+            <RouterLink class="nav-link" to="/businesses" @click="menuOpen = false">{{ $t('nav.businesses') }}</RouterLink>
           </li>
           <li class="nav-item">
-            <RouterLink class="nav-link" to="/videos">{{ $t('nav.browseVideos') }}</RouterLink>
+            <RouterLink class="nav-link" to="/videos" @click="menuOpen = false">{{ $t('nav.browseVideos') }}</RouterLink>
           </li>
         </ul>
 
@@ -28,7 +28,7 @@
           <template v-if="auth.isLoggedIn">
             <!-- Dashboard link (business owners) -->
             <li class="nav-item" v-if="auth.isBusinessOwner">
-              <RouterLink class="nav-link" to="/dashboard">
+              <RouterLink class="nav-link" to="/dashboard" @click="menuOpen = false">
                 <i class="bi bi-grid-3x3-gap me-1"></i>{{ $t('nav.dashboard') }}
               </RouterLink>
             </li>
@@ -98,10 +98,10 @@
 
           <template v-else>
             <li class="nav-item">
-              <RouterLink class="nav-link" to="/login">{{ $t('nav.login') }}</RouterLink>
+              <RouterLink class="nav-link" to="/login" @click="menuOpen = false">{{ $t('nav.login') }}</RouterLink>
             </li>
             <li class="nav-item">
-              <RouterLink class="btn btn-videx-primary fw-semibold px-4 py-2" to="/register">
+              <RouterLink class="btn btn-videx-primary fw-semibold px-4 py-2" to="/register" @click="menuOpen = false">
                 {{ $t('nav.getStarted') }}
               </RouterLink>
             </li>
@@ -124,7 +124,8 @@ const router = useRouter()
 const route = useRoute()
 const { locale } = useI18n()
 
-const open = ref(false)
+const open     = ref(false)
+const menuOpen = ref(false)
 const dropdownRef = ref(null)
 
 const initials = computed(() => {
@@ -149,7 +150,7 @@ function onClickOutside(e) {
 }
 
 // Close on route change (navigation via RouterLink or programmatic)
-watch(route, () => { open.value = false })
+watch(route, () => { open.value = false; menuOpen.value = false })
 
 onMounted(() => document.addEventListener('click', onClickOutside))
 onBeforeUnmount(() => document.removeEventListener('click', onClickOutside))
