@@ -64,14 +64,11 @@
             {{ loading.dayAvailability ? $t('common.loading') : $t('ocs.chooseTimeBlock') }}
           </option>
           <option
-            v-for="blk in timeBlocks" :key="blk.key"
+            v-for="blk in timeBlocks.filter(b => blockAvail[b.key]?.count > 0)"
+            :key="blk.key"
             :value="blk.key"
-            :disabled="!(blockAvail[blk.key]?.count > 0)"
           >
-            {{ blk.label }}
-            <template v-if="blockAvail[blk.key]?.count > 0">
-              ({{ blockAvail[blk.key].count }})
-            </template>
+            {{ blk.label }} ({{ blockAvail[blk.key].count }})
           </option>
         </select>
       </div>
