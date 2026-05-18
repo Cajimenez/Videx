@@ -7,7 +7,7 @@
       <button class="navbar-toggler border-0" type="button" @click="menuOpen = !menuOpen">
         <span class="navbar-toggler-icon"></span>
       </button>
-      <div class="navbar-collapse" :class="{ collapse: !menuOpen, show: menuOpen }" id="navMenu">
+      <div class="navbar-collapse collapse" :class="{ show: menuOpen }" id="navMenu">
         <ul class="navbar-nav me-auto">
           <li class="nav-item">
             <RouterLink class="nav-link" to="/businesses" @click="menuOpen = false">{{ $t('nav.businesses') }}</RouterLink>
