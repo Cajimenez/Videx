@@ -391,6 +391,23 @@ function fmtDate(iso) {
   return new Date(iso).toISOString().slice(0, 10)
 }
 
+// ── Costa Rica time helpers (UTC-6, no DST) ───────────────────────────────────
+// Keys / ISO strings sent to the API always stay UTC.
+// Only display labels are converted to CR local time.
+const CR_OFFSET_MS = -6 * 60 * 60 * 1000   // UTC-6
+
+function crHHMM(utcDate) {
+  // Returns "HH:MM" in Costa Rica local time (subtract 6 h from UTC)
+  return new Date(utcDate.getTime() + CR_OFFSET_MS)
+    .toISOString().slice(11, 16)
+}
+
+function crDateStr(utcDate) {
+  // Returns "YYYY-MM-DD" in Costa Rica local time
+  return new Date(utcDate.getTime() + CR_OFFSET_MS)
+    .toISOString().slice(0, 10)
+}
+
 /** Build 30-min blocks for the full date range dateFrom..dateTo */
 function buildBlocks(dateFrom, dateTo) {
   const out = []
@@ -402,10 +419,13 @@ function buildBlocks(dateFrom, dateTo) {
     const blockEnd = new Date(cursor)
     blockEnd.setUTCMinutes(blockEnd.getUTCMinutes() + 30)
 
-    const startStr = cursor.toISOString().slice(11, 16)
-    const endStr   = blockEnd.toISOString().slice(11, 16)
-    const dateStr  = cursor.toISOString().slice(0, 10)
-    const key      = cursor.toISOString().replace('.000Z', 'Z')
+    // Keys / ISO values remain UTC for API calls
+    const key = cursor.toISOString().replace('.000Z', 'Z')
+
+    // Labels are shown in Costa Rica local time (UTC-6)
+    const startStr = crHHMM(cursor)
+    const endStr   = crHHMM(blockEnd)
+    const dateStr  = crDateStr(cursor)
     const label    = multiDay ? `${dateStr} ${startStr}` : `${startStr} – ${endStr}`
 
     out.push({ key, label, startIso: key, endIso: blockEnd.toISOString().replace('.000Z', 'Z') })
