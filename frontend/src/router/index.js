@@ -21,10 +21,10 @@ import SubscriptionView from '@/views/owner/SubscriptionView.vue'
 import UserProfileView from '@/views/owner/UserProfileView.vue'
 
 const routes = [
-  // Public
-  { path: '/', name: 'home', component: HomeView },
-  { path: '/login', name: 'login', component: LoginView },
-  { path: '/register', name: 'register', component: RegisterView },
+  // Public (redirects to /videos when already logged in)
+  { path: '/', name: 'home', component: HomeView, meta: { guestOnly: true } },
+  { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
+  { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
   { path: '/businesses', name: 'businesses', component: BusinessesView },
   { path: '/businesses/:id', name: 'business-detail', component: BusinessDetailView },
   { path: '/videos', name: 'videos', component: VideoBrowseView },
@@ -55,13 +55,26 @@ const router = createRouter({
 
 router.beforeEach((to, from, next) => {
   const auth = useAuthStore()
+
+  // Redirect logged-in users away from guest-only pages (home, login, register)
+  if (to.meta.guestOnly && auth.isLoggedIn) {
+    next({ name: auth.isBusinessOwner ? 'dashboard' : 'videos' })
+    return
+  }
+
+  // Protect auth-required routes
   if (to.meta.requiresAuth && !auth.isLoggedIn) {
     next({ name: 'login', query: { redirect: to.fullPath } })
-  } else if (to.meta.role && auth.user?.role !== to.meta.role) {
-    next({ name: 'home' })
-  } else {
-    next()
+    return
   }
+
+  // Protect role-specific routes
+  if (to.meta.role && auth.user?.role !== to.meta.role) {
+    next({ name: 'videos' })
+    return
+  }
+
+  next()
 })
 
 export default router
