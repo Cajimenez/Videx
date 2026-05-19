@@ -154,25 +154,16 @@ public class VideoService : IVideoService
 
     public async Task<Result<PagedResult<VideoDto>>> GetFilteredAsync(VideoFilterDto filter, CancellationToken ct = default)
     {
-        // Show videos from businesses with active subscription OR active free trial
-        var subscribedBusinessIds = await _uow.Repository<Subscription>().Query()
-            .Where(s => s.Status == SubscriptionStatus.Active)
-            .Select(s => s.BusinessId)
-            .Distinct()
-            .ToListAsync(ct);
-
-        var trialBusinessIds = await _uow.Repository<Business>().Query()
-            .Where(b => b.TrialEndsAt != null && b.TrialEndsAt > DateTime.UtcNow)
-            .Select(b => b.Id)
-            .ToListAsync(ct);
-
-        var visibleBusinessIds = subscribedBusinessIds.Union(trialBusinessIds).ToList();
+        var now = DateTime.UtcNow;
 
         var query = _uow.Repository<Video>().Query()
             .Include(v => v.Business)
             .Include(v => v.StoreLocation)
             .Include(v => v.Zone)
-            .Where(v => v.Status == VideoStatus.Active && visibleBusinessIds.Contains(v.BusinessId));
+            .Where(v => v.Status == VideoStatus.Active && (
+                v.Business.Subscriptions.Any(s => s.Status == SubscriptionStatus.Active) ||
+                (v.Business.TrialEndsAt.HasValue && v.Business.TrialEndsAt.Value > now)
+            ));
 
         if (filter.BusinessId.HasValue) query = query.Where(v => v.BusinessId == filter.BusinessId.Value);
         if (filter.StoreLocationId.HasValue) query = query.Where(v => v.StoreLocationId == filter.StoreLocationId.Value);
@@ -385,21 +376,16 @@ public class VideoService : IVideoService
         CancellationToken ct = default)
     {
         // ── Build the base query (same visibility rules as GetFilteredAsync) ──
-        var subscribedBusinessIds = await _uow.Repository<Subscription>().Query()
-            .Where(s => s.Status == SubscriptionStatus.Active)
-            .Select(s => s.BusinessId).Distinct().ToListAsync(ct);
-
-        var trialBusinessIds = await _uow.Repository<Business>().Query()
-            .Where(b => b.TrialEndsAt != null && b.TrialEndsAt > DateTime.UtcNow)
-            .Select(b => b.Id).ToListAsync(ct);
-
-        var visibleBusinessIds = subscribedBusinessIds.Union(trialBusinessIds).ToList();
+        var now = DateTime.UtcNow;
 
         var query = _uow.Repository<Video>().Query()
             .Include(v => v.Business)
             .Include(v => v.StoreLocation)
             .Include(v => v.Zone)
-            .Where(v => v.Status == VideoStatus.Active && visibleBusinessIds.Contains(v.BusinessId));
+            .Where(v => v.Status == VideoStatus.Active && (
+                v.Business.Subscriptions.Any(s => s.Status == SubscriptionStatus.Active) ||
+                (v.Business.TrialEndsAt.HasValue && v.Business.TrialEndsAt.Value > now)
+            ));
 
         // ── Apply filters ──
         if (filter.BusinessId.HasValue)        query = query.Where(v => v.BusinessId        == filter.BusinessId.Value);

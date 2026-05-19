@@ -33,24 +33,19 @@ public class BusinessService : IBusinessService
 
     public async Task<Result<PagedResult<BusinessDto>>> GetAllAsync(int page, int pageSize, string? search, CancellationToken ct = default)
     {
-        // Only show businesses with an active subscription OR an active free trial
-        var subscribedBusinessIds = await _uow.Repository<Subscription>().Query()
-            .Where(s => s.Status == SubscriptionStatus.Active)
-            .Select(s => s.BusinessId)
-            .Distinct()
-            .ToListAsync(ct);
+        var now = DateTime.UtcNow;
 
-        var trialBusinessIds = await _uow.Repository<Business>().Query()
-            .Where(b => b.TrialEndsAt != null && b.TrialEndsAt > DateTime.UtcNow)
-            .Select(b => b.Id)
-            .ToListAsync(ct);
-
-        var visibleIds = subscribedBusinessIds.Union(trialBusinessIds).ToHashSet();
-
+        // Single query: visible = active subscription OR active free trial
+        // Using .Any() subqueries so EF Core generates a clean EXISTS / IN clause
+        // instead of loading IDs into memory and using HashSet.Contains (which can
+        // silently fail with Npgsql when the in-list is empty or type-mismatched).
         var query = _uow.Repository<Business>().Query()
             .Include(b => b.StoreLocations)
             .Include(b => b.Videos)
-            .Where(b => b.IsActive && visibleIds.Contains(b.Id));
+            .Where(b => b.IsActive && (
+                b.Subscriptions.Any(s => s.Status == SubscriptionStatus.Active) ||
+                (b.TrialEndsAt.HasValue && b.TrialEndsAt.Value > now)
+            ));
 
         if (!string.IsNullOrWhiteSpace(search))
             query = query.Where(b => b.Name.Contains(search) || b.Category.Contains(search));
