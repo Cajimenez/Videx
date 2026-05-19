@@ -67,30 +67,16 @@ public class VideoServiceTests
     {
         // Arrange
         var bizId = Guid.NewGuid();
+        var activeSub = new Subscription { BusinessId = bizId, Status = SubscriptionStatus.Active };
+        var biz = new Business { Id = bizId, Name = "Biz", Subscriptions = new List<Subscription> { activeSub } };
         var videos = new List<Video>
         {
             new Video { Id = Guid.NewGuid(), Title = "Test", Status = VideoStatus.Active, RecordedAt = DateTime.UtcNow,
-                BusinessId = bizId, Business = new Business { Id = bizId, Name = "Biz" } }
-        };
-        var subscriptions = new List<Subscription>
-        {
-            new Subscription { BusinessId = bizId, Status = SubscriptionStatus.Active }
+                BusinessId = bizId, Business = biz }
         };
 
-        var mockVideoQueryable = videos.AsQueryable().BuildMock();
-        var mockSubQueryable = subscriptions.AsQueryable().BuildMock();
-
-        var subRepoMock = new Mock<IRepository<Subscription>>();
-        subRepoMock.Setup(r => r.Query()).Returns(mockSubQueryable);
-
-        // Required: Business repo for trial check
-        var bizRepoMock = new Mock<IRepository<Business>>();
-        bizRepoMock.Setup(r => r.Query()).Returns(new List<Business>().AsQueryable().BuildMock());
-
-        _repoMock.Setup(r => r.Query()).Returns(mockVideoQueryable);
+        _repoMock.Setup(r => r.Query()).Returns(videos.AsQueryable().BuildMock());
         _uowMock.Setup(u => u.Repository<Video>()).Returns(_repoMock.Object);
-        _uowMock.Setup(u => u.Repository<Subscription>()).Returns(subRepoMock.Object);
-        _uowMock.Setup(u => u.Repository<Business>()).Returns(bizRepoMock.Object);
 
         var filter = new VideoFilterDto();
 

@@ -332,48 +332,34 @@ public class VideoServiceZoneTests
         var targetZoneId = Guid.NewGuid();
         var otherZoneId = Guid.NewGuid();
 
+        var biz = new Business { Id = bizId, Name = "Biz",
+            Subscriptions = new List<Subscription> { new Subscription { BusinessId = bizId, Status = SubscriptionStatus.Active } } };
+
         var videos = new List<Video>
         {
             new Video
             {
                 Id = Guid.NewGuid(), Title = "Zone A Video", Status = VideoStatus.Active,
-                RecordedAt = DateTime.UtcNow, BusinessId = bizId,
-                Business = new Business { Id = bizId, Name = "Biz" },
+                RecordedAt = DateTime.UtcNow, BusinessId = bizId, Business = biz,
                 ZoneId = targetZoneId, Zone = new Zone { Id = targetZoneId, Name = "Camera 1" }
             },
             new Video
             {
                 Id = Guid.NewGuid(), Title = "Zone B Video", Status = VideoStatus.Active,
-                RecordedAt = DateTime.UtcNow, BusinessId = bizId,
-                Business = new Business { Id = bizId, Name = "Biz" },
+                RecordedAt = DateTime.UtcNow, BusinessId = bizId, Business = biz,
                 ZoneId = otherZoneId, Zone = new Zone { Id = otherZoneId, Name = "Camera 2" }
             },
             new Video
             {
                 Id = Guid.NewGuid(), Title = "No Zone Video", Status = VideoStatus.Active,
-                RecordedAt = DateTime.UtcNow, BusinessId = bizId,
-                Business = new Business { Id = bizId, Name = "Biz" },
+                RecordedAt = DateTime.UtcNow, BusinessId = bizId, Business = biz,
                 ZoneId = null
             }
         };
 
-        var subscriptions = new List<Subscription>
-        {
-            new Subscription { BusinessId = bizId, Status = SubscriptionStatus.Active }
-        };
-
         var videoRepoMock = new Mock<IRepository<Video>>();
         videoRepoMock.Setup(r => r.Query()).Returns(videos.AsQueryable().BuildMock());
-
-        var subRepoMock = new Mock<IRepository<Subscription>>();
-        subRepoMock.Setup(r => r.Query()).Returns(subscriptions.AsQueryable().BuildMock());
-
-        var bizRepoMock = new Mock<IRepository<Business>>();
-        bizRepoMock.Setup(r => r.Query()).Returns(new List<Business>().AsQueryable().BuildMock());
-
         _uowMock.Setup(u => u.Repository<Video>()).Returns(videoRepoMock.Object);
-        _uowMock.Setup(u => u.Repository<Subscription>()).Returns(subRepoMock.Object);
-        _uowMock.Setup(u => u.Repository<Business>()).Returns(bizRepoMock.Object);
 
         var filter = new VideoFilterDto(ZoneId: targetZoneId);
         var result = await _service.GetFilteredAsync(filter);
@@ -389,41 +375,28 @@ public class VideoServiceZoneTests
     {
         var bizId = Guid.NewGuid();
 
+        var biz = new Business { Id = bizId, Name = "Biz",
+            Subscriptions = new List<Subscription> { new Subscription { BusinessId = bizId, Status = SubscriptionStatus.Active } } };
+
         var videos = new List<Video>
         {
             new Video
             {
                 Id = Guid.NewGuid(), Title = "With Zone", Status = VideoStatus.Active,
-                RecordedAt = DateTime.UtcNow, BusinessId = bizId,
-                Business = new Business { Id = bizId, Name = "Biz" },
+                RecordedAt = DateTime.UtcNow, BusinessId = bizId, Business = biz,
                 ZoneId = Guid.NewGuid()
             },
             new Video
             {
                 Id = Guid.NewGuid(), Title = "No Zone", Status = VideoStatus.Active,
-                RecordedAt = DateTime.UtcNow, BusinessId = bizId,
-                Business = new Business { Id = bizId, Name = "Biz" },
+                RecordedAt = DateTime.UtcNow, BusinessId = bizId, Business = biz,
                 ZoneId = null
             }
         };
 
-        var subscriptions = new List<Subscription>
-        {
-            new Subscription { BusinessId = bizId, Status = SubscriptionStatus.Active }
-        };
-
         var videoRepoMock = new Mock<IRepository<Video>>();
         videoRepoMock.Setup(r => r.Query()).Returns(videos.AsQueryable().BuildMock());
-
-        var subRepoMock = new Mock<IRepository<Subscription>>();
-        subRepoMock.Setup(r => r.Query()).Returns(subscriptions.AsQueryable().BuildMock());
-
-        var bizRepoMock = new Mock<IRepository<Business>>();
-        bizRepoMock.Setup(r => r.Query()).Returns(new List<Business>().AsQueryable().BuildMock());
-
         _uowMock.Setup(u => u.Repository<Video>()).Returns(videoRepoMock.Object);
-        _uowMock.Setup(u => u.Repository<Subscription>()).Returns(subRepoMock.Object);
-        _uowMock.Setup(u => u.Repository<Business>()).Returns(bizRepoMock.Object);
 
         var filter = new VideoFilterDto(); // no zone filter
         var result = await _service.GetFilteredAsync(filter);
