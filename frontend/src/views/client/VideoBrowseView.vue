@@ -38,20 +38,11 @@
         </select>
       </div>
 
-      <!-- Date From -->
+      <!-- Date (single picker — used as both from and to) -->
       <div class="ocs-field">
-        <label class="ocs-label">{{ $t('video.filters.dateFromLabel') }}</label>
+        <label class="ocs-label">{{ $t('video.filters.dateLabel') }}</label>
         <input type="date" class="ocs-control" v-model="sel.dateFrom"
           @change="onDateChange" :disabled="!sel.zoneId"
-          style="color-scheme:dark;" />
-      </div>
-
-      <!-- Date To -->
-      <div class="ocs-field">
-        <label class="ocs-label">{{ $t('video.filters.dateToLabel') }}</label>
-        <input type="date" class="ocs-control" v-model="sel.dateTo"
-          @change="onDateChange" :disabled="!sel.zoneId || !sel.dateFrom"
-          :min="sel.dateFrom"
           style="color-scheme:dark;" />
       </div>
 
@@ -661,11 +652,9 @@ async function onDateChange() {
   timeBlocks.value = []; blockAvail.value = {}; daySegs.value = []
   resetPlayer()
 
-  // Keep dateTo in sync: must be >= dateFrom
-  if (sel.dateFrom && (!sel.dateTo || sel.dateTo < sel.dateFrom)) {
-    sel.dateTo = sel.dateFrom
-  }
-  if (!sel.zoneId || !sel.dateFrom || !sel.dateTo) return
+  // Single date picker: always query just the selected day
+  sel.dateTo = sel.dateFrom
+  if (!sel.zoneId || !sel.dateFrom) return
 
   setHelper('ocs.loadingAvailability')
   loading.dayAvailability = true
@@ -858,7 +847,7 @@ onMounted(async () => {
 <style scoped>
 .ocs-filters {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1fr 110px;
+  grid-template-columns: 1fr 1fr 1fr 1fr 1fr 110px;
   gap: 12px;
   align-items: end;
   background: var(--bg2, #0d0c18);

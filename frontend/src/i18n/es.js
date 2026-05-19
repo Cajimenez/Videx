@@ -268,6 +268,7 @@ export default {
       anyCity: 'Cualquier ciudad',
       clear: 'Limpiar',
       searchLabel: 'Buscar',
+      dateLabel: 'Fecha',
       dateFromLabel: 'Fecha desde',
       dateToLabel: 'Fecha hasta',
       timeFromLabel: 'Hora desde',

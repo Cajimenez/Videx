@@ -268,6 +268,7 @@ export default {
       anyCity: 'Any city',
       clear: 'Clear',
       searchLabel: 'Search',
+      dateLabel: 'Date',
       dateFromLabel: 'Date From',
       dateToLabel: 'Date To',
       timeFromLabel: 'Time From',
