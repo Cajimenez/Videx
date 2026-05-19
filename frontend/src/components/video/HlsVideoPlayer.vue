@@ -5,6 +5,7 @@
     :controls="props.controls"
     :autoplay="props.autoplay"
     playsinline
+    disablepictureinpicture
     :class="props.class"
     :style="props.style"
     @error="onNativeError"
