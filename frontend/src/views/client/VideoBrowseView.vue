@@ -39,11 +39,11 @@
       </div>
 
       <!-- Date (single picker — used as both from and to) -->
-      <div class="ocs-field">
-        <label class="ocs-label">{{ $t('video.filters.dateLabel') }}</label>
-        <input type="date" class="ocs-control" v-model="sel.dateFrom"
+      <div class="ocs-field" style="cursor:pointer;" @click="openDatePicker">
+        <label class="ocs-label" style="cursor:pointer;">{{ $t('video.filters.dateLabel') }}</label>
+        <input ref="dateInputRef" type="date" class="ocs-control" v-model="sel.dateFrom"
           @change="onDateChange" :disabled="!sel.zoneId"
-          style="color-scheme:dark;" />
+          style="color-scheme:dark; cursor:pointer;" />
       </div>
 
       <!-- Time block -->
@@ -323,6 +323,14 @@ function onFullscreenChange() {
     document.exitFullscreen()
       .then(() => wrap.requestFullscreen?.())
       .catch(() => {})
+  }
+}
+
+const dateInputRef = ref(null)
+
+function openDatePicker() {
+  if (dateInputRef.value && !dateInputRef.value.disabled) {
+    dateInputRef.value.showPicker?.()
   }
 }
 
