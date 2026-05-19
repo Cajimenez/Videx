@@ -114,10 +114,20 @@
             @ended="onSegmentEnded"
             @error="onPlayerError"
           />
-          <!-- Custom fullscreen button — fullscreens the container, not the <video>,
-               so the slot-swap CSS continues to work while in fullscreen. -->
+          <!-- Custom fullscreen button -->
           <button class="ocs-fs-btn" :title="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'" @click="toggleFullscreen">
             <i :class="isFullscreen ? 'bi bi-fullscreen-exit' : 'bi bi-fullscreen'"></i>
+          </button>
+
+          <!-- Record clip button (shown only when a segment is active) -->
+          <button
+            v-if="activeIdx >= 0"
+            class="ocs-rec-btn"
+            :class="{ 'ocs-rec-active': isRecording }"
+            :title="isRecording ? $t('clip.stopRecord') : $t('clip.record')"
+            @click="toggleRecording"
+          >
+            <span class="ocs-rec-dot"></span>
           </button>
         </div>
 
@@ -231,6 +241,30 @@
     </div>
 
   </div>
+
+  <!-- ── Share clip modal ──────────────────────────────────────────────────── -->
+  <Teleport to="body">
+    <div v-if="showShareModal" class="ocs-share-overlay" @click.self="closeShareModal">
+      <div class="ocs-share-sheet">
+        <button class="ocs-share-close" @click="closeShareModal">
+          <i class="bi bi-x-lg"></i>
+        </button>
+        <div class="ocs-share-icon">🎬</div>
+        <h3 class="ocs-share-title">{{ $t('clip.sharePlay') }}</h3>
+
+        <button class="ocs-share-btn ocs-share-wa" @click="shareViaWhatsApp">
+          {{ $t('clip.downloadWhatsApp') }} <i class="bi bi-whatsapp"></i>
+        </button>
+        <button class="ocs-share-btn" @click="downloadClip">
+          {{ $t('clip.download') }} <i class="bi bi-download"></i>
+        </button>
+        <button class="ocs-share-btn" @click="copyClipLink">
+          {{ clipLinkCopied ? $t('clip.linkCopied') : $t('clip.copyLink') }}
+          <i :class="clipLinkCopied ? 'bi bi-check-lg' : 'bi bi-clipboard'"></i>
+        </button>
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <script setup>
@@ -332,6 +366,108 @@ function openDatePicker() {
   if (dateInputRef.value && !dateInputRef.value.disabled) {
     dateInputRef.value.showPicker?.()
   }
+}
+
+// ── Clip recording ────────────────────────────────────────────────────────────
+const isRecording    = ref(false)
+const showShareModal = ref(false)
+const clipLinkCopied = ref(false)
+let mediaRecorder    = null
+let recordedChunks   = []
+let recordedBlob     = null
+let recordedMime     = 'video/webm'
+
+function bestMime() {
+  const types = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+    'video/mp4',
+  ]
+  return types.find(t => MediaRecorder.isTypeSupported(t)) ?? ''
+}
+
+function toggleRecording() {
+  if (isRecording.value) stopRecording()
+  else startRecording()
+}
+
+function startRecording() {
+  const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
+  const v = vid(activeComp)
+  if (!v || typeof v.captureStream !== 'function') {
+    alert(t('clip.notSupported'))
+    return
+  }
+  try {
+    const stream = v.captureStream()
+    recordedChunks  = []
+    recordedMime    = bestMime()
+    const opts      = recordedMime ? { mimeType: recordedMime } : {}
+    mediaRecorder   = new MediaRecorder(stream, opts)
+
+    mediaRecorder.ondataavailable = e => {
+      if (e.data && e.data.size > 0) recordedChunks.push(e.data)
+    }
+    mediaRecorder.onstop = () => {
+      recordedBlob     = new Blob(recordedChunks, { type: recordedMime || 'video/webm' })
+      showShareModal.value = true
+    }
+
+    mediaRecorder.start(100)   // collect a chunk every 100 ms
+    isRecording.value = true
+  } catch (err) {
+    console.error('captureStream error:', err)
+  }
+}
+
+function stopRecording() {
+  isRecording.value = false
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop()
+}
+
+function closeShareModal() {
+  showShareModal.value = false
+  clipLinkCopied.value = false
+}
+
+function clipExt() {
+  return (recordedMime ?? '').includes('mp4') ? 'mp4' : 'webm'
+}
+
+async function shareViaWhatsApp() {
+  if (!recordedBlob) return
+  const file = new File([recordedBlob], `jugada.${clipExt()}`, { type: recordedBlob.type })
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: t('clip.sharePlay') })
+      return
+    } catch (e) {
+      if (e.name === 'AbortError') return   // user cancelled
+    }
+  }
+  // Fallback: download so user can forward manually
+  downloadClip()
+}
+
+function downloadClip() {
+  if (!recordedBlob) return
+  const url = URL.createObjectURL(recordedBlob)
+  const a   = document.createElement('a')
+  a.href     = url
+  a.download = `jugada.${clipExt()}`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  setTimeout(() => URL.revokeObjectURL(url), 15000)
+}
+
+async function copyClipLink() {
+  try {
+    await navigator.clipboard.writeText(window.location.href)
+    clipLinkCopied.value = true
+    setTimeout(() => { clipLinkCopied.value = false }, 2500)
+  } catch { /* ignore */ }
 }
 
 const businesses = ref([])
@@ -789,6 +925,9 @@ function playSegment(seg, offset, idx) {
  *  Vue has finished patching every DOM attribute for this render cycle.
  *  play() called there never races anything. */
 function onSegmentEnded() {
+  // Auto-stop clip recording when a segment ends so the blob is complete
+  if (isRecording.value) stopRecording()
+
   const nextIdx = activeIdx.value + 1
   if (nextIdx >= segments.value.length) return   // playlist finished
 
@@ -1095,6 +1234,124 @@ onMounted(async () => {
 @media (max-width: 480px) {
   .ocs-filters { grid-template-columns: 1fr; }
 }
+
+/* ── Record button ──────────────────────────────────────────────────────── */
+.ocs-rec-btn {
+  position: absolute;
+  bottom: 52px;          /* above the native controls bar */
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 3px solid rgba(255,255,255,.75);
+  background: rgba(0,0,0,.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.ocs-player-wrap:hover .ocs-rec-btn,
+.ocs-player-wrap:fullscreen .ocs-rec-btn,
+.ocs-player-wrap:-webkit-full-screen .ocs-rec-btn,
+.ocs-rec-btn.ocs-rec-active { opacity: 1; }
+
+.ocs-rec-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ef4444;
+  display: block;
+  transition: border-radius .2s, width .2s, height .2s;
+}
+.ocs-rec-active .ocs-rec-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;            /* square = "stop" icon while recording */
+  animation: ocs-pulse 1s infinite;
+}
+@keyframes ocs-pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: .4; }
+}
+
+/* ── Share modal ────────────────────────────────────────────────────────── */
+.ocs-share-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0,0,0,.6);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+.ocs-share-sheet {
+  background: #fff;
+  border-radius: 20px 20px 0 0;
+  padding: 24px 20px 32px;
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+  animation: ocs-sheet-up .2s ease;
+}
+@keyframes ocs-sheet-up {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+.ocs-share-close {
+  position: absolute;
+  top: 16px; right: 16px;
+  background: #f0f0f5;
+  border: none;
+  border-radius: 50%;
+  width: 32px; height: 32px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  color: #555;
+  font-size: 14px;
+}
+.ocs-share-icon {
+  text-align: center;
+  font-size: 2.2rem;
+  line-height: 1;
+}
+.ocs-share-title {
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #1a1a2e;
+  margin: 0 0 4px;
+}
+.ocs-share-btn {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 50px;
+  border: 1.5px solid #d0cde0;
+  background: #fff;
+  color: #1a1a2e;
+  font-size: .95rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background .12s;
+}
+.ocs-share-btn:hover { background: #f5f3ff; }
+.ocs-share-wa {
+  background: #25d366;
+  border-color: #25d366;
+  color: #fff;
+}
+.ocs-share-wa:hover { background: #1ebe5d; }
 
 /* ── Comments ───────────────────────────────────────────────────────────── */
 .ocs-comments {

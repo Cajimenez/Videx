@@ -378,6 +378,16 @@ export default {
     stripeCardElement: 'Enter your card details',
     paymentFailed: 'Payment failed. Please try again.',
   },
+  clip: {
+    record: 'Record clip',
+    stopRecord: 'Stop recording',
+    sharePlay: 'Share clip',
+    downloadWhatsApp: 'Send via WhatsApp',
+    download: 'Download',
+    copyLink: 'Copy link',
+    linkCopied: 'Link copied!',
+    notSupported: 'Recording is not supported in this browser.',
+  },
   comment: {
     title: 'Comments',
     placeholder: 'Add a comment...',

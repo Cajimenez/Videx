@@ -378,6 +378,16 @@ export default {
     stripeCardElement: 'Introduce los datos de tu tarjeta',
     paymentFailed: 'El pago falló. Inténtalo de nuevo.',
   },
+  clip: {
+    record: 'Grabar jugada',
+    stopRecord: 'Detener grabación',
+    sharePlay: 'Compartir jugada',
+    downloadWhatsApp: 'Descargar por WhatsApp',
+    download: 'Descargar',
+    copyLink: 'Copiar link',
+    linkCopied: '¡Link copiado!',
+    notSupported: 'La grabación no está disponible en este navegador.',
+  },
   comment: {
     title: 'Comentarios',
     placeholder: 'Agrega un comentario...',
