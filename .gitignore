@@ -19,3 +19,6 @@
 /Videx.Domain.Tests/obj
 /Videx.Infrastructure/bin
 /Videx.Infrastructure/obj
+
+# Wrangler build cache
+workers/**/.wrangler

@@ -1,6 +1,7 @@
-name            = "borrar-videos"
-main            = "src/index.js"
+name               = "borrar-videos"
+main               = "src/index.js"
 compatibility_date = "2024-04-05"
+account_id         = "44174ff16a9d79fb3e96c3dc78405cc8"
 
 [[r2_buckets]]
 binding     = "BUCKET"
