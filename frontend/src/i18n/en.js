@@ -380,6 +380,8 @@ export default {
   },
   clip: {
     record: 'Record clip',
+    holdToRecord: 'Hold to record',
+    recording: 'Recording…',
     stopRecord: 'Stop recording',
     sharePlay: 'Share clip',
     downloadWhatsApp: 'Send via WhatsApp',

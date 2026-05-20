@@ -127,8 +127,21 @@
             <span v-if="totalQueueDuration > 0" class="ocs-queue-timer">
               {{ fmtDuration(cumulativeTime) }} / {{ fmtDuration(totalQueueDuration) }}
             </span>
-            <button v-if="activeIdx >= 0" class="ocs-share-inline-btn" :title="$t('clip.sharePlay')" @click="openShareModal">
-              <i class="bi bi-share-fill"></i>
+            <!-- Hold to record -->
+            <button
+              v-if="activeIdx >= 0"
+              class="ocs-rec-inline-btn"
+              :class="{ 'ocs-rec-inline-active': isRecording }"
+              :title="isRecording ? $t('clip.stopRecord') : $t('clip.holdToRecord')"
+              @pointerdown.prevent="onRecordStart"
+              @pointerup="onRecordEnd"
+              @pointercancel="onRecordEnd"
+              @pointerleave="onRecordEnd"
+            >
+              <span class="ocs-rec-inline-dot"></span>
+              <span class="ocs-rec-inline-label">
+                {{ isRecording ? $t('clip.recording') : $t('clip.holdToRecord') }}
+              </span>
             </button>
           </div>
         </div>
@@ -363,67 +376,129 @@ function openDatePicker() {
   }
 }
 
-// ── Clip / share ──────────────────────────────────────────────────────────────
-// captureStream() + MediaRecorder is unreliable with HLS.js MSE streams on both
-// desktop and mobile.  Instead we share/download the raw segment URL directly.
+// ── Clip recording (hold-to-record) ──────────────────────────────────────────
+const isRecording    = ref(false)
 const showShareModal = ref(false)
 const clipLinkCopied = ref(false)
+let mediaRecorder    = null
+let recordedChunks   = []
+let recordedBlob     = null
+let recordedMime     = ''
 
-/** URL of the currently-playing segment */
+/** URL of the currently-playing segment (fallback when captureStream unavailable) */
 const activeSegUrl = computed(() =>
   activeIdx.value >= 0 ? (segments.value[activeIdx.value]?.url ?? null) : null
 )
 
-function openShareModal() {
-  if (activeSegUrl.value) showShareModal.value = true
+function bestMime() {
+  if (typeof MediaRecorder === 'undefined') return ''
+  const types = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
+  return types.find(t => MediaRecorder.isTypeSupported(t)) ?? ''
+}
+
+function onRecordStart(e) {
+  e.preventDefault()   // suppress mobile long-press context menu
+  if (isRecording.value) return
+
+  const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
+  const v = vid(activeComp)
+  if (!v) return
+
+  recordedChunks = []
+  recordedBlob   = null
+
+  if (typeof v.captureStream === 'function') {
+    try {
+      recordedMime = bestMime()
+      const stream = v.captureStream()
+      const opts   = recordedMime ? { mimeType: recordedMime } : {}
+      mediaRecorder = new MediaRecorder(stream, opts)
+      mediaRecorder.ondataavailable = ev => { if (ev.data?.size > 0) recordedChunks.push(ev.data) }
+      mediaRecorder.onstop = () => {
+        recordedBlob = new Blob(recordedChunks, { type: recordedMime || 'video/webm' })
+        showShareModal.value = true
+      }
+      mediaRecorder.start(100)
+      isRecording.value = true
+    } catch (err) {
+      console.warn('captureStream failed, falling back to segment URL share:', err)
+      showShareModal.value = true   // iOS / unsupported: share segment URL directly
+    }
+  } else {
+    // iOS Safari: captureStream not available → share segment URL
+    showShareModal.value = true
+  }
+}
+
+function onRecordEnd() {
+  if (!isRecording.value) return
+  isRecording.value = false
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop()   // triggers onstop → showShareModal
+  }
 }
 
 function closeShareModal() {
   showShareModal.value = false
   clipLinkCopied.value = false
+  recordedBlob   = null
+  recordedChunks = []
+}
+
+function clipFilename() {
+  const label = currentLabel.value.replace(/[: –]+/g, '-')
+  const ext   = recordedMime?.includes('mp4') ? 'mp4' : 'webm'
+  return `clip-${label}.${ext}`
 }
 
 async function shareViaWhatsApp() {
-  const url = activeSegUrl.value
-  if (!url) return
-  const text = `${t('clip.sharePlay')}: ${currentLabel.value}`
-  // Web Share API (mobile / modern browsers)
-  if (navigator.share) {
-    try {
-      await navigator.share({ url, title: t('clip.sharePlay'), text })
-      return
-    } catch (e) {
-      if (e.name === 'AbortError') return   // user cancelled
+  if (recordedBlob) {
+    // Try native share with the recorded file (Android Chrome)
+    const file = new File([recordedBlob], clipFilename(), { type: recordedBlob.type })
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: t('clip.sharePlay') }); return }
+      catch (e) { if (e.name === 'AbortError') return }
     }
+    downloadClip()   // fallback: download so user can forward manually
+    return
   }
-  // Desktop fallback: open wa.me deep-link
+  // Fallback: share segment URL
+  const url  = activeSegUrl.value; if (!url) return
+  const text = `${t('clip.sharePlay')}: ${currentLabel.value}`
+  if (navigator.share) {
+    try { await navigator.share({ url, title: t('clip.sharePlay'), text }); return }
+    catch (e) { if (e.name === 'AbortError') return }
+  }
   window.open(`https://wa.me/?text=${encodeURIComponent(text + '\n' + url)}`, '_blank')
 }
 
 async function downloadClip() {
-  const url = activeSegUrl.value
-  if (!url) return
+  if (recordedBlob) {
+    const a = document.createElement('a')
+    a.href     = URL.createObjectURL(recordedBlob)
+    a.download = clipFilename()
+    document.body.appendChild(a); a.click(); document.body.removeChild(a)
+    setTimeout(() => URL.revokeObjectURL(a.href), 15000)
+    return
+  }
+  // Fallback: download segment URL
+  const url = activeSegUrl.value; if (!url) return
   try {
     const resp = await fetch(url)
-    if (!resp.ok) throw new Error('fetch failed')
+    if (!resp.ok) throw new Error()
     const blob = await resp.blob()
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
+    const a    = document.createElement('a')
+    a.href     = URL.createObjectURL(blob)
     a.download = `clip-${currentLabel.value.replace(/[: –]+/g, '-')}.mp4`
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
+    document.body.appendChild(a); a.click(); document.body.removeChild(a)
     setTimeout(() => URL.revokeObjectURL(a.href), 15000)
-  } catch {
-    // CORS or HLS playlist — open in new tab so the browser handles it
-    window.open(url, '_blank')
-  }
+  } catch { window.open(url, '_blank') }
 }
 
 async function copyClipLink() {
-  const url = activeSegUrl.value ?? window.location.href
+  const text = activeSegUrl.value ?? window.location.href
   try {
-    await navigator.clipboard.writeText(url)
+    await navigator.clipboard.writeText(text)
     clipLinkCopied.value = true
     setTimeout(() => { clipLinkCopied.value = false }, 2500)
   } catch { /* ignore */ }
@@ -884,6 +959,8 @@ function playSegment(seg, offset, idx) {
  *  Vue has finished patching every DOM attribute for this render cycle.
  *  play() called there never races anything. */
 function onSegmentEnded() {
+  if (isRecording.value) onRecordEnd()   // finish recording before advancing
+
   const nextIdx = activeIdx.value + 1
   if (nextIdx >= segments.value.length) return   // playlist finished
 
@@ -1106,22 +1183,53 @@ onMounted(async () => {
   white-space: nowrap;
 }
 
-.ocs-share-inline-btn {
-  display: flex;
+/* ── Hold-to-record button ──────────────────────────────────────────────── */
+.ocs-rec-inline-btn {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 28px;
+  gap: 6px;
   height: 28px;
-  border-radius: 6px;
-  border: 1px solid #34324b;
-  background: var(--bg3, #171628);
-  color: var(--gold, #f59e0b);
-  font-size: 13px;
+  padding: 0 10px 0 8px;
+  border-radius: 20px;
+  border: 1.5px solid #ef4444;
+  background: rgba(239,68,68,.12);
+  color: #ef4444;
+  font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
-  transition: background .12s;
+  user-select: none;
+  touch-action: none;      /* prevents scroll interfering with hold gesture */
+  transition: background .12s, border-color .12s;
   flex-shrink: 0;
 }
-.ocs-share-inline-btn:hover { background: rgba(139,92,246,.25); }
+.ocs-rec-inline-btn:hover { background: rgba(239,68,68,.22); }
+
+.ocs-rec-inline-active {
+  background: rgba(239,68,68,.28) !important;
+  border-color: #ef4444 !important;
+  color: #ff6b6b !important;
+}
+
+.ocs-rec-inline-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ef4444;
+  flex-shrink: 0;
+  display: block;
+}
+.ocs-rec-inline-active .ocs-rec-inline-dot {
+  animation: ocs-dot-pulse 0.8s ease-in-out infinite;
+}
+@keyframes ocs-dot-pulse {
+  0%, 100% { transform: scale(1);   opacity: 1; }
+  50%       { transform: scale(1.4); opacity: .6; }
+}
+
+.ocs-rec-inline-label {
+  white-space: nowrap;
+  font-size: 11px;
+}
 
 .ocs-timeline-wrap { padding: 12px 14px 14px; border-top: 1px solid var(--border, #2d2a43); }
 

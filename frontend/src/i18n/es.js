@@ -380,9 +380,11 @@ export default {
   },
   clip: {
     record: 'Grabar jugada',
+    holdToRecord: 'Mantener para grabar',
+    recording: 'Grabando…',
     stopRecord: 'Detener grabación',
     sharePlay: 'Compartir jugada',
-    downloadWhatsApp: 'Descargar por WhatsApp',
+    downloadWhatsApp: 'Enviar por WhatsApp',
     download: 'Descargar',
     copyLink: 'Copiar link',
     linkCopied: '¡Link copiado!',
