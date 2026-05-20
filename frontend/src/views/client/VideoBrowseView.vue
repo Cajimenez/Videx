@@ -155,10 +155,7 @@
           </div>
         </div>
 
-        <!-- Temporary debug line — remove once recording works -->
-        <div v-if="recDebug" style="padding:4px 14px;font-size:11px;color:#f59e0b;font-family:monospace;">{{ recDebug }}</div>
-
-        <div v-if="segments.length" class="ocs-timeline-wrap">
+<div v-if="segments.length" class="ocs-timeline-wrap">
           <div class="ocs-timeline">
             <div
               v-for="(seg, i) in segments" :key="i"
@@ -403,8 +400,6 @@ const activeSegUrl = computed(() =>
   activeIdx.value >= 0 ? (segments.value[activeIdx.value]?.url ?? null) : null
 )
 
-// Visible debug status — shown below the record button temporarily
-const recDebug = ref('')
 
 function openShareModal() {
   recordedBlob = null   // share segment URL, not a recorded blob
@@ -418,9 +413,8 @@ function onRecordStart(e) {
 
   const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
   const v = vid(activeComp)
-  if (!v) { recDebug.value = 'ERR: no video element'; return }
+  if (!v) return
 
-  recDebug.value = `v ok rs=${v.readyState} ${v.videoWidth}x${v.videoHeight}`
   recordedChunks = []
   recordedBlob   = null
 
@@ -430,7 +424,6 @@ function onRecordStart(e) {
   const ctx = canvas.getContext('2d')
 
   if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
-    recDebug.value = 'ERR: no captureStream/MediaRecorder → sharing URL'
     showShareModal.value = true
     return
   }
@@ -441,12 +434,10 @@ function onRecordStart(e) {
     // Let the browser pick format; read back the chosen mimeType after construction
     mediaRecorder = new MediaRecorder(stream)
     recordedMime  = mediaRecorder.mimeType || 'video/webm'
-    recDebug.value = `recording… mime=${recordedMime}`
 
     mediaRecorder.ondataavailable = ev => { if (ev.data?.size > 0) recordedChunks.push(ev.data) }
     mediaRecorder.onstop = () => {
       recordedBlob = new Blob(recordedChunks, { type: recordedMime })
-      recDebug.value = `done ${(recordedBlob.size / 1024).toFixed(0)} KB`
       showShareModal.value = true
     }
 
@@ -460,7 +451,6 @@ function onRecordStart(e) {
     isRecording.value = true
     drawLoop()
   } catch (err) {
-    recDebug.value = `ERR: ${err.message}`
     console.error('Canvas recording failed:', err)
   }
 }
