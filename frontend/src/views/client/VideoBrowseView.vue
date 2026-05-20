@@ -145,7 +145,6 @@
               @pointerdown="onRecordStart"
               @pointerup="onRecordEnd"
               @pointercancel="onRecordEnd"
-              @pointerleave="onRecordEnd"
               @contextmenu.prevent
             >
               <span class="ocs-rec-inline-dot"></span>
@@ -412,12 +411,15 @@ function openShareModal() {
   if (activeSegUrl.value) showShareModal.value = true
 }
 
-function onRecordStart() {
+function onRecordStart(e) {
+  // Capture the pointer so pointerup fires on release even if finger drifts off the button
+  try { e.currentTarget?.setPointerCapture(e.pointerId) } catch (_) {}
+
   if (isRecording.value) return
 
   const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
   const v = vid(activeComp)
-  if (!v || v.readyState < 2) return
+  if (!v) return
 
   recordedChunks = []
   recordedBlob   = null
