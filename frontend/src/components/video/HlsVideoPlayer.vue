@@ -7,6 +7,7 @@
     playsinline
     disablepictureinpicture
     disableremoteplayback
+    x-webkit-airplay="deny"
     :class="props.class"
     :style="props.style"
     @error="onNativeError"
@@ -200,3 +201,14 @@ function onNativeError() {
   }
 }
 </script>
+
+<style>
+/* Hide remote-playback / AirPlay / cast buttons across all webkit browsers */
+video::-webkit-media-controls-wireless-playback-button,
+video::-webkit-media-controls-wireless-playback-button-placeholder,
+video::-webkit-media-controls-fullscreen-button,
+video::-webkit-media-controls-picture-in-picture-button,
+video::-webkit-media-controls-overflow-button {
+  display: none !important;
+}
+</style>
