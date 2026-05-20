@@ -87,3 +87,16 @@ jobs:
           -H "Authorization: Bearer ${{ secrets.RAILWAY_TOKEN }}" \
           -H "Content-Type: application/json" \
           -d "{\"query\": \"mutation { serviceInstanceRedeploy(serviceId: \\\"d7b58b75-80e2-448c-978b-6adb3f0232cd\\\", environmentId: \\\"5527886c-757c-461b-b8cc-7961372edea8\\\") }\"}"
+
+  deploy-worker:
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Deploy borrar-videos worker
+      uses: cloudflare/wrangler-action@v3
+      with:
+        apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        workingDirectory: workers/borrar-videos

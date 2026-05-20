@@ -1,0 +1,11 @@
+name            = "borrar-videos"
+main            = "src/index.js"
+compatibility_date = "2024-04-05"
+
+[[r2_buckets]]
+binding     = "BUCKET"
+bucket_name = "videx-media"
+
+# Run every day at 03:00 UTC
+[triggers]
+crons = ["0 3 * * *"]
