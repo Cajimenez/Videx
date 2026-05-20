@@ -99,7 +99,7 @@
             :play-trigger="playTriggerA"
             :controls="activeSlot === 0"
             :class="activeSlot === 0 ? 'ocs-video-front' : 'ocs-video-back'"
-            controlslist="nofullscreen"
+            controlslist="nofullscreen noremoteplayback nodownload"
             @ended="onSegmentEnded"
             @error="onPlayerError"
           />
@@ -110,7 +110,7 @@
             :play-trigger="playTriggerB"
             :controls="activeSlot === 1"
             :class="activeSlot === 1 ? 'ocs-video-front' : 'ocs-video-back'"
-            controlslist="nofullscreen"
+            controlslist="nofullscreen noremoteplayback nodownload"
             @ended="onSegmentEnded"
             @error="onPlayerError"
           />
@@ -341,7 +341,7 @@ function toggleFullscreen() {
 function onFullscreenChange() {
   const fse = document.fullscreenElement
   isFullscreen.value = !!fse
-  // Fallback for browsers that ignore controlslist="nofullscreen" (e.g. Firefox):
+  // Fallback for browsers that ignore controlslist="nofullscreen noremoteplayback nodownload" (e.g. Firefox):
   // if a raw <video> element got fullscreened instead of the container,
   // immediately redirect so the CSS slot-swap keeps working.
   const wrap = playerWrap.value

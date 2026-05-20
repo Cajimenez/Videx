@@ -6,6 +6,7 @@
     :autoplay="props.autoplay"
     playsinline
     disablepictureinpicture
+    disableremoteplayback
     :class="props.class"
     :style="props.style"
     @error="onNativeError"
