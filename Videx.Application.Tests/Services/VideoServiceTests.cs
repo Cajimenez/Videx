@@ -38,6 +38,12 @@ public class VideoServiceTests
         _mapper = config.CreateMapper();
 
         _uowMock.Setup(u => u.Repository<Video>()).Returns(_repoMock.Object);
+
+        // Default: empty subscription repo (individual tests override when needed)
+        var emptySubRepo = new Mock<IRepository<Subscription>>();
+        emptySubRepo.Setup(r => r.Query()).Returns(new List<Subscription>().AsQueryable().BuildMock());
+        _uowMock.Setup(u => u.Repository<Subscription>()).Returns(emptySubRepo.Object);
+
         // Default: subscription active
         _subscriptionMock.Setup(s => s.HasActiveSubscriptionAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
@@ -68,7 +74,7 @@ public class VideoServiceTests
         // Arrange
         var bizId = Guid.NewGuid();
         var activeSub = new Subscription { BusinessId = bizId, Status = SubscriptionStatus.Active };
-        var biz = new Business { Id = bizId, Name = "Biz", Subscriptions = new List<Subscription> { activeSub } };
+        var biz = new Business { Id = bizId, Name = "Biz" };
         var videos = new List<Video>
         {
             new Video { Id = Guid.NewGuid(), Title = "Test", Status = VideoStatus.Active, RecordedAt = DateTime.UtcNow,
@@ -77,6 +83,11 @@ public class VideoServiceTests
 
         _repoMock.Setup(r => r.Query()).Returns(videos.AsQueryable().BuildMock());
         _uowMock.Setup(u => u.Repository<Video>()).Returns(_repoMock.Object);
+
+        // Subscription repo returns the active subscription for this business
+        var subRepo = new Mock<IRepository<Subscription>>();
+        subRepo.Setup(r => r.Query()).Returns(new List<Subscription> { activeSub }.AsQueryable().BuildMock());
+        _uowMock.Setup(u => u.Repository<Subscription>()).Returns(subRepo.Object);
 
         var filter = new VideoFilterDto();
 

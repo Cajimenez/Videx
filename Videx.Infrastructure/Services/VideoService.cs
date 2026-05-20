@@ -156,12 +156,18 @@ public class VideoService : IVideoService
     {
         var now = DateTime.UtcNow;
 
+        // IQueryable subquery: business IDs with an active subscription.
+        // Non-materialised so EF Core emits IN (SELECT ...) rather than an in-memory list.
+        var activeSubBizIds = _uow.Repository<Subscription>().Query()
+            .Where(s => s.Status == SubscriptionStatus.Active)
+            .Select(s => s.BusinessId);
+
         var query = _uow.Repository<Video>().Query()
             .Include(v => v.Business)
             .Include(v => v.StoreLocation)
             .Include(v => v.Zone)
             .Where(v => v.Status == VideoStatus.Active && (
-                v.Business.Subscriptions.Any(s => s.Status == SubscriptionStatus.Active) ||
+                activeSubBizIds.Contains(v.BusinessId) ||
                 (v.Business.TrialEndsAt.HasValue && v.Business.TrialEndsAt.Value > now)
             ));
 
@@ -378,12 +384,16 @@ public class VideoService : IVideoService
         // ── Build the base query (same visibility rules as GetFilteredAsync) ──
         var now = DateTime.UtcNow;
 
+        var activeSubBizIds = _uow.Repository<Subscription>().Query()
+            .Where(s => s.Status == SubscriptionStatus.Active)
+            .Select(s => s.BusinessId);
+
         var query = _uow.Repository<Video>().Query()
             .Include(v => v.Business)
             .Include(v => v.StoreLocation)
             .Include(v => v.Zone)
             .Where(v => v.Status == VideoStatus.Active && (
-                v.Business.Subscriptions.Any(s => s.Status == SubscriptionStatus.Active) ||
+                activeSubBizIds.Contains(v.BusinessId) ||
                 (v.Business.TrialEndsAt.HasValue && v.Business.TrialEndsAt.Value > now)
             ));
 

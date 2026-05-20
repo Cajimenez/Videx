@@ -35,15 +35,19 @@ public class BusinessService : IBusinessService
     {
         var now = DateTime.UtcNow;
 
-        // Single query: visible = active subscription OR active free trial
-        // Using .Any() subqueries so EF Core generates a clean EXISTS / IN clause
-        // instead of loading IDs into memory and using HashSet.Contains (which can
-        // silently fail with Npgsql when the in-list is empty or type-mismatched).
+        // Build an IQueryable<Guid> of business IDs that have an active subscription.
+        // Using a non-materialised IQueryable means EF Core translates this to a
+        // correlated IN (SELECT ...) subquery rather than an in-memory list, which
+        // is more reliable with Npgsql's Guid/uuid type inference.
+        var activeSubBizIds = _uow.Repository<Subscription>().Query()
+            .Where(s => s.Status == SubscriptionStatus.Active)
+            .Select(s => s.BusinessId);
+
         var query = _uow.Repository<Business>().Query()
             .Include(b => b.StoreLocations)
             .Include(b => b.Videos)
             .Where(b => b.IsActive && (
-                b.Subscriptions.Any(s => s.Status == SubscriptionStatus.Active) ||
+                activeSubBizIds.Contains(b.Id) ||
                 (b.TrialEndsAt.HasValue && b.TrialEndsAt.Value > now)
             ));
 

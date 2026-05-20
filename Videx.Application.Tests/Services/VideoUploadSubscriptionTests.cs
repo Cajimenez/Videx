@@ -46,6 +46,15 @@ public class VideoUploadSubscriptionTests
         _uowMock.Setup(u => u.Repository<Business>()).Returns(repo.Object);
     }
 
+    /// <summary>Sets up Subscription repo used by the IQueryable visibility filter in GetFilteredAsync.</summary>
+    private void SetupSubscriptionRepo(IEnumerable<Subscription>? subs = null)
+    {
+        var repo = new Mock<IRepository<Subscription>>();
+        var data = (subs ?? Enumerable.Empty<Subscription>()).ToList();
+        repo.Setup(r => r.Query()).Returns(data.AsQueryable().BuildMock());
+        _uowMock.Setup(u => u.Repository<Subscription>()).Returns(repo.Object);
+    }
+
     /// <summary>Returns a mock IFormFile with valid MP4 magic bytes in the stream.</summary>
     private static Mock<IFormFile> MakeValidMp4File(string name = "video.mp4", long size = 10_000_000)
     {
@@ -185,10 +194,8 @@ public class VideoUploadSubscriptionTests
         var subscribedBizId = Guid.NewGuid();
         var unsubscribedBizId = Guid.NewGuid();
 
-        var bizA = new Business { Id = subscribedBizId, Name = "Biz A",
-            Subscriptions = new List<Subscription> { new Subscription { BusinessId = subscribedBizId, Status = SubscriptionStatus.Active } } };
-        var bizB = new Business { Id = unsubscribedBizId, Name = "Biz B",
-            Subscriptions = new List<Subscription>() };
+        var bizA = new Business { Id = subscribedBizId, Name = "Biz A" };
+        var bizB = new Business { Id = unsubscribedBizId, Name = "Biz B" };
 
         var videos = new List<Video>
         {
@@ -201,6 +208,12 @@ public class VideoUploadSubscriptionTests
         var videoRepoMock = new Mock<IRepository<Video>>();
         videoRepoMock.Setup(r => r.Query()).Returns(videos.AsQueryable().BuildMock());
         _uowMock.Setup(u => u.Repository<Video>()).Returns(videoRepoMock.Object);
+
+        // Only subscribedBizId has an active subscription
+        SetupSubscriptionRepo(new[]
+        {
+            new Subscription { BusinessId = subscribedBizId, Status = SubscriptionStatus.Active }
+        });
 
         var result = await _service.GetFilteredAsync(new VideoFilterDto());
 
@@ -215,10 +228,8 @@ public class VideoUploadSubscriptionTests
         var activeBizId = Guid.NewGuid();
         var cancelledBizId = Guid.NewGuid();
 
-        var activeBiz = new Business { Id = activeBizId, Name = "Active",
-            Subscriptions = new List<Subscription> { new Subscription { BusinessId = activeBizId, Status = SubscriptionStatus.Active } } };
-        var cancelledBiz = new Business { Id = cancelledBizId, Name = "Cancelled",
-            Subscriptions = new List<Subscription> { new Subscription { BusinessId = cancelledBizId, Status = SubscriptionStatus.Cancelled } } };
+        var activeBiz = new Business { Id = activeBizId, Name = "Active" };
+        var cancelledBiz = new Business { Id = cancelledBizId, Name = "Cancelled" };
 
         var videos = new List<Video>
         {
@@ -231,6 +242,13 @@ public class VideoUploadSubscriptionTests
         var videoRepoMock = new Mock<IRepository<Video>>();
         videoRepoMock.Setup(r => r.Query()).Returns(videos.AsQueryable().BuildMock());
         _uowMock.Setup(u => u.Repository<Video>()).Returns(videoRepoMock.Object);
+
+        // Only activeBizId has Active subscription; cancelledBizId has Cancelled — not included
+        SetupSubscriptionRepo(new[]
+        {
+            new Subscription { BusinessId = activeBizId, Status = SubscriptionStatus.Active },
+            new Subscription { BusinessId = cancelledBizId, Status = SubscriptionStatus.Cancelled }
+        });
 
         var result = await _service.GetFilteredAsync(new VideoFilterDto());
 

@@ -81,6 +81,15 @@ public class VideoServiceZoneTests
         return repo;
     }
 
+    /// <summary>Sets up the Subscription repo used by the IQueryable visibility filter in GetFilteredAsync.</summary>
+    private void SetupSubscriptionRepo(IEnumerable<Subscription>? subs = null)
+    {
+        var repo = new Mock<IRepository<Subscription>>();
+        var data = (subs ?? Enumerable.Empty<Subscription>()).ToList();
+        repo.Setup(r => r.Query()).Returns(data.AsQueryable().BuildMock());
+        _uowMock.Setup(u => u.Repository<Subscription>()).Returns(repo.Object);
+    }
+
     private static Mock<IFormFile> MakeFile()
     {
         // MP4 magic: ftyp at offset 4 (bytes 4-7 = 0x66 0x74 0x79 0x70)
@@ -332,8 +341,7 @@ public class VideoServiceZoneTests
         var targetZoneId = Guid.NewGuid();
         var otherZoneId = Guid.NewGuid();
 
-        var biz = new Business { Id = bizId, Name = "Biz",
-            Subscriptions = new List<Subscription> { new Subscription { BusinessId = bizId, Status = SubscriptionStatus.Active } } };
+        var biz = new Business { Id = bizId, Name = "Biz" };
 
         var videos = new List<Video>
         {
@@ -361,6 +369,8 @@ public class VideoServiceZoneTests
         videoRepoMock.Setup(r => r.Query()).Returns(videos.AsQueryable().BuildMock());
         _uowMock.Setup(u => u.Repository<Video>()).Returns(videoRepoMock.Object);
 
+        SetupSubscriptionRepo(new[] { new Subscription { BusinessId = bizId, Status = SubscriptionStatus.Active } });
+
         var filter = new VideoFilterDto(ZoneId: targetZoneId);
         var result = await _service.GetFilteredAsync(filter);
 
@@ -375,8 +385,7 @@ public class VideoServiceZoneTests
     {
         var bizId = Guid.NewGuid();
 
-        var biz = new Business { Id = bizId, Name = "Biz",
-            Subscriptions = new List<Subscription> { new Subscription { BusinessId = bizId, Status = SubscriptionStatus.Active } } };
+        var biz = new Business { Id = bizId, Name = "Biz" };
 
         var videos = new List<Video>
         {
@@ -397,6 +406,8 @@ public class VideoServiceZoneTests
         var videoRepoMock = new Mock<IRepository<Video>>();
         videoRepoMock.Setup(r => r.Query()).Returns(videos.AsQueryable().BuildMock());
         _uowMock.Setup(u => u.Repository<Video>()).Returns(videoRepoMock.Object);
+
+        SetupSubscriptionRepo(new[] { new Subscription { BusinessId = bizId, Status = SubscriptionStatus.Active } });
 
         var filter = new VideoFilterDto(); // no zone filter
         var result = await _service.GetFilteredAsync(filter);
