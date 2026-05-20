@@ -142,10 +142,11 @@
               class="ocs-rec-inline-btn"
               :class="{ 'ocs-rec-inline-active': isRecording }"
               :title="isRecording ? $t('clip.stopRecord') : $t('clip.holdToRecord')"
-              @pointerdown.prevent="onRecordStart"
+              @pointerdown="onRecordStart"
               @pointerup="onRecordEnd"
               @pointercancel="onRecordEnd"
               @pointerleave="onRecordEnd"
+              @contextmenu.prevent
             >
               <span class="ocs-rec-inline-dot"></span>
               <span class="ocs-rec-inline-label">
@@ -393,53 +394,70 @@ let mediaRecorder    = null
 let recordedChunks   = []
 let recordedBlob     = null
 let recordedMime     = ''
+let rafId            = null   // requestAnimationFrame handle for canvas draw loop
 
-/** URL of the currently-playing segment (fallback when captureStream unavailable) */
+/** URL of the currently-playing segment (fallback when recording unavailable) */
 const activeSegUrl = computed(() =>
   activeIdx.value >= 0 ? (segments.value[activeIdx.value]?.url ?? null) : null
 )
 
 function bestMime() {
   if (typeof MediaRecorder === 'undefined') return ''
-  const types = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
+  const types = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
   return types.find(t => MediaRecorder.isTypeSupported(t)) ?? ''
 }
 
 function openShareModal() {
-  recordedBlob = null   // show segment URL, not a recorded blob
+  recordedBlob = null   // share segment URL, not a recorded blob
   if (activeSegUrl.value) showShareModal.value = true
 }
 
-function onRecordStart(e) {
-  e.preventDefault()   // suppress mobile long-press context menu
+function onRecordStart() {
   if (isRecording.value) return
 
   const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
   const v = vid(activeComp)
-  if (!v) return
+  if (!v || v.readyState < 2) return
 
   recordedChunks = []
   recordedBlob   = null
 
-  if (typeof v.captureStream === 'function') {
-    try {
-      recordedMime = bestMime()
-      const stream = v.captureStream()
-      const opts   = recordedMime ? { mimeType: recordedMime } : {}
-      mediaRecorder = new MediaRecorder(stream, opts)
-      mediaRecorder.ondataavailable = ev => { if (ev.data?.size > 0) recordedChunks.push(ev.data) }
-      mediaRecorder.onstop = () => {
-        recordedBlob = new Blob(recordedChunks, { type: recordedMime || 'video/webm' })
-        showShareModal.value = true
-      }
-      mediaRecorder.start(100)
-      isRecording.value = true
-    } catch (err) {
-      console.warn('captureStream failed, falling back to segment URL share:', err)
-      showShareModal.value = true   // iOS / unsupported: share segment URL directly
+  // Canvas approach: draw video frames to a canvas, then record canvas.captureStream().
+  // This works with HLS.js MSE (blob: src) where captureStream() on <video> is unreliable.
+  const canvas = document.createElement('canvas')
+  canvas.width  = v.videoWidth  || 1280
+  canvas.height = v.videoHeight || 720
+  const ctx = canvas.getContext('2d')
+
+  if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
+    // iOS Safari: no canvas.captureStream → share segment URL instead
+    showShareModal.value = true
+    return
+  }
+
+  try {
+    recordedMime  = bestMime()
+    const stream  = canvas.captureStream(30)
+    const opts    = recordedMime ? { mimeType: recordedMime } : {}
+    mediaRecorder = new MediaRecorder(stream, opts)
+
+    mediaRecorder.ondataavailable = ev => { if (ev.data?.size > 0) recordedChunks.push(ev.data) }
+    mediaRecorder.onstop = () => {
+      recordedBlob = new Blob(recordedChunks, { type: recordedMime || 'video/webm' })
+      showShareModal.value = true
     }
-  } else {
-    // iOS Safari: captureStream not available → share segment URL
+
+    const drawLoop = () => {
+      if (!isRecording.value) return
+      if (v.readyState >= 2) ctx.drawImage(v, 0, 0, canvas.width, canvas.height)
+      rafId = requestAnimationFrame(drawLoop)
+    }
+
+    mediaRecorder.start(100)
+    isRecording.value = true
+    drawLoop()
+  } catch (err) {
+    console.warn('Canvas recording failed:', err)
     showShareModal.value = true
   }
 }
@@ -447,8 +465,9 @@ function onRecordStart(e) {
 function onRecordEnd() {
   if (!isRecording.value) return
   isRecording.value = false
+  if (rafId) { cancelAnimationFrame(rafId); rafId = null }
   if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-    mediaRecorder.stop()   // triggers onstop → showShareModal
+    mediaRecorder.stop()   // triggers onstop → opens share modal
   }
 }
 
