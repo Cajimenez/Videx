@@ -123,9 +123,14 @@
 
         <div class="ocs-now">
           <span>{{ currentLabel || $t('ocs.noSegmentSelected') }}</span>
-          <span v-if="totalQueueDuration > 0" class="ocs-queue-timer">
-            {{ fmtDuration(cumulativeTime) }} / {{ fmtDuration(totalQueueDuration) }}
-          </span>
+          <div class="d-flex align-items-center gap-2">
+            <span v-if="totalQueueDuration > 0" class="ocs-queue-timer">
+              {{ fmtDuration(cumulativeTime) }} / {{ fmtDuration(totalQueueDuration) }}
+            </span>
+            <button v-if="activeIdx >= 0" class="ocs-share-inline-btn" :title="$t('clip.sharePlay')" @click="openShareModal">
+              <i class="bi bi-share-fill"></i>
+            </button>
+          </div>
         </div>
 
         <div v-if="segments.length" class="ocs-timeline-wrap">
@@ -1100,6 +1105,23 @@ onMounted(async () => {
   letter-spacing: .3px;
   white-space: nowrap;
 }
+
+.ocs-share-inline-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid #34324b;
+  background: var(--bg3, #171628);
+  color: var(--gold, #f59e0b);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background .12s;
+  flex-shrink: 0;
+}
+.ocs-share-inline-btn:hover { background: rgba(139,92,246,.25); }
 
 .ocs-timeline-wrap { padding: 12px 14px 14px; border-top: 1px solid var(--border, #2d2a43); }
 
