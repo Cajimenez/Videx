@@ -119,15 +119,6 @@
             <i :class="isFullscreen ? 'bi bi-fullscreen-exit' : 'bi bi-fullscreen'"></i>
           </button>
 
-          <!-- Share clip button (shown only when a segment is active) -->
-          <button
-            v-if="activeIdx >= 0"
-            class="ocs-rec-btn"
-            :title="$t('clip.sharePlay')"
-            @click="openShareModal"
-          >
-            <i class="bi bi-share-fill" style="color:#fff;font-size:18px;"></i>
-          </button>
         </div>
 
         <div class="ocs-now">
@@ -1195,29 +1186,6 @@ onMounted(async () => {
   .ocs-filters { grid-template-columns: 1fr; }
 }
 
-/* ── Share button ───────────────────────────────────────────────────────── */
-.ocs-rec-btn {
-  position: absolute;
-  bottom: 52px;          /* above the native controls bar */
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: 2px solid rgba(255,255,255,.75);
-  background: rgba(0,0,0,.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity .15s, background .12s;
-}
-.ocs-rec-btn:hover { background: rgba(139,92,246,.7); }
-.ocs-player-wrap:hover .ocs-rec-btn,
-.ocs-player-wrap:fullscreen .ocs-rec-btn,
-.ocs-player-wrap:-webkit-full-screen .ocs-rec-btn { opacity: 1; }
 
 /* ── Share modal ────────────────────────────────────────────────────────── */
 .ocs-share-overlay {
