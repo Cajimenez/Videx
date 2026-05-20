@@ -127,6 +127,15 @@
             <span v-if="totalQueueDuration > 0" class="ocs-queue-timer">
               {{ fmtDuration(cumulativeTime) }} / {{ fmtDuration(totalQueueDuration) }}
             </span>
+            <!-- Share segment URL -->
+            <button
+              v-if="activeIdx >= 0"
+              class="ocs-share-inline-btn"
+              :title="$t('clip.sharePlay')"
+              @click="openShareModal"
+            >
+              <i class="bi bi-share-fill"></i>
+            </button>
             <!-- Hold to record -->
             <button
               v-if="activeIdx >= 0"
@@ -394,6 +403,11 @@ function bestMime() {
   if (typeof MediaRecorder === 'undefined') return ''
   const types = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
   return types.find(t => MediaRecorder.isTypeSupported(t)) ?? ''
+}
+
+function openShareModal() {
+  recordedBlob = null   // show segment URL, not a recorded blob
+  if (activeSegUrl.value) showShareModal.value = true
 }
 
 function onRecordStart(e) {
@@ -1182,6 +1196,24 @@ onMounted(async () => {
   letter-spacing: .3px;
   white-space: nowrap;
 }
+
+/* ── Share button ───────────────────────────────────────────────────────── */
+.ocs-share-inline-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid #34324b;
+  background: var(--bg3, #171628);
+  color: var(--gold, #f59e0b);
+  font-size: 13px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background .12s;
+}
+.ocs-share-inline-btn:hover { background: rgba(139,92,246,.25); }
 
 /* ── Hold-to-record button ──────────────────────────────────────────────── */
 .ocs-rec-inline-btn {
