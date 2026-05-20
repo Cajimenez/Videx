@@ -768,7 +768,8 @@ function onPlayerError(msg) {
 // ── Dual-buffer helpers ───────────────────────────────────────────────────────
 
 /** Raw video element from a HlsVideoPlayer component ref */
-function vid(playerComp) { return playerComp?.videoEl?.value ?? null }
+// Vue 3 auto-unwraps refs exposed via defineExpose, so videoEl IS the HTMLVideoElement
+function vid(playerComp) { return playerComp?.videoEl ?? null }
 
 /** Silence a video without touching Vue props (instant, no batch delay) */
 function silencePlayer(playerComp) {
