@@ -155,6 +155,9 @@
           </div>
         </div>
 
+        <!-- Temporary debug line — remove once recording works -->
+        <div v-if="recDebug" style="padding:4px 14px;font-size:11px;color:#f59e0b;font-family:monospace;">{{ recDebug }}</div>
+
         <div v-if="segments.length" class="ocs-timeline-wrap">
           <div class="ocs-timeline">
             <div
@@ -400,11 +403,8 @@ const activeSegUrl = computed(() =>
   activeIdx.value >= 0 ? (segments.value[activeIdx.value]?.url ?? null) : null
 )
 
-function bestMime() {
-  if (typeof MediaRecorder === 'undefined') return ''
-  const types = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
-  return types.find(t => MediaRecorder.isTypeSupported(t)) ?? ''
-}
+// Visible debug status — shown below the record button temporarily
+const recDebug = ref('')
 
 function openShareModal() {
   recordedBlob = null   // share segment URL, not a recorded blob
@@ -412,46 +412,47 @@ function openShareModal() {
 }
 
 function onRecordStart(e) {
-  // Capture the pointer so pointerup fires on release even if finger drifts off the button
   try { e.currentTarget?.setPointerCapture(e.pointerId) } catch (_) {}
 
   if (isRecording.value) return
 
   const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
   const v = vid(activeComp)
-  if (!v) return
+  if (!v) { recDebug.value = 'ERR: no video element'; return }
 
+  recDebug.value = `v ok rs=${v.readyState} ${v.videoWidth}x${v.videoHeight}`
   recordedChunks = []
   recordedBlob   = null
 
-  // Canvas approach: draw video frames to a canvas, then record canvas.captureStream().
-  // This works with HLS.js MSE (blob: src) where captureStream() on <video> is unreliable.
   const canvas = document.createElement('canvas')
   canvas.width  = v.videoWidth  || 1280
   canvas.height = v.videoHeight || 720
   const ctx = canvas.getContext('2d')
 
   if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
-    // iOS Safari: no canvas.captureStream → share segment URL instead
+    recDebug.value = 'ERR: no captureStream/MediaRecorder → sharing URL'
     showShareModal.value = true
     return
   }
 
   try {
-    recordedMime  = bestMime()
-    const stream  = canvas.captureStream(30)
-    const opts    = recordedMime ? { mimeType: recordedMime } : {}
-    mediaRecorder = new MediaRecorder(stream, opts)
+    // Use video-only codec — canvas stream has no audio track so opus codecs throw
+    const stream = canvas.captureStream(30)
+    // Let the browser pick format; read back the chosen mimeType after construction
+    mediaRecorder = new MediaRecorder(stream)
+    recordedMime  = mediaRecorder.mimeType || 'video/webm'
+    recDebug.value = `recording… mime=${recordedMime}`
 
     mediaRecorder.ondataavailable = ev => { if (ev.data?.size > 0) recordedChunks.push(ev.data) }
     mediaRecorder.onstop = () => {
-      recordedBlob = new Blob(recordedChunks, { type: recordedMime || 'video/webm' })
+      recordedBlob = new Blob(recordedChunks, { type: recordedMime })
+      recDebug.value = `done ${(recordedBlob.size / 1024).toFixed(0)} KB`
       showShareModal.value = true
     }
 
     const drawLoop = () => {
       if (!isRecording.value) return
-      if (v.readyState >= 2) ctx.drawImage(v, 0, 0, canvas.width, canvas.height)
+      ctx.drawImage(v, 0, 0, canvas.width, canvas.height)
       rafId = requestAnimationFrame(drawLoop)
     }
 
@@ -459,8 +460,8 @@ function onRecordStart(e) {
     isRecording.value = true
     drawLoop()
   } catch (err) {
-    console.warn('Canvas recording failed:', err)
-    showShareModal.value = true
+    recDebug.value = `ERR: ${err.message}`
+    console.error('Canvas recording failed:', err)
   }
 }
 
