@@ -62,16 +62,14 @@ public class CommentService : ICommentService
         await _uow.Repository<Comment>().AddAsync(comment, ct);
         await _uow.SaveChangesAsync(ct);
 
-        // Re-fetch with full navigation graph for notifications
+        // Re-fetch with User navigation for the response DTO
         var saved = await _uow.Repository<Comment>().Query()
             .Include(c => c.User)
-            .Include(c => c.Video)
-                .ThenInclude(v => v.Business)
-                    .ThenInclude(b => b.Owner)
             .FirstOrDefaultAsync(c => c.Id == comment.Id, ct);
 
-        if (saved != null)
-            await SendCommentNotificationsAsync(saved, userId, ct);
+        // Send notifications only when the comment is on a real stored video
+        // (VideoId could be a synthetic segment UUID with no Video row)
+        await TrySendCommentNotificationsAsync(comment.VideoId, saved!, userId, ct);
 
         return Result<CommentDto>.Success(_mapper.Map<CommentDto>(saved!));
     }
@@ -90,11 +88,23 @@ public class CommentService : ICommentService
 
     // ── Email helpers ────────────────────────────────────────────────────────
 
-    private async Task SendCommentNotificationsAsync(Comment comment, string commenterId, CancellationToken ct)
+    private async Task TrySendCommentNotificationsAsync(Guid videoId, Comment comment, string commenterId, CancellationToken ct)
+    {
+        // Load the real video (if any) — VideoId may be a synthetic segment UUID
+        var video = await _uow.Repository<Video>().Query()
+            .Include(v => v.Business)
+                .ThenInclude(b => b.Owner)
+            .FirstOrDefaultAsync(v => v.Id == videoId, ct);
+
+        if (video == null) return;   // synthetic segment — no notifications needed
+
+        await SendCommentNotificationsAsync(video, comment, commenterId, ct);
+    }
+
+    private async Task SendCommentNotificationsAsync(Video video, Comment comment, string commenterId, CancellationToken ct)
     {
         try
         {
-            var video       = comment.Video;
             var commenter   = comment.User;
             var commenterName = $"{commenter.FirstName} {commenter.LastName}".Trim();
             if (string.IsNullOrEmpty(commenterName)) commenterName = commenter.Email ?? "A user";

@@ -348,7 +348,8 @@ namespace Videx.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.HasIndex("VideoId");
+                    b.HasIndex("VideoId")
+                        .HasDatabaseName("IX_Comments_VideoId");
 
                     b.ToTable("Comments");
                 });
@@ -709,15 +710,7 @@ namespace Videx.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Videx.Domain.Entities.Video", "Video")
-                        .WithMany("Comments")
-                        .HasForeignKey("VideoId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.Navigation("User");
-
-                    b.Navigation("Video");
                 });
 
             modelBuilder.Entity("Videx.Domain.Entities.Payment", b =>
@@ -823,11 +816,6 @@ namespace Videx.Infrastructure.Migrations
             modelBuilder.Entity("Videx.Domain.Entities.Subscription", b =>
                 {
                     b.Navigation("Payments");
-                });
-
-            modelBuilder.Entity("Videx.Domain.Entities.Video", b =>
-                {
-                    b.Navigation("Comments");
                 });
 
             modelBuilder.Entity("Videx.Domain.Entities.Zone", b =>

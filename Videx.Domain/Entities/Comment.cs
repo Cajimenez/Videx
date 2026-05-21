@@ -8,5 +8,7 @@ public class Comment : BaseEntity
     public Guid VideoId { get; set; }
 
     public ApplicationUser User { get; set; } = null!;
-    public Video Video { get; set; } = null!;
+    // Navigation to Video is optional — VideoId may be a synthetic segment UUID
+    // that has no corresponding row in the Videos table.
+    public Video? Video { get; set; }
 }

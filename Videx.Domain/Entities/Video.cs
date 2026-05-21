@@ -26,5 +26,7 @@ public class Video : BaseEntity
     public Guid? ZoneId { get; set; }
     public Zone? Zone { get; set; }
 
+    // Comments are keyed by VideoId which may be a synthetic segment UUID;
+    // no FK constraint is enforced — use commentApi.getByVideo(id) to query.
     public ICollection<Comment> Comments { get; set; } = new List<Comment>();
 }

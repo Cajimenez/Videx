@@ -100,14 +100,17 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         });
 
         // Comment
+        // VideoId is intentionally NOT a FK — it stores either a real Video UUID
+        // or a synthetic segment UUID generated on the client. No FK constraint.
         builder.Entity<Comment>(e =>
         {
             e.HasKey(x => x.Id);
             e.Property(x => x.Content).IsRequired().HasMaxLength(1000);
             e.HasOne(x => x.User).WithMany(x => x.Comments)
                 .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
-            e.HasOne(x => x.Video).WithMany(x => x.Comments)
-                .HasForeignKey(x => x.VideoId).OnDelete(DeleteBehavior.Cascade);
+            e.Ignore(x => x.Video);   // no navigation — VideoId is a plain column
+            e.Property(x => x.VideoId).IsRequired();
+            e.HasIndex(x => x.VideoId).HasDatabaseName("IX_Comments_VideoId");
             e.HasQueryFilter(x => !x.IsDeleted);
         });
     }
