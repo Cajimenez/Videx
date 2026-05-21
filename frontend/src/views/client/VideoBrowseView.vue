@@ -179,11 +179,23 @@
 
           <!-- Post form -->
           <div v-if="auth.isLoggedIn" class="ocs-comment-form">
-            <input type="text" class="ocs-control ocs-comment-input"
-              v-model="newComment"
-              :placeholder="$t('comment.placeholder')"
-              @keyup.enter="postSegmentComment"
-              maxlength="500" />
+            <div class="ocs-comment-input-wrap">
+              <input type="text" class="ocs-control ocs-comment-input"
+                v-model="newComment"
+                :placeholder="$t('comment.placeholder')"
+                @keyup.enter="postSegmentComment"
+                maxlength="500" />
+              <button class="ocs-picker-btn" @click.stop="toggleEmoji" type="button" title="Emoji">😊</button>
+              <button class="ocs-picker-btn ocs-gif-btn" @click.stop="toggleGif" type="button" title="GIF">GIF</button>
+              <!-- Emoji picker -->
+              <div v-if="showEmoji" class="ocs-picker-popup" v-click-outside="closeEmoji">
+                <EmojiPicker @select="insertEmoji" />
+              </div>
+              <!-- GIF picker -->
+              <div v-if="showGif" class="ocs-picker-popup ocs-gif-popup" v-click-outside="closeGif">
+                <GifPicker @select="sendGif" />
+              </div>
+            </div>
             <button class="ocs-button ocs-comment-btn"
               @click="postSegmentComment"
               :disabled="!newComment.trim() || postingComment">
@@ -214,7 +226,8 @@
                     <i class="bi bi-trash3 small"></i>
                   </button>
                 </div>
-                <p class="ocs-comment-body">{{ c.content }}</p>
+                <img v-if="c.isGif" :src="c.content" class="ocs-comment-gif" :alt="$t('comment.gif')" />
+                <p v-else class="ocs-comment-body">{{ c.content }}</p>
               </div>
             </div>
           </div>
@@ -296,6 +309,8 @@ import { commentApi }  from '@/api/comments'
 import { useAuthStore } from '@/stores/auth'
 import { fromNow }     from '@/utils/dateUtils'
 import HlsVideoPlayer  from '@/components/video/HlsVideoPlayer.vue'
+import EmojiPicker from '@/components/comments/EmojiPicker.vue'
+import GifPicker   from '@/components/comments/GifPicker.vue'
 
 const { t } = useI18n()
 const route  = useRoute()
@@ -568,6 +583,37 @@ const newComment       = ref('')
 const postingComment   = ref(false)
 const commentError     = ref('')
 const currentSegId     = ref(null)
+const showEmoji        = ref(false)
+const showGif          = ref(false)
+
+// ── Click-outside directive (closes pickers when clicking elsewhere) ──────────
+const vClickOutside = {
+  mounted(el, binding) {
+    el._clickOutside = (e) => { if (!el.contains(e.target)) binding.value(e) }
+    document.addEventListener('click', el._clickOutside)
+  },
+  unmounted(el) { document.removeEventListener('click', el._clickOutside) }
+}
+
+function toggleEmoji() { showEmoji.value = !showEmoji.value; showGif.value = false }
+function toggleGif()   { showGif.value   = !showGif.value;  showEmoji.value = false }
+function closeEmoji()  { showEmoji.value = false }
+function closeGif()    { showGif.value   = false }
+function insertEmoji(emoji) { newComment.value += emoji }
+
+async function sendGif(url) {
+  showGif.value    = false
+  postingComment.value = true
+  commentError.value   = ''
+  try {
+    const { data } = await commentApi.create({ videoId: currentSegId.value, content: url, isGif: true })
+    segComments.value.unshift(data)
+  } catch (e) {
+    commentError.value = e.response?.data?.error || t('comment.failedToPost')
+  } finally {
+    postingComment.value = false
+  }
+}
 
 const loading = reactive({
   businesses: false, locations: false, zones: false,
@@ -1567,4 +1613,52 @@ watch(
 .ocs-comment-body {
   font-size: 12px; color: #ccc; margin: 0; white-space: pre-wrap;
 }
+.ocs-comment-gif {
+  max-width: 200px;
+  max-height: 150px;
+  border-radius: 8px;
+  margin-top: 4px;
+  display: block;
+}
+
+/* ── Emoji / GIF picker integration ─────────────────────────────────────── */
+.ocs-comment-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 4px;
+}
+
+.ocs-picker-btn {
+  flex-shrink: 0;
+  width: 30px;
+  height: 38px;
+  border: 1px solid #34324b;
+  border-radius: 8px;
+  background: var(--bg3, #171628);
+  cursor: pointer;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .12s;
+  padding: 0;
+}
+.ocs-picker-btn:hover { background: rgba(139,92,246,.25); }
+
+.ocs-gif-btn {
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--gold, #f59e0b);
+  letter-spacing: .5px;
+}
+
+.ocs-picker-popup {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 200;
+}
+.ocs-gif-popup { left: auto; right: 0; }
 </style>

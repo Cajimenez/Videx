@@ -396,6 +396,7 @@ export default {
     loginToComment: 'Inicia sesión para comentar',
     noComments: 'Aún no hay comentarios. ¡Sé el primero!',
     failedToPost: 'Error al publicar el comentario.',
+    gif: 'GIF',
   },
   userProfile: {
     title: 'Mi perfil',

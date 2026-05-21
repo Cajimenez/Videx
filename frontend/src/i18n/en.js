@@ -396,6 +396,7 @@ export default {
     loginToComment: 'Sign in to leave a comment',
     noComments: 'No comments yet. Be the first!',
     failedToPost: 'Failed to post comment.',
+    gif: 'GIF',
   },
   userProfile: {
     title: 'My Profile',
