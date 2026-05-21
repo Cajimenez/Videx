@@ -1,4 +1,9 @@
 import dayjs from 'dayjs'
+import relativeTime from 'dayjs/plugin/relativeTime'
+
+// Register once here so every consumer of fromNow() works regardless of which
+// components have been mounted (dayjs plugins are global, idempotent to re-extend).
+dayjs.extend(relativeTime)
 
 /**
  * Ensures a date string from the API (which is always UTC but may lack the
