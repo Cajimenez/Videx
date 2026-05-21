@@ -66,6 +66,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
                 .HasForeignKey(x => x.StoreLocationId).OnDelete(DeleteBehavior.ClientSetNull);
             e.HasOne(x => x.Zone).WithMany(x => x.Videos)
                 .HasForeignKey(x => x.ZoneId).OnDelete(DeleteBehavior.ClientSetNull);
+            // Comments.VideoId is NOT a FK — suppress EF auto-detection from this collection
+            e.Ignore(x => x.Comments);
             e.HasQueryFilter(x => !x.IsDeleted);
 
             // Indexes for time-based and zone-based queries
