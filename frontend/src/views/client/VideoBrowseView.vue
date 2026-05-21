@@ -473,43 +473,76 @@ function onRecordStart(e) {
   const v = vid(activeComp)
   if (!v) return
 
+  if (typeof MediaRecorder === 'undefined') {
+    // Browser has no recording support — open share modal with URL fallback
+    showShareModal.value = true
+    return
+  }
+
   recordedChunks = []
   recordedBlob   = null
+
+  // Prefer MP4/H.264 (plays natively on iOS, Windows, macOS) then fall back to WebM variants
+  const preferredTypes = [
+    'video/mp4;codecs=avc1,mp4a.40.2',
+    'video/mp4;codecs=avc1',
+    'video/mp4',
+    'video/webm;codecs=h264,opus',
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+  ]
+  const mimeType = preferredTypes.find(t => MediaRecorder.isTypeSupported(t)) ?? ''
+
+  const startRecorder = (stream) => {
+    try {
+      const opts = mimeType ? { mimeType } : {}
+      mediaRecorder = new MediaRecorder(stream, opts)
+      recordedMime  = mediaRecorder.mimeType || mimeType || 'video/webm'
+
+      mediaRecorder.ondataavailable = ev => { if (ev.data?.size > 0) recordedChunks.push(ev.data) }
+      mediaRecorder.onstop = () => {
+        recordedBlob = new Blob(recordedChunks, { type: recordedMime })
+        showShareModal.value = true
+      }
+
+      mediaRecorder.start(100)
+      isRecording.value = true
+    } catch (err) {
+      console.error('MediaRecorder start failed:', err)
+    }
+  }
+
+  // Strategy 1: captureStream() on the <video> element — preserves audio track (Chrome/Firefox/Android)
+  if (typeof v.captureStream === 'function') {
+    try {
+      startRecorder(v.captureStream())
+      return
+    } catch (_) { /* fall through to canvas path */ }
+  }
+
+  // Strategy 2: canvas draw-loop — video-only (Safari / iOS fallback)
+  if (typeof document.createElement('canvas').captureStream !== 'function') {
+    // Neither API available — open share modal with URL fallback
+    showShareModal.value = true
+    return
+  }
 
   const canvas = document.createElement('canvas')
   canvas.width  = v.videoWidth  || 1280
   canvas.height = v.videoHeight || 720
   const ctx = canvas.getContext('2d')
 
-  if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
-    showShareModal.value = true
-    return
-  }
+  const canvasStream = canvas.captureStream(30)
+  startRecorder(canvasStream)
 
-  try {
-    // Use video-only codec — canvas stream has no audio track so opus codecs throw
-    const stream = canvas.captureStream(30)
-    // Let the browser pick format; read back the chosen mimeType after construction
-    mediaRecorder = new MediaRecorder(stream)
-    recordedMime  = mediaRecorder.mimeType || 'video/webm'
-
-    mediaRecorder.ondataavailable = ev => { if (ev.data?.size > 0) recordedChunks.push(ev.data) }
-    mediaRecorder.onstop = () => {
-      recordedBlob = new Blob(recordedChunks, { type: recordedMime })
-      showShareModal.value = true
-    }
-
+  if (isRecording.value) {
     const drawLoop = () => {
       if (!isRecording.value) return
       ctx.drawImage(v, 0, 0, canvas.width, canvas.height)
       rafId = requestAnimationFrame(drawLoop)
     }
-
-    mediaRecorder.start(100)
-    isRecording.value = true
     drawLoop()
-  } catch (err) {
-    console.error('Canvas recording failed:', err)
   }
 }
 
