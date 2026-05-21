@@ -16,11 +16,18 @@ public class CommentController : ControllerBase
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
     [HttpGet("video/{videoId:guid}")]
-    [Authorize]
     public async Task<IActionResult> GetByVideo(Guid videoId, CancellationToken ct)
     {
         var result = await _commentService.GetByVideoIdAsync(videoId, ct);
-        return Ok(result.Value);
+        var isAuthenticated = User.Identity?.IsAuthenticated == true;
+
+        // Strip profile picture URLs for unauthenticated callers so guest
+        // requests never expose personal avatar URLs.
+        var comments = result.Value?.Select(c => isAuthenticated
+            ? c
+            : c with { UserProfilePictureUrl = null });
+
+        return Ok(comments);
     }
 
     [HttpPost]

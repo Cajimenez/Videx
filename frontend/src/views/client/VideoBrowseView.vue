@@ -199,35 +199,34 @@
           </div>
           <div v-if="commentError" class="ocs-helper-error small mt-1">{{ commentError }}</div>
 
-          <!-- List — only loaded and shown for authenticated users -->
-          <template v-if="auth.isLoggedIn">
-            <div v-if="loadingComments" class="ocs-empty">
-              <span class="spinner-border spinner-border-sm me-1" style="color:var(--gold);"></span>
-            </div>
-            <div v-else-if="segComments.length === 0" class="ocs-empty">{{ $t('comment.noComments') }}</div>
-            <div v-else class="ocs-comment-list">
-              <div v-for="c in segComments" :key="c.id" class="ocs-comment-row">
-                <div class="ocs-comment-avatar">
-                  <img v-if="c.userProfilePictureUrl" :src="getMediaUrl(c.userProfilePictureUrl)"
-                    class="w-100 h-100 rounded-circle" style="object-fit:cover;" />
-                  <span v-else>{{ c.userFullName?.[0] || '?' }}</span>
+          <!-- List -->
+          <div v-if="loadingComments" class="ocs-empty">
+            <span class="spinner-border spinner-border-sm me-1" style="color:var(--gold);"></span>
+          </div>
+          <div v-else-if="segComments.length === 0" class="ocs-empty">{{ $t('comment.noComments') }}</div>
+          <div v-else class="ocs-comment-list">
+            <div v-for="c in segComments" :key="c.id" class="ocs-comment-row">
+              <div class="ocs-comment-avatar">
+                <img v-if="auth.isLoggedIn && c.userProfilePictureUrl"
+                  :src="getMediaUrl(c.userProfilePictureUrl)"
+                  class="w-100 h-100 rounded-circle" style="object-fit:cover;" />
+                <span v-else>{{ c.userFullName?.[0] || '?' }}</span>
+              </div>
+              <div class="flex-grow-1">
+                <div class="ocs-comment-meta">
+                  <span class="ocs-comment-name">{{ c.userFullName }}</span>
+                  <span class="ocs-comment-time">{{ fromNow(c.createdAt) }}</span>
+                  <button v-if="auth.user?.id === c.userId"
+                    class="btn btn-sm btn-link p-0 ms-auto" style="color:#f87171;"
+                    @click="deleteSegmentComment(c.id)">
+                    <i class="bi bi-trash3 small"></i>
+                  </button>
                 </div>
-                <div class="flex-grow-1">
-                  <div class="ocs-comment-meta">
-                    <span class="ocs-comment-name">{{ c.userFullName }}</span>
-                    <span class="ocs-comment-time">{{ fromNow(c.createdAt) }}</span>
-                    <button v-if="auth.user?.id === c.userId"
-                      class="btn btn-sm btn-link p-0 ms-auto" style="color:#f87171;"
-                      @click="deleteSegmentComment(c.id)">
-                      <i class="bi bi-trash3 small"></i>
-                    </button>
-                  </div>
-                  <img v-if="c.isGif" :src="c.content" class="ocs-comment-gif" :alt="$t('comment.gif')" />
-                  <p v-else class="ocs-comment-body">{{ c.content }}</p>
-                </div>
+                <img v-if="c.isGif" :src="c.content" class="ocs-comment-gif" :alt="$t('comment.gif')" />
+                <p v-else class="ocs-comment-body">{{ c.content }}</p>
               </div>
             </div>
-          </template>
+          </div>
         </div>
 
       </div>
@@ -764,7 +763,6 @@ function makeSegmentId(zoneId, start) {
 async function loadSegmentComments(segId) {
   currentSegId.value = segId
   segComments.value  = []
-  if (!auth.isLoggedIn) return   // comments require authentication
   loadingComments.value = true
   try {
     const { data } = await commentApi.getByVideo(segId)
