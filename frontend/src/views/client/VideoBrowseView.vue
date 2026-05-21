@@ -206,7 +206,11 @@
           <div v-else-if="segComments.length === 0" class="ocs-empty">{{ $t('comment.noComments') }}</div>
           <div v-else class="ocs-comment-list">
             <div v-for="c in segComments" :key="c.id" class="ocs-comment-row">
-              <div class="ocs-comment-avatar">{{ c.userFullName?.[0] || '?' }}</div>
+              <div class="ocs-comment-avatar">
+                <img v-if="c.userProfilePictureUrl" :src="getMediaUrl(c.userProfilePictureUrl)"
+                  class="w-100 h-100 rounded-circle" style="object-fit:cover;" />
+                <span v-else>{{ c.userFullName?.[0] || '?' }}</span>
+              </div>
               <div class="flex-grow-1">
                 <div class="ocs-comment-meta">
                   <span class="ocs-comment-name">{{ c.userFullName }}</span>
@@ -297,6 +301,7 @@ import { ocsApi }      from '@/api/ocs'
 import { commentApi }  from '@/api/comments'
 import { useAuthStore } from '@/stores/auth'
 import { fromNow }     from '@/utils/dateUtils'
+import { getMediaUrl } from '@/utils/media'
 import HlsVideoPlayer  from '@/components/video/HlsVideoPlayer.vue'
 import EmojiPicker from '@/components/comments/EmojiPicker.vue'
 import GifPicker   from '@/components/comments/GifPicker.vue'
