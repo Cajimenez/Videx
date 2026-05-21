@@ -282,8 +282,9 @@
         <div class="ocs-share-icon">🎬</div>
         <h3 class="ocs-share-title">{{ $t('clip.sharePlay') }}</h3>
 
-        <button class="ocs-share-btn ocs-share-wa" @click="shareViaWhatsApp">
-          {{ $t('clip.downloadWhatsApp') }} <i class="bi bi-whatsapp"></i>
+        <button class="ocs-share-btn ocs-share-wa" @click="shareViaWhatsApp" :disabled="isSharingFile">
+          <span v-if="isSharingFile">{{ $t('common.loading') }}</span>
+          <span v-else>{{ $t('clip.downloadWhatsApp') }} <i class="bi bi-whatsapp"></i></span>
         </button>
         <button class="ocs-share-btn" @click="downloadClip">
           {{ $t('clip.download') }} <i class="bi bi-download"></i>
@@ -433,6 +434,7 @@ function openDatePicker() {
 const isRecording    = ref(false)
 const showShareModal = ref(false)
 const clipLinkCopied = ref(false)
+const isSharingFile  = ref(false)
 let mediaRecorder    = null
 let recordedChunks   = []
 let recordedBlob     = null
@@ -570,7 +572,7 @@ function clipFilename() {
 
 async function shareViaWhatsApp() {
   if (recordedBlob) {
-    // Try native share with the recorded file (Android Chrome)
+    // Recorded clip — share the file directly
     const file = new File([recordedBlob], clipFilename(), { type: recordedBlob.type })
     if (navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file], title: t('clip.sharePlay') }); return }
@@ -579,7 +581,28 @@ async function shareViaWhatsApp() {
     downloadClip()   // fallback: download so user can forward manually
     return
   }
-  // Share app deep-link — never exposes the raw storage URL
+
+  // No recorded blob — fetch the segment as a file and share it
+  const segUrl = activeSegUrl.value
+  if (segUrl && navigator.canShare) {
+    isSharingFile.value = true
+    try {
+      const resp = await fetch(segUrl)
+      if (resp.ok) {
+        const blob     = await resp.blob()
+        const filename = `clip-${currentLabel.value.replace(/[: –]+/g, '-')}.mp4`
+        const file     = new File([blob], filename, { type: blob.type || 'video/mp4' })
+        if (navigator.canShare({ files: [file] })) {
+          isSharingFile.value = false
+          try { await navigator.share({ files: [file], title: t('clip.sharePlay') }); return }
+          catch (e) { if (e.name === 'AbortError') return }
+        }
+      }
+    } catch { /* fall through to URL share */ }
+    finally { isSharingFile.value = false }
+  }
+
+  // Final fallback — share app deep-link
   const url  = buildShareLink()
   const text = `${t('clip.sharePlay')}: ${currentLabel.value}`
   if (navigator.share) {
