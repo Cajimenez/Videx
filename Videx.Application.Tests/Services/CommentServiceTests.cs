@@ -19,6 +19,7 @@ public class CommentServiceTests
 {
     private readonly Mock<IUnitOfWork> _uowMock;
     private readonly Mock<IRepository<Comment>> _repoMock;
+    private readonly Mock<IRepository<Video>> _videoRepoMock;
     private readonly Mock<IEmailService> _emailMock;
     private readonly Mock<UserManager<ApplicationUser>> _userManagerMock;
     private readonly IMapper _mapper;
@@ -26,13 +27,15 @@ public class CommentServiceTests
 
     public CommentServiceTests()
     {
-        _uowMock  = new Mock<IUnitOfWork>();
-        _repoMock = new Mock<IRepository<Comment>>();
+        _uowMock       = new Mock<IUnitOfWork>();
+        _repoMock      = new Mock<IRepository<Comment>>();
+        _videoRepoMock = new Mock<IRepository<Video>>();
 
         var config = new MapperConfiguration(cfg => cfg.AddProfile<CommentMappingProfile>());
         _mapper = config.CreateMapper();
 
         _uowMock.Setup(u => u.Repository<Comment>()).Returns(_repoMock.Object);
+        _uowMock.Setup(u => u.Repository<Video>()).Returns(_videoRepoMock.Object);
 
         _emailMock = new Mock<IEmailService>();
 
@@ -89,24 +92,24 @@ public class CommentServiceTests
             .Callback<Comment, CancellationToken>((c, _) => savedComment = c)
             .Returns(Task.FromResult(new Comment()));
 
-        // Query is called twice: once for save-re-fetch, once for previous-commenters lookup
+        // Comment re-fetch after save
         _repoMock.Setup(r => r.Query())
             .Returns(() =>
             {
                 var commenter = new ApplicationUser { Id = userId, FirstName = "John", LastName = "Doe" };
-                var business  = new Business { Owner = new ApplicationUser { Id = "owner-1" }, OwnerId = "owner-1" };
-                var video     = new Video { Id = videoId, Title = "Test", Business = business, BusinessId = business.Id };
-
                 var list = savedComment != null
                     ? new List<Comment> { new Comment {
                         Id = savedComment.Id, Content = savedComment.Content,
                         UserId = userId, VideoId = videoId,
                         User  = commenter,
-                        Video = video
                     }}
                     : new List<Comment>();
                 return list.AsQueryable().BuildMock();
             });
+
+        // VideoId is a synthetic segment UUID — no real Video row exists → skip notifications
+        _videoRepoMock.Setup(r => r.Query())
+            .Returns(new List<Video>().AsQueryable().BuildMock());
 
         // Act
         var result = await _service.CreateAsync(dto, userId);
