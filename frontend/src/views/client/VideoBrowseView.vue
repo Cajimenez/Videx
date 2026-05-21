@@ -127,15 +127,6 @@
             <span v-if="totalQueueDuration > 0" class="ocs-queue-timer">
               {{ fmtDuration(cumulativeTime) }} / {{ fmtDuration(totalQueueDuration) }}
             </span>
-            <!-- Share segment URL -->
-            <button
-              v-if="activeIdx >= 0"
-              class="ocs-share-inline-btn"
-              :title="$t('clip.sharePlay')"
-              @click="openShareModal"
-            >
-              <i class="bi bi-share-fill"></i>
-            </button>
             <!-- Hold to record -->
             <button
               v-if="activeIdx >= 0"
