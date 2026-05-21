@@ -1219,10 +1219,19 @@ watch(
   font-weight: 600;
   outline: none;
   min-width: 0;
+  /* Strip native iOS/Android date-picker chrome so our styles apply uniformly */
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
 }
 .ocs-control:disabled { opacity: .45; cursor: not-allowed; }
 .ocs-control:focus    { border-color: var(--purple2, #8b5cf6); box-shadow: 0 0 0 3px rgba(139,92,246,.18); }
 .ocs-control option:disabled { color: #5f5a70; }
+/* Keep the native date-picker calendar icon visible on iOS */
+input[type="date"].ocs-control::-webkit-calendar-picker-indicator {
+  filter: invert(0.7);
+  cursor: pointer;
+}
 
 .ocs-button {
   height: 42px;
