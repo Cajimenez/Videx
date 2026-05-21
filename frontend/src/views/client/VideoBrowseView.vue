@@ -570,6 +570,35 @@ function clipFilename() {
   return `clip-${label}.${ext}`
 }
 
+/** Maps a MIME type string to a safe file extension for downloaded clips. */
+function mimeToExt(mime) {
+  if (!mime) return 'mp4'
+  const m = mime.toLowerCase()
+  if (m.includes('mp4'))                         return 'mp4'
+  if (m.includes('mp2t') || m.includes('mpeg2') || m.includes('mpegts')) return 'ts'
+  if (m.includes('webm'))                        return 'webm'
+  if (m.includes('ogg'))                         return 'ogv'
+  if (m.includes('avi'))                         return 'avi'
+  if (m.includes('quicktime'))                   return 'mov'
+  return 'mp4'
+}
+
+/**
+ * Fetches a segment URL and returns { blob, mimeType, ext }.
+ * Reads the actual Content-Type from the response header so the
+ * file extension matches the real container format (MP4, MPEG-TS, etc.).
+ */
+async function fetchSegmentBlob(url) {
+  const resp = await fetch(url)
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+  const blob     = await resp.blob()
+  const mimeType = resp.headers.get('content-type')?.split(';')[0].trim()
+               || blob.type
+               || 'video/mp4'
+  const ext      = mimeToExt(mimeType)
+  return { blob, mimeType, ext }
+}
+
 async function shareViaWhatsApp() {
   if (recordedBlob) {
     // Recorded clip — share the file directly
@@ -587,16 +616,14 @@ async function shareViaWhatsApp() {
   if (segUrl && navigator.canShare) {
     isSharingFile.value = true
     try {
-      const resp = await fetch(segUrl)
-      if (resp.ok) {
-        const blob     = await resp.blob()
-        const filename = `clip-${currentLabel.value.replace(/[: –]+/g, '-')}.mp4`
-        const file     = new File([blob], filename, { type: blob.type || 'video/mp4' })
-        if (navigator.canShare({ files: [file] })) {
-          isSharingFile.value = false
-          try { await navigator.share({ files: [file], title: t('clip.sharePlay') }); return }
-          catch (e) { if (e.name === 'AbortError') return }
-        }
+      const { blob, mimeType, ext } = await fetchSegmentBlob(segUrl)
+      const label    = currentLabel.value.replace(/[: –]+/g, '-')
+      const filename = `clip-${label}.${ext}`
+      const file     = new File([blob], filename, { type: mimeType })
+      if (navigator.canShare({ files: [file] })) {
+        isSharingFile.value = false
+        try { await navigator.share({ files: [file], title: t('clip.sharePlay') }); return }
+        catch (e) { if (e.name === 'AbortError') return }
       }
     } catch { /* fall through to URL share */ }
     finally { isSharingFile.value = false }
@@ -621,15 +648,14 @@ async function downloadClip() {
     setTimeout(() => URL.revokeObjectURL(a.href), 15000)
     return
   }
-  // Fallback: download segment URL
+  // Fallback: download segment URL with the correct extension for its real container format
   const url = activeSegUrl.value; if (!url) return
   try {
-    const resp = await fetch(url)
-    if (!resp.ok) throw new Error()
-    const blob = await resp.blob()
-    const a    = document.createElement('a')
-    a.href     = URL.createObjectURL(blob)
-    a.download = `clip-${currentLabel.value.replace(/[: –]+/g, '-')}.mp4`
+    const { blob, mimeType, ext } = await fetchSegmentBlob(url)
+    const label = currentLabel.value.replace(/[: –]+/g, '-')
+    const a     = document.createElement('a')
+    a.href      = URL.createObjectURL(new Blob([blob], { type: mimeType }))
+    a.download  = `clip-${label}.${ext}`
     document.body.appendChild(a); a.click(); document.body.removeChild(a)
     setTimeout(() => URL.revokeObjectURL(a.href), 15000)
   } catch { window.open(url, '_blank') }
