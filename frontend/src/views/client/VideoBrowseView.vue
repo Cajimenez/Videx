@@ -263,6 +263,27 @@
 
   </div>
 
+  <!-- ── Share clip modal ──────────────────────────────────────────────────── -->
+  <Teleport to="body">
+    <div v-if="showShareModal" class="ocs-share-overlay" @click.self="closeShareModal">
+      <div class="ocs-share-sheet">
+        <button class="ocs-share-close" @click="closeShareModal">
+          <i class="bi bi-x-lg"></i>
+        </button>
+        <div class="ocs-share-icon">🎬</div>
+        <h3 class="ocs-share-title">{{ $t('clip.sharePlay') }}</h3>
+
+        <button class="ocs-share-btn ocs-share-wa" @click="shareViaWhatsApp">
+          {{ $t('clip.downloadWhatsApp') }} <i class="bi bi-whatsapp"></i>
+        </button>
+        <button class="ocs-share-btn" @click="copyClipLink">
+          {{ clipLinkCopied ? $t('clip.linkCopied') : $t('clip.copyLink') }}
+          <i :class="clipLinkCopied ? 'bi bi-check-lg' : 'bi bi-clipboard'"></i>
+        </button>
+      </div>
+    </div>
+  </Teleport>
+
 </template>
 
 <script setup>
@@ -398,11 +419,14 @@ function openDatePicker() {
 }
 
 // ── Clip recording (hold-to-record) ──────────────────────────────────────────
-const isRecording  = ref(false)
-let mediaRecorder  = null
-let recordedChunks = []
-let recordedMime   = ''
-let rafId          = null   // requestAnimationFrame handle for canvas draw loop
+const isRecording    = ref(false)
+const showShareModal = ref(false)
+const clipLinkCopied = ref(false)
+let mediaRecorder    = null
+let recordedChunks   = []
+let recordedBlob     = null
+let recordedMime     = ''
+let rafId            = null   // requestAnimationFrame handle for canvas draw loop
 
 // Preferred MIME types — MP4/H.264 first so clips play everywhere natively
 const preferredMimeTypes = [
@@ -436,15 +460,9 @@ function onRecordStart(e) {
       mediaRecorder.ondataavailable = ev => { if (ev.data?.size > 0) recordedChunks.push(ev.data) }
       mediaRecorder.onstop = () => {
         if (!recordedChunks.length) return
-        const blob  = new Blob(recordedChunks, { type: recordedMime })
-        const ext   = recordedMime.includes('mp4') ? 'mp4' : 'webm'
-        const label = currentLabel.value.replace(/[: –]+/g, '-')
-        const a     = document.createElement('a')
-        a.href      = URL.createObjectURL(blob)
-        a.download  = `clip-${label}.${ext}`
-        document.body.appendChild(a); a.click(); document.body.removeChild(a)
-        setTimeout(() => URL.revokeObjectURL(a.href), 15000)
+        recordedBlob = new Blob(recordedChunks, { type: recordedMime })
         recordedChunks = []
+        showShareModal.value = true
       }
 
       mediaRecorder.start(100)
@@ -484,8 +502,57 @@ function onRecordEnd() {
   isRecording.value = false
   if (rafId) { cancelAnimationFrame(rafId); rafId = null }
   if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-    mediaRecorder.stop()   // triggers onstop → auto-downloads the clip
+    mediaRecorder.stop()   // triggers onstop → opens share modal
   }
+}
+
+function closeShareModal() {
+  showShareModal.value = false
+  clipLinkCopied.value = false
+  recordedBlob   = null
+  recordedChunks = []
+}
+
+/** Build a shareable app deep-link encoding the current selection. */
+function buildShareLink() {
+  const url = new URL(window.location.href)
+  url.search = ''
+  url.searchParams.set('businessId', sel.businessId)
+  url.searchParams.set('locationId', sel.locationId)
+  url.searchParams.set('zoneId', sel.zoneId)
+  url.searchParams.set('date', sel.dateFrom)
+  url.searchParams.set('blk', sel.block)
+  if (activeIdx.value >= 0) url.searchParams.set('seg', String(activeIdx.value))
+  return url.toString()
+}
+
+async function shareViaWhatsApp() {
+  if (recordedBlob) {
+    const ext  = recordedMime.includes('mp4') ? 'mp4' : 'webm'
+    const label = currentLabel.value.replace(/[: –]+/g, '-')
+    const file  = new File([recordedBlob], `clip-${label}.${ext}`, { type: recordedBlob.type })
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: t('clip.sharePlay') }); return }
+      catch (e) { if (e.name === 'AbortError') return }
+    }
+  }
+  // Fallback — share app deep-link via WhatsApp
+  const url  = buildShareLink()
+  const text = `${t('clip.sharePlay')}: ${currentLabel.value}`
+  if (navigator.share) {
+    try { await navigator.share({ url, title: t('clip.sharePlay'), text }); return }
+    catch (e) { if (e.name === 'AbortError') return }
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(text + '\n' + url)}`, '_blank')
+}
+
+async function copyClipLink() {
+  const text = buildShareLink()
+  try {
+    await navigator.clipboard.writeText(text)
+    clipLinkCopied.value = true
+    setTimeout(() => { clipLinkCopied.value = false }, 2500)
+  } catch { /* ignore */ }
 }
 
 const businesses = ref([])
