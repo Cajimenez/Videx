@@ -368,27 +368,56 @@ function startTimeTracker(activeComp) {
 }
 
 function toggleFullscreen() {
-  if (document.fullscreenElement) {
-    document.exitFullscreen().catch(() => {})
-  } else {
-    playerWrap.value?.requestFullscreen().catch(() => {})
+  // Check current fullscreen state across standard + webkit APIs
+  const fse = document.fullscreenElement ?? document.webkitFullscreenElement
+  if (fse) {
+    // Exit fullscreen — try standard then webkit
+    ;(document.exitFullscreen?.() ?? document.webkitExitFullscreen?.())?.catch?.(() => {})
+    return
+  }
+
+  const wrap = playerWrap.value
+  if (!wrap) return
+
+  // 1. Standard Fullscreen API (Chrome, Firefox, Edge, Android Chrome)
+  if (wrap.requestFullscreen) {
+    wrap.requestFullscreen().catch(() => {})
+    return
+  }
+
+  // 2. Webkit-prefixed (older Safari desktop)
+  if (wrap.webkitRequestFullscreen) {
+    wrap.webkitRequestFullscreen()
+    return
+  }
+
+  // 3. iOS Safari — only <video> elements support fullscreen via webkitEnterFullscreen
+  const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
+  const v = vid(activeComp)
+  if (v?.webkitEnterFullscreen) {
+    // Listen for the iOS-specific events to keep isFullscreen in sync
+    v.addEventListener('webkitbeginfullscreen', () => { isFullscreen.value = true  }, { once: true })
+    v.addEventListener('webkitendfullscreen',   () => { isFullscreen.value = false }, { once: true })
+    v.webkitEnterFullscreen()
   }
 }
 
 function onFullscreenChange() {
-  const fse = document.fullscreenElement
+  // Check both standard and webkit fullscreen APIs
+  const fse = document.fullscreenElement ?? document.webkitFullscreenElement
   isFullscreen.value = !!fse
-  // Fallback for browsers that ignore controlslist="nofullscreen noremoteplayback nodownload" (e.g. Firefox):
-  // if a raw <video> element got fullscreened instead of the container,
-  // immediately redirect so the CSS slot-swap keeps working.
+
+  // If a raw <video> got fullscreened instead of the container (Firefox ignores
+  // controlslist="nofullscreen"), redirect into the container so the dual-buffer
+  // slot-swap keeps working inside fullscreen.
   const wrap = playerWrap.value
   if (!fse || !wrap || fse === wrap) return
   const vA = vid(playerA.value)
   const vB = vid(playerB.value)
   if (fse === vA || fse === vB) {
-    document.exitFullscreen()
-      .then(() => wrap.requestFullscreen?.())
-      .catch(() => {})
+    const exit = document.exitFullscreen?.bind(document) ?? document.webkitExitFullscreen?.bind(document)
+    const enter = wrap.requestFullscreen?.bind(wrap) ?? wrap.webkitRequestFullscreen?.bind(wrap)
+    exit?.()?.then(() => enter?.())?.catch(() => {})
   }
 }
 
@@ -1084,10 +1113,12 @@ function onSegmentEnded() {
 
 // ── Mount / unmount ───────────────────────────────────────────────────────────
 onMounted(async () => {
-  document.addEventListener('fullscreenchange', onFullscreenChange)
+  document.addEventListener('fullscreenchange',       onFullscreenChange)
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange)  // Safari desktop
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('fullscreenchange', onFullscreenChange)
+  document.removeEventListener('fullscreenchange',       onFullscreenChange)
+  document.removeEventListener('webkitfullscreenchange', onFullscreenChange)
   stopEndWatcher?.()
   stopTimeTracker?.()
 })
@@ -1308,6 +1339,10 @@ input[type="date"].ocs-control::-webkit-calendar-picker-indicator {
 .ocs-player-wrap:fullscreen .ocs-fs-btn,
 .ocs-player-wrap:-webkit-full-screen .ocs-fs-btn {
   opacity: 1;
+}
+/* Always show fullscreen button on touch devices (no hover state) */
+@media (hover: none) {
+  .ocs-fs-btn { opacity: 1; }
 }
 
 /* Both video elements fill the same frame */
