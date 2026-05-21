@@ -161,8 +161,8 @@
           <p v-if="statusMsg" class="ocs-status">{{ statusMsg }}</p>
         </div>
 
-        <!-- ── Comments (requires login — profile pictures must not be exposed publicly) ── -->
-        <div v-if="currentSegId && auth.isLoggedIn" class="ocs-comments">
+        <!-- ── Comments ──────────────────────────────────────────────── -->
+        <div v-if="currentSegId" class="ocs-comments">
           <div class="ocs-comments-title">
             <i class="bi bi-chat-dots me-2" style="color:var(--gold);"></i>
             {{ $t('comment.title') }} ({{ segComments.length }})
@@ -199,33 +199,35 @@
           </div>
           <div v-if="commentError" class="ocs-helper-error small mt-1">{{ commentError }}</div>
 
-          <!-- List -->
-          <div v-if="loadingComments" class="ocs-empty">
-            <span class="spinner-border spinner-border-sm me-1" style="color:var(--gold);"></span>
-          </div>
-          <div v-else-if="segComments.length === 0" class="ocs-empty">{{ $t('comment.noComments') }}</div>
-          <div v-else class="ocs-comment-list">
-            <div v-for="c in segComments" :key="c.id" class="ocs-comment-row">
-              <div class="ocs-comment-avatar">
-                <img v-if="c.userProfilePictureUrl" :src="getMediaUrl(c.userProfilePictureUrl)"
-                  class="w-100 h-100 rounded-circle" style="object-fit:cover;" />
-                <span v-else>{{ c.userFullName?.[0] || '?' }}</span>
-              </div>
-              <div class="flex-grow-1">
-                <div class="ocs-comment-meta">
-                  <span class="ocs-comment-name">{{ c.userFullName }}</span>
-                  <span class="ocs-comment-time">{{ fromNow(c.createdAt) }}</span>
-                  <button v-if="auth.user?.id === c.userId"
-                    class="btn btn-sm btn-link p-0 ms-auto" style="color:#f87171;"
-                    @click="deleteSegmentComment(c.id)">
-                    <i class="bi bi-trash3 small"></i>
-                  </button>
+          <!-- List — only loaded and shown for authenticated users -->
+          <template v-if="auth.isLoggedIn">
+            <div v-if="loadingComments" class="ocs-empty">
+              <span class="spinner-border spinner-border-sm me-1" style="color:var(--gold);"></span>
+            </div>
+            <div v-else-if="segComments.length === 0" class="ocs-empty">{{ $t('comment.noComments') }}</div>
+            <div v-else class="ocs-comment-list">
+              <div v-for="c in segComments" :key="c.id" class="ocs-comment-row">
+                <div class="ocs-comment-avatar">
+                  <img v-if="c.userProfilePictureUrl" :src="getMediaUrl(c.userProfilePictureUrl)"
+                    class="w-100 h-100 rounded-circle" style="object-fit:cover;" />
+                  <span v-else>{{ c.userFullName?.[0] || '?' }}</span>
                 </div>
-                <img v-if="c.isGif" :src="c.content" class="ocs-comment-gif" :alt="$t('comment.gif')" />
-                <p v-else class="ocs-comment-body">{{ c.content }}</p>
+                <div class="flex-grow-1">
+                  <div class="ocs-comment-meta">
+                    <span class="ocs-comment-name">{{ c.userFullName }}</span>
+                    <span class="ocs-comment-time">{{ fromNow(c.createdAt) }}</span>
+                    <button v-if="auth.user?.id === c.userId"
+                      class="btn btn-sm btn-link p-0 ms-auto" style="color:#f87171;"
+                      @click="deleteSegmentComment(c.id)">
+                      <i class="bi bi-trash3 small"></i>
+                    </button>
+                  </div>
+                  <img v-if="c.isGif" :src="c.content" class="ocs-comment-gif" :alt="$t('comment.gif')" />
+                  <p v-else class="ocs-comment-body">{{ c.content }}</p>
+                </div>
               </div>
             </div>
-          </div>
+          </template>
         </div>
 
       </div>
