@@ -287,7 +287,8 @@
           <span v-else>{{ $t('clip.downloadWhatsApp') }} <i class="bi bi-whatsapp"></i></span>
         </button>
         <button class="ocs-share-btn" @click="downloadClip">
-          {{ $t('clip.download') }} <i class="bi bi-download"></i>
+          <span v-if="isDownloadingClip">{{ $t('clip.recording') }} — {{ $t('common.cancel') }}</span>
+          <span v-else>{{ $t('clip.download') }} <i class="bi bi-download"></i></span>
         </button>
         <button class="ocs-share-btn" @click="copyClipLink">
           {{ clipLinkCopied ? $t('clip.linkCopied') : $t('clip.copyLink') }}
@@ -431,15 +432,22 @@ function openDatePicker() {
 }
 
 // ── Clip recording (hold-to-record) ──────────────────────────────────────────
-const isRecording    = ref(false)
-const showShareModal = ref(false)
-const clipLinkCopied = ref(false)
-const isSharingFile  = ref(false)
+const isRecording       = ref(false)
+const showShareModal    = ref(false)
+const clipLinkCopied    = ref(false)
+const isSharingFile     = ref(false)
+const isDownloadingClip = ref(false)   // true while re-encoding segment for download
 let mediaRecorder    = null
 let recordedChunks   = []
 let recordedBlob     = null
 let recordedMime     = ''
 let rafId            = null   // requestAnimationFrame handle for canvas draw loop
+
+// ── Download re-encoding state ────────────────────────────────────────────────
+let dlRecorder  = null   // MediaRecorder used for download re-encoding
+let dlChunks    = []
+let dlMime      = ''
+let dlSave      = true   // false when user cancels mid-download
 
 /** URL of the currently-playing segment (fallback when recording unavailable) */
 const activeSegUrl = computed(() =>
@@ -611,22 +619,56 @@ async function shareViaWhatsApp() {
     return
   }
 
-  // No recorded blob — fetch the segment as a file and share it
-  const segUrl = activeSegUrl.value
-  if (segUrl && navigator.canShare) {
-    isSharingFile.value = true
-    try {
-      const { blob, mimeType, ext } = await fetchSegmentBlob(segUrl)
-      const label    = currentLabel.value.replace(/[: –]+/g, '-')
-      const filename = `clip-${label}.${ext}`
-      const file     = new File([blob], filename, { type: mimeType })
-      if (navigator.canShare({ files: [file] })) {
+  // No recorded blob — re-encode via captureStream() then share the file
+  if (navigator.canShare && typeof MediaRecorder !== 'undefined') {
+    const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
+    const v = vid(activeComp)
+    const stream = v?.captureStream?.() ?? v?.mozCaptureStream?.()
+    if (stream) {
+      const preferredTypes = [
+        'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4',
+        'video/webm;codecs=h264,opus', 'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus', 'video/webm',
+      ]
+      const mimeType = preferredTypes.find(t => MediaRecorder.isTypeSupported(t)) ?? ''
+      try {
+        const chunks = []
+        const opts   = mimeType ? { mimeType } : {}
+        const rec    = new MediaRecorder(stream, opts)
+        const mime   = rec.mimeType || mimeType || 'video/webm'
+        rec.ondataavailable = ev => { if (ev.data?.size > 0) chunks.push(ev.data) }
+
+        isSharingFile.value = true
+        v.currentTime = 0
+        v.play().catch(() => {})
+        rec.start(100)
+
+        // Wait for the segment to finish (or 5-min safety cap), then stop the recorder
+        await new Promise(resolve => {
+          v.addEventListener('ended', resolve, { once: true })
+          setTimeout(resolve, 300_000)   // 5-min safety cap
+        })
+        // Stop recorder and wait for all chunks to be flushed
+        await new Promise(resolve => {
+          rec.onstop = resolve
+          if (rec.state !== 'inactive') rec.stop()
+          else resolve()
+        })
+
         isSharingFile.value = false
-        try { await navigator.share({ files: [file], title: t('clip.sharePlay') }); return }
-        catch (e) { if (e.name === 'AbortError') return }
-      }
-    } catch { /* fall through to URL share */ }
-    finally { isSharingFile.value = false }
+        if (chunks.length > 0) {
+          const blob  = new Blob(chunks, { type: mime })
+          const ext   = mime.includes('mp4') ? 'mp4' : 'webm'
+          const label = currentLabel.value.replace(/[: –]+/g, '-')
+          const file  = new File([blob], `clip-${label}.${ext}`, { type: mime })
+          if (navigator.canShare({ files: [file] })) {
+            try { await navigator.share({ files: [file], title: t('clip.sharePlay') }); return }
+            catch (e) { if (e.name === 'AbortError') return }
+          }
+        }
+      } catch { /* fall through to URL share */ }
+      finally { isSharingFile.value = false }
+    }
   }
 
   // Final fallback — share app deep-link
@@ -639,8 +681,9 @@ async function shareViaWhatsApp() {
   window.open(`https://wa.me/?text=${encodeURIComponent(text + '\n' + url)}`, '_blank')
 }
 
-async function downloadClip() {
+function downloadClip() {
   if (recordedBlob) {
+    // Already have a hold-to-record blob — download immediately
     const a = document.createElement('a')
     a.href     = URL.createObjectURL(recordedBlob)
     a.download = clipFilename()
@@ -648,17 +691,71 @@ async function downloadClip() {
     setTimeout(() => URL.revokeObjectURL(a.href), 15000)
     return
   }
-  // Fallback: download segment URL with the correct extension for its real container format
-  const url = activeSegUrl.value; if (!url) return
+
+  if (isDownloadingClip.value) {
+    // User tapped again to cancel
+    dlSave = false
+    if (dlRecorder?.state !== 'inactive') dlRecorder.stop()
+    return
+  }
+
+  // Re-encode the current segment via captureStream() → MediaRecorder → MP4
+  const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
+  const v = vid(activeComp)
+  if (!v || typeof MediaRecorder === 'undefined') return
+
+  const stream = v.captureStream?.() ?? v.mozCaptureStream?.()
+  if (!stream) return
+
+  const preferredTypes = [
+    'video/mp4;codecs=avc1,mp4a.40.2',
+    'video/mp4;codecs=avc1',
+    'video/mp4',
+    'video/webm;codecs=h264,opus',
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+  ]
+  const mimeType = preferredTypes.find(t => MediaRecorder.isTypeSupported(t)) ?? ''
+
   try {
-    const { blob, mimeType, ext } = await fetchSegmentBlob(url)
-    const label = currentLabel.value.replace(/[: –]+/g, '-')
-    const a     = document.createElement('a')
-    a.href      = URL.createObjectURL(new Blob([blob], { type: mimeType }))
-    a.download  = `clip-${label}.${ext}`
-    document.body.appendChild(a); a.click(); document.body.removeChild(a)
-    setTimeout(() => URL.revokeObjectURL(a.href), 15000)
-  } catch { window.open(url, '_blank') }
+    dlChunks = []
+    dlSave   = true
+    const opts = mimeType ? { mimeType } : {}
+    dlRecorder = new MediaRecorder(stream, opts)
+    dlMime     = dlRecorder.mimeType || mimeType || 'video/webm'
+
+    dlRecorder.ondataavailable = ev => { if (ev.data?.size > 0) dlChunks.push(ev.data) }
+    dlRecorder.onstop = () => {
+      isDownloadingClip.value = false
+      if (dlSave && dlChunks.length > 0) {
+        const blob  = new Blob(dlChunks, { type: dlMime })
+        const ext   = dlMime.includes('mp4') ? 'mp4' : 'webm'
+        const label = currentLabel.value.replace(/[: –]+/g, '-')
+        const a     = document.createElement('a')
+        a.href      = URL.createObjectURL(blob)
+        a.download  = `clip-${label}.${ext}`
+        document.body.appendChild(a); a.click(); document.body.removeChild(a)
+        setTimeout(() => URL.revokeObjectURL(a.href), 15000)
+      }
+      dlChunks   = []
+      dlRecorder = null
+    }
+
+    // Seek to beginning and play so we capture the full segment
+    v.currentTime = 0
+    v.play().catch(() => {})
+    dlRecorder.start(100)
+    isDownloadingClip.value = true
+
+    // Auto-stop when this segment finishes playing
+    v.addEventListener('ended', () => {
+      if (dlRecorder?.state !== 'inactive') dlRecorder.stop()
+    }, { once: true })
+  } catch (err) {
+    console.error('Download re-encode failed:', err)
+    isDownloadingClip.value = false
+  }
 }
 
 async function copyClipLink() {
