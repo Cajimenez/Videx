@@ -285,7 +285,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { businessApi } from '@/api/businesses'
@@ -1046,54 +1046,98 @@ onBeforeUnmount(() => {
   stopTimeTracker?.()
 })
 
-onMounted(async () => {
-  setHelper('ocs.selectBusiness')
-  loading.businesses = true
-  try {
-    const { data } = await businessApi.getAll()
-    businesses.value = Array.isArray(data) ? data : (data.items ?? [])
-  } finally {
-    loading.businesses = false
+/** Apply URL query params to the filter cascade.
+ *  Called once on mount and again whenever route.query changes (same-route nav). */
+async function applyQueryParams(q) {
+  const bId = q.businessId
+  if (!bId) return
+
+  // Ensure the business is in our loaded list — if not, try to fetch it directly
+  if (!businesses.value.some(b => b.id === bId)) {
+    try {
+      const { data } = await businessApi.getById(bId)
+      if (data && data.id) {
+        businesses.value = [data, ...businesses.value.filter(b => b.id !== data.id)]
+      }
+    } catch { return }
   }
 
-  // Auto-load full selection from share link or businessId preselect
-  const q = route.query
-  const bId = q.businessId
-  if (bId && businesses.value.some(b => b.id === bId)) {
-    sel.businessId = bId
-    await onBusinessChange()
+  if (!businesses.value.some(b => b.id === bId)) return
 
-    const lId = q.locationId
-    if (lId && locations.value.some(l => l.id === lId)) {
-      sel.locationId = lId
-      await onLocationChange()
+  sel.businessId = bId
+  await onBusinessChange()
 
-      const zId = q.zoneId
-      if (zId && zones.value.some(z => z.id === zId)) {
-        sel.zoneId = zId
-        onZoneChange()
+  const lId = q.locationId
+  if (lId && locations.value.some(l => l.id === lId)) {
+    sel.locationId = lId
+    await onLocationChange()
 
-        const date = q.date
-        if (date) {
-          sel.dateFrom = date
-          await onDateChange()
+    const zId = q.zoneId
+    if (zId && zones.value.some(z => z.id === zId)) {
+      sel.zoneId = zId
+      onZoneChange()
 
-          const blk = q.blk
-          if (blk && timeBlocks.value.some(b => b.key === blk)) {
-            sel.block = blk
-            await loadTimeline()
+      const date = q.date
+      if (date) {
+        sel.dateFrom = date
+        await onDateChange()
 
-            // loadTimeline plays segment 0; jump to the shared one if different
-            const segIdx = Number(q.seg) || 0
-            if (segIdx > 0 && segments.value[segIdx]) {
-              playSegment(segments.value[segIdx], 0, segIdx)
-            }
+        const blk = q.blk
+        if (blk && timeBlocks.value.some(b => b.key === blk)) {
+          sel.block = blk
+          await loadTimeline()
+
+          // loadTimeline plays segment 0; jump to the shared one if different
+          const segIdx = Number(q.seg) || 0
+          if (segIdx > 0 && segments.value[segIdx]) {
+            playSegment(segments.value[segIdx], 0, segIdx)
           }
         }
       }
     }
   }
+}
+
+onMounted(async () => {
+  setHelper('ocs.selectBusiness')
+  loading.businesses = true
+  try {
+    // Fetch a generous page so the businessId from a share link is almost always found
+    const { data } = await businessApi.getAll({ pageSize: 200 })
+    businesses.value = Array.isArray(data) ? data : (data.items ?? [])
+  } finally {
+    loading.businesses = false
+  }
+
+  await applyQueryParams(route.query)
 })
+
+// Re-run preselect when query params change without a full remount
+// (same-route navigation, e.g. clicking a different business while already on /videos)
+watch(
+  () => route.query,
+  async (newQuery, oldQuery) => {
+    // Skip if the businessId didn't actually change (avoid duplicate loads on mount)
+    if (newQuery.businessId === oldQuery?.businessId &&
+        newQuery.locationId === oldQuery?.locationId &&
+        newQuery.zoneId === oldQuery?.zoneId &&
+        newQuery.date === oldQuery?.date &&
+        newQuery.blk === oldQuery?.blk) return
+
+    // Reset state before applying new params
+    sel.businessId = ''; sel.locationId = ''; sel.zoneId = ''
+    sel.dateFrom = ''; sel.dateTo = ''; sel.block = ''
+    locations.value = []; zones.value = []; timeBlocks.value = []
+    blockAvail.value = {}; daySegs.value = []
+    resetPlayer()
+    setHelper('ocs.selectBusiness')
+
+    if (!newQuery.businessId) return
+
+    // Businesses already loaded; just apply params
+    await applyQueryParams(newQuery)
+  }
+)
 </script>
 
 <style scoped>
