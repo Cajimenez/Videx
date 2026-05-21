@@ -403,7 +403,21 @@ const activeSegUrl = computed(() =>
 
 function openShareModal() {
   recordedBlob = null   // share segment URL, not a recorded blob
-  if (activeSegUrl.value) showShareModal.value = true
+  if (activeIdx.value >= 0) showShareModal.value = true
+}
+
+/** Build a shareable app URL that encodes the current selection.
+ *  Never exposes the raw R2 storage URL. */
+function buildShareLink() {
+  const url = new URL(window.location.href)
+  url.search = ''
+  url.searchParams.set('businessId', sel.businessId)
+  url.searchParams.set('locationId', sel.locationId)
+  url.searchParams.set('zoneId', sel.zoneId)
+  url.searchParams.set('date', sel.dateFrom)
+  url.searchParams.set('blk', sel.block)
+  if (activeIdx.value >= 0) url.searchParams.set('seg', String(activeIdx.value))
+  return url.toString()
 }
 
 function onRecordStart(e) {
@@ -488,8 +502,8 @@ async function shareViaWhatsApp() {
     downloadClip()   // fallback: download so user can forward manually
     return
   }
-  // Fallback: share segment URL
-  const url  = activeSegUrl.value; if (!url) return
+  // Share app deep-link — never exposes the raw storage URL
+  const url  = buildShareLink()
   const text = `${t('clip.sharePlay')}: ${currentLabel.value}`
   if (navigator.share) {
     try { await navigator.share({ url, title: t('clip.sharePlay'), text }); return }
@@ -522,7 +536,7 @@ async function downloadClip() {
 }
 
 async function copyClipLink() {
-  const text = activeSegUrl.value ?? window.location.href
+  const text = activeIdx.value >= 0 ? buildShareLink() : window.location.href
   try {
     await navigator.clipboard.writeText(text)
     clipLinkCopied.value = true
@@ -1042,11 +1056,42 @@ onMounted(async () => {
     loading.businesses = false
   }
 
-  // Pre-select business when arriving from the Businesses page
-  const preselect = route.query.businessId
-  if (preselect && businesses.value.some(b => b.id === preselect)) {
-    sel.businessId = preselect
+  // Auto-load full selection from share link or businessId preselect
+  const q = route.query
+  const bId = q.businessId
+  if (bId && businesses.value.some(b => b.id === bId)) {
+    sel.businessId = bId
     await onBusinessChange()
+
+    const lId = q.locationId
+    if (lId && locations.value.some(l => l.id === lId)) {
+      sel.locationId = lId
+      await onLocationChange()
+
+      const zId = q.zoneId
+      if (zId && zones.value.some(z => z.id === zId)) {
+        sel.zoneId = zId
+        onZoneChange()
+
+        const date = q.date
+        if (date) {
+          sel.dateFrom = date
+          await onDateChange()
+
+          const blk = q.blk
+          if (blk && timeBlocks.value.some(b => b.key === blk)) {
+            sel.block = blk
+            await loadTimeline()
+
+            // loadTimeline plays segment 0; jump to the shared one if different
+            const segIdx = Number(q.seg) || 0
+            if (segIdx > 0 && segments.value[segIdx]) {
+              playSegment(segments.value[segIdx], 0, segIdx)
+            }
+          }
+        }
+      }
+    }
   }
 })
 </script>
