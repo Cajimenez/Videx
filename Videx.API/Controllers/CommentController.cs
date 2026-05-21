@@ -16,6 +16,7 @@ public class CommentController : ControllerBase
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
     [HttpGet("video/{videoId:guid}")]
+    [Authorize]
     public async Task<IActionResult> GetByVideo(Guid videoId, CancellationToken ct)
     {
         var result = await _commentService.GetByVideoIdAsync(videoId, ct);

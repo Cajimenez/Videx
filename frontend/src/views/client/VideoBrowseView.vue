@@ -161,8 +161,8 @@
           <p v-if="statusMsg" class="ocs-status">{{ statusMsg }}</p>
         </div>
 
-        <!-- ── Comments ──────────────────────────────────────────────── -->
-        <div v-if="currentSegId" class="ocs-comments">
+        <!-- ── Comments (requires login — profile pictures must not be exposed publicly) ── -->
+        <div v-if="currentSegId && auth.isLoggedIn" class="ocs-comments">
           <div class="ocs-comments-title">
             <i class="bi bi-chat-dots me-2" style="color:var(--gold);"></i>
             {{ $t('comment.title') }} ({{ segComments.length }})
@@ -762,6 +762,7 @@ function makeSegmentId(zoneId, start) {
 async function loadSegmentComments(segId) {
   currentSegId.value = segId
   segComments.value  = []
+  if (!auth.isLoggedIn) return   // comments require authentication
   loadingComments.value = true
   try {
     const { data } = await commentApi.getByVideo(segId)
