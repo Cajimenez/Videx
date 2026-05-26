@@ -117,6 +117,23 @@
               <RouterLink to="/dashboard/profile">{{ $t('subscription.createProfileFirst') }}</RouterLink>
             </p>
             <p v-if="paymentError" class="text-danger small mt-2">{{ paymentError }}</p>
+
+            <!-- Costa Rica manual subscription notice -->
+            <div class="mt-3 p-3 rounded-3" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);">
+              <p class="small mb-1" style="color:#a0aec0;">
+                <i class="bi bi-whatsapp me-1" style="color:#25d366;"></i>
+                ¿Estás en Costa Rica y no tienes PayPal? Contáctanos por WhatsApp para suscripción manual:
+              </p>
+              <a
+                href="https://wa.me/50688729020"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="fw-bold text-decoration-none"
+                style="color:#25d366;font-size:1rem;"
+              >
+                <i class="bi bi-whatsapp me-1"></i>+506 8872-9020
+              </a>
+            </div>
           </div>
         </div>
       </div>
