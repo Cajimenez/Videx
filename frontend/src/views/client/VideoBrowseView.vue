@@ -919,6 +919,7 @@ function onZoneChange() {
   Object.assign(sel, { dateFrom: '', dateTo: '', block: '' })
   timeBlocks.value = []; blockAvail.value = {}; daySegs.value = []
   resetPlayer()
+  if (sel.zoneId) sel.dateFrom = crDateStr(new Date())   // default to today in CR time
   setHelper(sel.zoneId ? 'ocs.selectDate' : 'ocs.selectCamera')
 }
 
@@ -1158,7 +1159,6 @@ async function applyQueryParams(q) {
 
 onMounted(async () => {
   setHelper('ocs.selectBusiness')
-  sel.dateFrom = crDateStr(new Date())   // default to today in CR time
   loading.businesses = true
   try {
     // Fetch a generous page so the businessId from a share link is almost always found
