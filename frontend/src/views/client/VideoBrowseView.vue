@@ -34,7 +34,7 @@
         <select class="ocs-control" v-model="sel.zoneId" @change="onZoneChange"
           :disabled="!sel.locationId || loading.zones">
           <option value="">{{ $t('zone.selectZone') }}</option>
-          <option v-for="z in cameraZones" :key="z.id" :value="z.id">{{ z.name }}</option>
+          <option v-for="z in cameraZones" :key="z.id" :value="z.id">{{ z.name }}{{ z.description ? ` (${z.description})` : '' }}</option>
         </select>
       </div>
 
