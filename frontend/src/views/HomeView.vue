@@ -85,6 +85,35 @@
     </div>
   </section>
 
+  <!-- Partners -->
+  <section class="py-6 partners-section">
+    <div class="container text-center">
+      <div class="section-eyebrow">Alianzas estratégicas</div>
+      <h2 class="section-title">Empresas socias</h2>
+      <p class="section-sub mb-5">Trabajamos junto a empresas líderes para ofrecer la mejor solución de videovigilancia.</p>
+      <div class="partners-grid">
+        <!-- OC Solutions -->
+        <div class="partner-card">
+          <div class="partner-logo-wrap">
+            <img src="/oc-solutions-logo.png" alt="OC Solutions Technology" class="partner-logo" />
+          </div>
+          <div class="partner-info">
+            <h5 class="partner-name">OC Solutions</h5>
+            <p class="partner-tagline">Technology</p>
+          </div>
+          <div class="partner-socials">
+            <a href="https://www.instagram.com/oc.solutions.cr?igsh=MW9qMDUxN20xbjNhaQ==" target="_blank" rel="noopener noreferrer" class="partner-social-btn" title="Instagram">
+              <i class="bi bi-instagram"></i>
+            </a>
+            <a href="https://www.facebook.com/share/1CoWs5zm75/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" class="partner-social-btn" title="Facebook">
+              <i class="bi bi-facebook"></i>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- Pricing -->
   <section class="py-6" style="background:var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
     <div class="container text-center">
@@ -196,6 +225,34 @@ const stats = [
 .feat-icon-wrap { width:52px; height:52px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:1.4rem; margin-bottom:1.2rem; }
 .feat-title { font-size:.95rem; font-weight:700; color:#fff; margin-bottom:8px; }
 .feat-desc { font-size:.82rem; color:var(--muted); line-height:1.7; margin:0; }
+
+/* Partners */
+.partners-section { background: var(--bg1); border-top: 1px solid var(--border); }
+.partners-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 2rem; margin-top: 1rem; }
+.partner-card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 20px; padding: 2rem 2.5rem;
+  display: flex; flex-direction: column; align-items: center; gap: 1rem;
+  width: 260px; transition: all .25s;
+}
+.partner-card:hover { border-color: rgba(240,165,0,.35); transform: translateY(-4px); box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+.partner-logo-wrap {
+  width: 120px; height: 120px; border-radius: 18px;
+  background: #fff; display: flex; align-items: center; justify-content: center;
+  overflow: hidden; padding: 10px;
+}
+.partner-logo { width: 100%; height: 100%; object-fit: contain; }
+.partner-info { text-align: center; }
+.partner-name { font-size: 1.05rem; font-weight: 800; color: #fff; margin: 0; }
+.partner-tagline { font-size: .78rem; color: var(--muted); font-weight: 600; letter-spacing: 1px; text-transform: uppercase; margin: 2px 0 0; }
+.partner-socials { display: flex; gap: .75rem; }
+.partner-social-btn {
+  width: 38px; height: 38px; border-radius: 50%;
+  background: rgba(255,255,255,.06); border: 1px solid var(--border2);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--muted); font-size: 1rem; transition: all .2s; text-decoration: none;
+}
+.partner-social-btn:hover { background: rgba(240,165,0,.15); border-color: rgba(240,165,0,.4); color: var(--gold); }
 
 /* Pricing */
 .pricing-card { background:linear-gradient(135deg, rgba(124,58,237,.12), rgba(240,165,0,.06)); border:1px solid rgba(124,58,237,.3); border-radius:20px; padding:2.5rem; text-align:left; }
