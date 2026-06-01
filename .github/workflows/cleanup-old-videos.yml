@@ -1,0 +1,26 @@
+name: Cleanup Old Videos
+
+on:
+  schedule:
+    - cron: '0 3 * * *'   # Every day at 3:00 AM UTC
+  workflow_dispatch:        # Allow manual trigger from GitHub UI
+
+jobs:
+  cleanup:
+    name: Delete videos older than 14 days
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Install psql
+        run: sudo apt-get install -y postgresql-client
+
+      - name: Run cleanup
+        env:
+          PGPASSWORD: ${{ secrets.NEON_DB_PASSWORD }}
+        run: |
+          psql \
+            "host=ep-frosty-grass-akpd9msn.c-3.us-west-2.aws.neon.tech \
+             dbname=neondb \
+             user=neondb_owner \
+             sslmode=require" \
+            -c "SELECT cleanup_old_videos();"
