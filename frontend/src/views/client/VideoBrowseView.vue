@@ -43,6 +43,7 @@
         <label class="ocs-label" style="cursor:pointer;">{{ $t('video.filters.dateLabel') }}</label>
         <input ref="dateInputRef" type="date" class="ocs-control" v-model="sel.dateFrom"
           @change="onDateChange" :disabled="!sel.zoneId"
+          :min="minDate"
           style="color-scheme:dark; cursor:pointer;" />
       </div>
 
@@ -417,6 +418,13 @@ function onFullscreenChange() {
 }
 
 const dateInputRef = ref(null)
+
+/** Earliest selectable date — 14 days ago (matches the DB cleanup job) */
+const minDate = computed(() => {
+  const d = new Date()
+  d.setDate(d.getDate() - 14)
+  return d.toISOString().slice(0, 10)   // "YYYY-MM-DD"
+})
 
 function openDatePicker() {
   if (dateInputRef.value && !dateInputRef.value.disabled) {
