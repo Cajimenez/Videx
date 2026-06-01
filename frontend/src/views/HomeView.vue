@@ -95,7 +95,7 @@
         <!-- OC Solutions -->
         <div class="partner-card">
           <div class="partner-logo-wrap">
-            <img src="/oc-solutions-logo.png" alt="OC Solutions Technology" class="partner-logo" />
+            <img :src="ocSolutionsLogo" alt="OC Solutions Technology" class="partner-logo" />
           </div>
           <div class="partner-info">
             <h5 class="partner-name">OC Solutions</h5>
@@ -141,6 +141,10 @@
 </template>
 
 <script setup>
+// Partner logos — served from /public, referenced at runtime so Vite doesn't
+// try to resolve them as module imports during the build
+const ocSolutionsLogo = '/oc-solutions-logo.png'
+
 const barHeights = [40, 65, 30, 85, 60, 75, 45, 55, 90, 70, 50, 80]
 
 const features = [
