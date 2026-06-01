@@ -1158,6 +1158,7 @@ async function applyQueryParams(q) {
 
 onMounted(async () => {
   setHelper('ocs.selectBusiness')
+  sel.dateFrom = crDateStr(new Date())   // default to today in CR time
   loading.businesses = true
   try {
     // Fetch a generous page so the businessId from a share link is almost always found
