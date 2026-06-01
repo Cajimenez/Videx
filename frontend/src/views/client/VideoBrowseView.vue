@@ -919,8 +919,12 @@ function onZoneChange() {
   Object.assign(sel, { dateFrom: '', dateTo: '', block: '' })
   timeBlocks.value = []; blockAvail.value = {}; daySegs.value = []
   resetPlayer()
-  if (sel.zoneId) sel.dateFrom = crDateStr(new Date())   // default to today in CR time
-  setHelper(sel.zoneId ? 'ocs.selectDate' : 'ocs.selectCamera')
+  if (sel.zoneId) {
+    sel.dateFrom = crDateStr(new Date())   // default to today in CR time
+    onDateChange()                         // auto-load time blocks for today
+  } else {
+    setHelper('ocs.selectCamera')
+  }
 }
 
 async function onDateChange() {
