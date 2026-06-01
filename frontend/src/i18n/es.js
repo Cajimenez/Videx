@@ -120,6 +120,11 @@ export default {
       clientAccess: 'Gestión de acceso de clientes',
       prioritySupport: 'Soporte prioritario',
     },
+    partners: {
+      eyebrow: 'Alianzas estratégicas',
+      title: 'Empresas socias',
+      subtitle: 'Trabajamos junto a empresas líderes para ofrecer la mejor solución de videovigilancia.',
+    },
   },
   dashboard: {
     overview: 'Inicio',

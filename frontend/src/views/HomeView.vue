@@ -88,9 +88,9 @@
   <!-- Partners -->
   <section class="py-6 partners-section">
     <div class="container text-center">
-      <div class="section-eyebrow">Alianzas estratégicas</div>
-      <h2 class="section-title">Empresas socias</h2>
-      <p class="section-sub mb-5">Trabajamos junto a empresas líderes para ofrecer la mejor solución de videovigilancia.</p>
+      <div class="section-eyebrow">{{ $t('home.partners.eyebrow') }}</div>
+      <h2 class="section-title">{{ $t('home.partners.title') }}</h2>
+      <p class="section-sub mb-5">{{ $t('home.partners.subtitle') }}</p>
       <div class="partners-grid">
         <!-- OC Solutions -->
         <div class="partner-card">

@@ -120,6 +120,11 @@ export default {
       clientAccess: 'Client access management',
       prioritySupport: 'Priority support',
     },
+    partners: {
+      eyebrow: 'Strategic alliances',
+      title: 'Partner companies',
+      subtitle: 'We work alongside leading companies to deliver the best video surveillance solution.',
+    },
   },
   dashboard: {
     overview: 'Overview',
