@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using Videx.Application.DTOs.Business;
 using Videx.Application.Interfaces.Services;
+using Videx.Domain.Entities;
 using Videx.Domain.Enums;
 
 namespace Videx.API.Controllers;
@@ -13,11 +15,19 @@ public class BusinessController : ControllerBase
 {
     private readonly IBusinessService _businessService;
     private readonly IFileStorageService _storage;
+    private readonly IEmailService _email;
+    private readonly UserManager<ApplicationUser> _users;
 
-    public BusinessController(IBusinessService businessService, IFileStorageService storage)
+    public BusinessController(
+        IBusinessService businessService,
+        IFileStorageService storage,
+        IEmailService email,
+        UserManager<ApplicationUser> users)
     {
         _businessService = businessService;
         _storage = storage;
+        _email   = email;
+        _users   = users;
     }
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
@@ -52,7 +62,21 @@ public class BusinessController : ControllerBase
     {
         var result = await _businessService.CreateAsync(dto, UserId, ct);
         if (!result.IsSuccess) return BadRequest(new { errors = result.Errors });
-        return CreatedAtAction(nameof(GetById), new { id = result.Value!.Id }, result.Value);
+
+        var biz  = result.Value!;
+        var user = await _users.FindByIdAsync(UserId);
+        if (user?.Email is not null)
+            _ = _email.SendAsync(user.Email,
+                $"Negocio creado: {biz.Name}",
+                $"""
+                <h2>Negocio creado exitosamente</h2>
+                <p><strong>Nombre:</strong> {biz.Name}</p>
+                <p><strong>Business ID:</strong> <code>{biz.Id}</code></p>
+                <p><strong>Owner ID:</strong> <code>{UserId}</code></p>
+                <p style="color:#888;font-size:12px;">Guarda estos IDs para configuración y soporte técnico.</p>
+                """, ct);
+
+        return CreatedAtAction(nameof(GetById), new { id = biz.Id }, biz);
     }
 
     [HttpPut("{id:guid}")]
