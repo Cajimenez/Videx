@@ -127,7 +127,7 @@
         <div class="plan-card">
           <div class="plan-label">{{ $t('home.pricing.monthly') }}</div>
           <div class="plan-price">
-            <span class="plan-currency">₡</span><span class="plan-amount">64</span><span class="plan-per">{{ $t('home.pricing.perMonth') }}</span>
+            <span class="plan-currency">$</span><span class="plan-amount">64</span><span class="plan-per">{{ $t('home.pricing.perMonth') }}</span>
           </div>
           <p class="plan-desc">{{ $t('home.pricing.monthlyDesc') }}</p>
           <ul class="pricing-features mb-4">
@@ -144,10 +144,10 @@
         <div class="plan-card">
           <div class="plan-label">{{ $t('home.pricing.sixMonths') }}</div>
           <div class="plan-price">
-            <span class="plan-currency">₡</span><span class="plan-amount">63<span class="plan-cents">.36</span></span><span class="plan-per">{{ $t('home.pricing.perMonth') }}</span>
+            <span class="plan-currency">$</span><span class="plan-amount">63<span class="plan-cents">.33</span></span><span class="plan-per">{{ $t('home.pricing.perMonth') }}</span>
           </div>
-          <p class="plan-total">{{ $t('home.pricing.totalBilled') }} <strong>₡380.16</strong></p>
-          <p class="plan-normal">{{ $t('home.pricing.normalPrice') }} <s>₡384</s></p>
+          <p class="plan-total">{{ $t('home.pricing.totalBilled') }} <strong>$380</strong></p>
+          <p class="plan-normal">{{ $t('home.pricing.normalPrice') }} <s>$384</s></p>
           <ul class="pricing-features mb-4">
             <li v-for="fKey in planFeatureKeys" :key="fKey">
               <i class="bi bi-check-lg check-icon"></i>{{ $t(fKey) }}
@@ -163,10 +163,10 @@
           <div class="plan-badge">★ {{ $t('home.pricing.mostPopular') }}</div>
           <div class="plan-label">{{ $t('home.pricing.twelveMonths') }}</div>
           <div class="plan-price">
-            <span class="plan-currency">₡</span><span class="plan-amount">62<span class="plan-cents">.72</span></span><span class="plan-per">{{ $t('home.pricing.perMonth') }}</span>
+            <span class="plan-currency">$</span><span class="plan-amount">62<span class="plan-cents">.67</span></span><span class="plan-per">{{ $t('home.pricing.perMonth') }}</span>
           </div>
-          <p class="plan-total">{{ $t('home.pricing.totalBilled') }} <strong>₡752.64</strong></p>
-          <p class="plan-normal">{{ $t('home.pricing.normalPrice') }} <s>₡768</s></p>
+          <p class="plan-total">{{ $t('home.pricing.totalBilled') }} <strong>$752</strong></p>
+          <p class="plan-normal">{{ $t('home.pricing.normalPrice') }} <s>$768</s></p>
           <ul class="pricing-features mb-4">
             <li v-for="fKey in planFeatureKeys" :key="fKey">
               <i class="bi bi-check-lg check-icon"></i>{{ $t(fKey) }}
