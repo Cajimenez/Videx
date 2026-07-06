@@ -93,33 +93,39 @@
              We fullscreen the CONTAINER (not the individual <video>) so that
              the CSS slot-swap remains visible inside fullscreen mode. -->
         <div ref="playerWrap" class="ocs-player-wrap">
-          <HlsVideoPlayer
-            ref="playerA"
-            :src="srcA"
-            :autoplay="false"
-            :play-trigger="playTriggerA"
-            :controls="activeSlot === 0"
-            :class="activeSlot === 0 ? 'ocs-video-front' : 'ocs-video-back'"
-            controlslist="nofullscreen noremoteplayback nodownload"
-            @ended="onSegmentEnded"
-            @error="onPlayerError"
-          />
-          <HlsVideoPlayer
-            ref="playerB"
-            :src="srcB"
-            :autoplay="false"
-            :play-trigger="playTriggerB"
-            :controls="activeSlot === 1"
-            :class="activeSlot === 1 ? 'ocs-video-front' : 'ocs-video-back'"
-            controlslist="nofullscreen noremoteplayback nodownload"
-            @ended="onSegmentEnded"
-            @error="onPlayerError"
-          />
-          <!-- Custom fullscreen button -->
+          <!-- Panzoom layer — zoom/pan applies only to the video, not to overlay buttons -->
+          <div ref="panzoomEl" class="ocs-panzoom">
+            <HlsVideoPlayer
+              ref="playerA"
+              :src="srcA"
+              :autoplay="false"
+              :play-trigger="playTriggerA"
+              :controls="activeSlot === 0"
+              :class="activeSlot === 0 ? 'ocs-video-front' : 'ocs-video-back'"
+              controlslist="nofullscreen noremoteplayback nodownload"
+              @ended="onSegmentEnded"
+              @error="onPlayerError"
+            />
+            <HlsVideoPlayer
+              ref="playerB"
+              :src="srcB"
+              :autoplay="false"
+              :play-trigger="playTriggerB"
+              :controls="activeSlot === 1"
+              :class="activeSlot === 1 ? 'ocs-video-front' : 'ocs-video-back'"
+              controlslist="nofullscreen noremoteplayback nodownload"
+              @ended="onSegmentEnded"
+              @error="onPlayerError"
+            />
+          </div>
+
+          <!-- Overlay buttons — always on top, never zoomed -->
           <button class="ocs-fs-btn" :title="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'" @click="toggleFullscreen">
             <i :class="isFullscreen ? 'bi bi-fullscreen-exit' : 'bi bi-fullscreen'"></i>
           </button>
-
+          <button v-if="zoomScale > 1.01" class="ocs-zoom-reset-btn" title="Reset zoom" @click="resetZoom">
+            <i class="bi bi-zoom-out"></i>
+          </button>
         </div>
 
         <div class="ocs-now">
@@ -294,6 +300,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
+import Panzoom from '@panzoom/panzoom'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { businessApi } from '@/api/businesses'
@@ -319,6 +326,39 @@ const auth   = useAuthStore()
 const playerA       = ref(null)
 const playerB       = ref(null)
 const playerWrap    = ref(null)     // container div — we fullscreen THIS, not the <video>
+const panzoomEl     = ref(null)     // inner zoom/pan layer
+const zoomScale     = ref(1)
+let pz              = null
+
+function initPanzoom() {
+  if (!panzoomEl.value || pz) return
+  pz = Panzoom(panzoomEl.value, {
+    maxScale:  6,
+    minScale:  1,
+    contain:   'outside',  // prevents panning beyond the video edge
+    canvas:    true,
+    cursor:    'default',
+  })
+  // wheel zoom on the parent container
+  playerWrap.value?.addEventListener('wheel', pz.zoomWithWheel, { passive: false })
+  // track current scale for the reset button visibility
+  panzoomEl.value.addEventListener('panzoomchange', e => { zoomScale.value = e.detail.scale })
+}
+
+function destroyPanzoom() {
+  if (pz) {
+    playerWrap.value?.removeEventListener('wheel', pz.zoomWithWheel)
+    pz.destroy()
+    pz = null
+  }
+  zoomScale.value = 1
+}
+
+function resetZoom() {
+  pz?.reset({ animate: true })
+}
+
+watch(stageVisible, val => { if (val) nextTick(initPanzoom); else destroyPanzoom() })
 const srcA          = ref(null)
 const srcB          = ref(null)
 const activeSlot    = ref(0)        // 0 = A is front/playing, 1 = B is front/playing
@@ -1107,6 +1147,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('webkitfullscreenchange', onFullscreenChange)
   stopEndWatcher?.()
   stopTimeTracker?.()
+  destroyPanzoom()
 })
 
 /** Apply URL query params to the filter cascade.
@@ -1301,6 +1342,15 @@ input[type="date"].ocs-control::-webkit-calendar-picker-indicator {
   aspect-ratio: unset !important;
 }
 
+/* Panzoom layer fills the player frame */
+.ocs-panzoom {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none; /* let panzoom own all touch events */
+}
+
 /* Custom fullscreen toggle button */
 .ocs-fs-btn {
   position: absolute;
@@ -1330,6 +1380,27 @@ input[type="date"].ocs-control::-webkit-calendar-picker-indicator {
 @media (hover: none) {
   .ocs-fs-btn { opacity: 1; }
 }
+
+/* Zoom reset button — top-left corner, always visible when zoomed */
+.ocs-zoom-reset-btn {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 10;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, .65);
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 4px;
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background .15s;
+}
+.ocs-zoom-reset-btn:hover { background: rgba(240,165,0,.5); }
 
 /* Both video elements fill the same frame */
 .ocs-video-front,
