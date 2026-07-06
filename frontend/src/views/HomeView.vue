@@ -144,9 +144,9 @@
         <div class="plan-card">
           <div class="plan-label">{{ $t('home.pricing.sixMonths') }}</div>
           <div class="plan-price">
-            <span class="plan-currency">$</span><span class="plan-amount">63<span class="plan-cents">.33</span></span><span class="plan-per">{{ $t('home.pricing.perMonth') }}</span>
+            <span class="plan-currency">$</span><span class="plan-amount">380</span>
           </div>
-          <p class="plan-total">{{ $t('home.pricing.totalBilled') }} <strong>$380</strong></p>
+          <p class="plan-per-mo">$63.33{{ $t('home.pricing.perMonth') }}</p>
           <p class="plan-normal">{{ $t('home.pricing.normalPrice') }} <s>$384</s></p>
           <ul class="pricing-features mb-4">
             <li v-for="fKey in planFeatureKeys" :key="fKey">
@@ -163,9 +163,9 @@
           <div class="plan-badge">★ {{ $t('home.pricing.mostPopular') }}</div>
           <div class="plan-label">{{ $t('home.pricing.twelveMonths') }}</div>
           <div class="plan-price">
-            <span class="plan-currency">$</span><span class="plan-amount">62<span class="plan-cents">.67</span></span><span class="plan-per">{{ $t('home.pricing.perMonth') }}</span>
+            <span class="plan-currency">$</span><span class="plan-amount">752</span>
           </div>
-          <p class="plan-total">{{ $t('home.pricing.totalBilled') }} <strong>$752</strong></p>
+          <p class="plan-per-mo">$62.67{{ $t('home.pricing.perMonth') }}</p>
           <p class="plan-normal">{{ $t('home.pricing.normalPrice') }} <s>$768</s></p>
           <ul class="pricing-features mb-4">
             <li v-for="fKey in planFeatureKeys" :key="fKey">
@@ -339,7 +339,7 @@ const stats = [
 .plan-cents { font-size: 1.6rem; letter-spacing: 0; }
 .plan-per { font-size: .9rem; color: var(--muted); font-weight: 400; margin-left: 4px; }
 .plan-desc { color: var(--muted); font-size: .82rem; margin-bottom: 1rem; }
-.plan-total { font-size: .82rem; color: var(--muted); margin: 0 0 2px; }
+.plan-per-mo { font-size: .82rem; color: var(--muted); margin: 2px 0 4px; }
 .plan-normal { font-size: .78rem; color: var(--muted); margin-bottom: 1.2rem; opacity: .7; }
 .plan-normal s { color: var(--muted); }
 .pricing-features { list-style:none; padding:0; display:flex; flex-direction:column; gap:10px; }
