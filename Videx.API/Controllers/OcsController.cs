@@ -36,12 +36,19 @@ public class OcsController : ControllerBase
         var client = _http.CreateClient("OcSolutions");
         var url    = $"timeline?cam={Uri.EscapeDataString(slug)}&from={Uri.EscapeDataString(from)}&to={Uri.EscapeDataString(to)}";
 
-        var resp = await client.GetAsync(url, ct);
-        var body = await resp.Content.ReadAsStringAsync(ct);
+        try
+        {
+            var resp = await client.GetAsync(url, ct);
+            var body = await resp.Content.ReadAsStringAsync(ct);
 
-        // Forward the upstream status code so the frontend can distinguish
-        // "no recordings" (200 + []) from auth/server errors (401, 500, etc.)
-        return new ContentResult { Content = body, ContentType = "application/json", StatusCode = (int)resp.StatusCode };
+            // Forward the upstream status code so the frontend can distinguish
+            // "no recordings" (200 + []) from auth/server errors (401, 500, etc.)
+            return new ContentResult { Content = body, ContentType = "application/json", StatusCode = (int)resp.StatusCode };
+        }
+        catch (HttpRequestException ex) when (ex.InnerException is System.Net.Sockets.SocketException)
+        {
+            return StatusCode(503, new { error = "Camera API is temporarily unavailable. Please try again later." });
+        }
     }
 
     // GET /api/v1/ocs/playback?zoneId=...&at=2026-05-13T00:40:10Z
@@ -57,10 +64,17 @@ public class OcsController : ControllerBase
         var client = _http.CreateClient("OcSolutions");
         var url    = $"playback?cam={Uri.EscapeDataString(slug)}&at={Uri.EscapeDataString(at)}";
 
-        var resp = await client.GetAsync(url, ct);
-        var body = await resp.Content.ReadAsStringAsync(ct);
+        try
+        {
+            var resp = await client.GetAsync(url, ct);
+            var body = await resp.Content.ReadAsStringAsync(ct);
 
-        return new ContentResult { Content = body, ContentType = "application/json", StatusCode = (int)resp.StatusCode };
+            return new ContentResult { Content = body, ContentType = "application/json", StatusCode = (int)resp.StatusCode };
+        }
+        catch (HttpRequestException ex) when (ex.InnerException is System.Net.Sockets.SocketException)
+        {
+            return StatusCode(503, new { error = "Camera API is temporarily unavailable. Please try again later." });
+        }
     }
 
     private async Task<string?> GetCameraSlug(Guid zoneId, CancellationToken ct)
