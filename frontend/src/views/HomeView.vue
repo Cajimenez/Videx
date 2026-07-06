@@ -143,7 +143,6 @@
         <!-- 6 months -->
         <div class="plan-card">
           <div class="plan-label">{{ $t('home.pricing.sixMonths') }}</div>
-          <div class="plan-savings-badge">{{ $t('home.pricing.save1') }}</div>
           <div class="plan-price">
             <span class="plan-currency">₡</span><span class="plan-amount">63<span class="plan-cents">.36</span></span><span class="plan-per">{{ $t('home.pricing.perMonth') }}</span>
           </div>
@@ -163,7 +162,6 @@
         <div class="plan-card plan-card--featured">
           <div class="plan-badge">★ {{ $t('home.pricing.mostPopular') }}</div>
           <div class="plan-label">{{ $t('home.pricing.twelveMonths') }}</div>
-          <div class="plan-savings-badge plan-savings-badge--purple">{{ $t('home.pricing.save2') }}</div>
           <div class="plan-price">
             <span class="plan-currency">₡</span><span class="plan-amount">62<span class="plan-cents">.72</span></span><span class="plan-per">{{ $t('home.pricing.perMonth') }}</span>
           </div>
