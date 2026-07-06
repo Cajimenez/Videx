@@ -119,22 +119,66 @@
     <div class="container text-center">
       <div class="section-eyebrow">{{ $t('home.pricing.title') }}</div>
       <h2 class="section-title">{{ $t('home.pricing.subtitle') }}</h2>
-      <div class="row justify-content-center mt-5">
-        <div class="col-md-5">
-          <div class="pricing-card">
-            <div class="pricing-badge">★ {{ $t('home.pricing.mostPopular') }}</div>
-            <div class="pricing-num"><sup>$</sup>40<span>/mo</span></div>
-            <p class="pricing-sub">{{ $t('home.pricing.everythingForBusiness') }}</p>
-            <ul class="pricing-features">
-              <li v-for="fKey in planFeatureKeys" :key="fKey">
-                <i class="bi bi-check-lg check-icon"></i>{{ $t(fKey) }}
-              </li>
-            </ul>
-            <RouterLink to="/register" class="btn btn-videx-primary w-100 py-3 fw-bold">
-              {{ $t('home.pricing.getStartedToday') }} →
-            </RouterLink>
+      <p class="section-sub mb-5">{{ $t('home.pricing.noHiddenFees') }}</p>
+
+      <div class="pricing-grid">
+
+        <!-- Monthly -->
+        <div class="plan-card">
+          <div class="plan-label">{{ $t('home.pricing.monthly') }}</div>
+          <div class="plan-price">
+            <span class="plan-currency">₡</span><span class="plan-amount">64</span><span class="plan-per">{{ $t('home.pricing.perMonth') }}</span>
           </div>
+          <p class="plan-desc">{{ $t('home.pricing.monthlyDesc') }}</p>
+          <ul class="pricing-features mb-4">
+            <li v-for="fKey in planFeatureKeys" :key="fKey">
+              <i class="bi bi-check-lg check-icon"></i>{{ $t(fKey) }}
+            </li>
+          </ul>
+          <RouterLink to="/register" class="btn btn-ghost-hero w-100 py-2 fw-bold">
+            {{ $t('home.pricing.getStartedToday') }} →
+          </RouterLink>
         </div>
+
+        <!-- 6 months -->
+        <div class="plan-card">
+          <div class="plan-label">{{ $t('home.pricing.sixMonths') }}</div>
+          <div class="plan-savings-badge">{{ $t('home.pricing.save1') }}</div>
+          <div class="plan-price">
+            <span class="plan-currency">₡</span><span class="plan-amount">63<span class="plan-cents">.36</span></span><span class="plan-per">{{ $t('home.pricing.perMonth') }}</span>
+          </div>
+          <p class="plan-total">{{ $t('home.pricing.totalBilled') }} <strong>₡380.16</strong></p>
+          <p class="plan-normal">{{ $t('home.pricing.normalPrice') }} <s>₡384</s></p>
+          <ul class="pricing-features mb-4">
+            <li v-for="fKey in planFeatureKeys" :key="fKey">
+              <i class="bi bi-check-lg check-icon"></i>{{ $t(fKey) }}
+            </li>
+          </ul>
+          <RouterLink to="/register" class="btn btn-ghost-hero w-100 py-2 fw-bold">
+            {{ $t('home.pricing.getStartedToday') }} →
+          </RouterLink>
+        </div>
+
+        <!-- 12 months — most popular -->
+        <div class="plan-card plan-card--featured">
+          <div class="plan-badge">★ {{ $t('home.pricing.mostPopular') }}</div>
+          <div class="plan-label">{{ $t('home.pricing.twelveMonths') }}</div>
+          <div class="plan-savings-badge plan-savings-badge--purple">{{ $t('home.pricing.save2') }}</div>
+          <div class="plan-price">
+            <span class="plan-currency">₡</span><span class="plan-amount">62<span class="plan-cents">.72</span></span><span class="plan-per">{{ $t('home.pricing.perMonth') }}</span>
+          </div>
+          <p class="plan-total">{{ $t('home.pricing.totalBilled') }} <strong>₡752.64</strong></p>
+          <p class="plan-normal">{{ $t('home.pricing.normalPrice') }} <s>₡768</s></p>
+          <ul class="pricing-features mb-4">
+            <li v-for="fKey in planFeatureKeys" :key="fKey">
+              <i class="bi bi-check-lg check-icon"></i>{{ $t(fKey) }}
+            </li>
+          </ul>
+          <RouterLink to="/register" class="btn btn-videx-primary w-100 py-2 fw-bold">
+            {{ $t('home.pricing.getStartedToday') }} →
+          </RouterLink>
+        </div>
+
       </div>
     </div>
   </section>
@@ -258,14 +302,49 @@ const stats = [
 }
 .partner-social-btn:hover { background: rgba(240,165,0,.15); border-color: rgba(240,165,0,.4); color: var(--gold); }
 
-/* Pricing */
-.pricing-card { background:linear-gradient(135deg, rgba(124,58,237,.12), rgba(240,165,0,.06)); border:1px solid rgba(124,58,237,.3); border-radius:20px; padding:2.5rem; text-align:left; }
-.pricing-badge { font-size:.72rem; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--gold); margin-bottom:1rem; }
-.pricing-num { font-size:3.5rem; font-weight:900; color:#fff; letter-spacing:-2px; }
-.pricing-num sup { font-size:1.4rem; vertical-align:super; color:var(--gold); }
-.pricing-num span { font-size:1rem; color:var(--muted); font-weight:400; letter-spacing:0; }
-.pricing-sub { color:var(--muted); font-size:.85rem; margin:.5rem 0 1.5rem; }
-.pricing-features { list-style:none; padding:0; display:flex; flex-direction:column; gap:12px; margin-bottom:1.5rem; }
-.pricing-features li { display:flex; align-items:center; gap:10px; font-size:.9rem; color:var(--text); }
-.check-icon { color:var(--gold); font-weight:900; }
+/* Pricing grid */
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 1.5rem;
+  max-width: 960px;
+  margin: 0 auto;
+  text-align: left;
+}
+.plan-card {
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 20px; padding: 2rem;
+  display: flex; flex-direction: column; position: relative;
+  transition: all .25s;
+}
+.plan-card:hover { border-color: rgba(240,165,0,.3); transform: translateY(-3px); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.plan-card--featured {
+  background: linear-gradient(145deg, rgba(124,58,237,.14), rgba(240,165,0,.06));
+  border-color: rgba(124,58,237,.4);
+}
+.plan-badge {
+  position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
+  background: var(--gold); color: #000; font-size: .7rem; font-weight: 800;
+  letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 14px; border-radius: 50px;
+  white-space: nowrap;
+}
+.plan-label { font-size: .72rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: .75rem; }
+.plan-savings-badge {
+  display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: 1px;
+  text-transform: uppercase; background: rgba(52,211,153,.15); color: #34d399;
+  border: 1px solid rgba(52,211,153,.3); border-radius: 50px; padding: 3px 10px; margin-bottom: .75rem;
+}
+.plan-savings-badge--purple { background: rgba(124,58,237,.15); color: var(--purple2); border-color: rgba(124,58,237,.3); }
+.plan-price { display: flex; align-items: baseline; gap: 2px; margin-bottom: .4rem; }
+.plan-currency { font-size: 1.4rem; font-weight: 700; color: var(--gold); line-height: 1; }
+.plan-amount { font-size: 3.2rem; font-weight: 900; color: #fff; letter-spacing: -2px; line-height: 1; }
+.plan-cents { font-size: 1.6rem; letter-spacing: 0; }
+.plan-per { font-size: .9rem; color: var(--muted); font-weight: 400; margin-left: 4px; }
+.plan-desc { color: var(--muted); font-size: .82rem; margin-bottom: 1rem; }
+.plan-total { font-size: .82rem; color: var(--muted); margin: 0 0 2px; }
+.plan-normal { font-size: .78rem; color: var(--muted); margin-bottom: 1.2rem; opacity: .7; }
+.plan-normal s { color: var(--muted); }
+.pricing-features { list-style:none; padding:0; display:flex; flex-direction:column; gap:10px; }
+.pricing-features li { display:flex; align-items:center; gap:10px; font-size:.85rem; color:var(--text); }
+.check-icon { color:var(--gold); font-weight:900; flex-shrink: 0; }
 </style>
