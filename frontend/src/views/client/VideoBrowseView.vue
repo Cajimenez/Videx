@@ -358,7 +358,6 @@ function resetZoom() {
   pz?.reset({ animate: true })
 }
 
-watch(stageVisible, val => { if (val) nextTick(initPanzoom); else destroyPanzoom() })
 const srcA          = ref(null)
 const srcB          = ref(null)
 const activeSlot    = ref(0)        // 0 = A is front/playing, 1 = B is front/playing
@@ -683,6 +682,7 @@ const selectedZoneName = computed(() =>
 )
 
 const stageVisible = computed(() => segments.value.length > 0 || loading.timeline)
+watch(stageVisible, val => { if (val) nextTick(initPanzoom); else destroyPanzoom() })
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function fmtTime(iso) {
