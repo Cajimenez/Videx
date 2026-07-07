@@ -9,6 +9,7 @@ public interface ISubscriptionService
     Task<Result<SubscriptionDto>> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<Result<SubscriptionDto>> GetActiveByBusinessIdAsync(Guid businessId, CancellationToken ct = default);
     Task<Result<IReadOnlyList<SubscriptionDto>>> GetByUserIdAsync(string userId, CancellationToken ct = default);
+    Task<Result<IReadOnlyList<SubscriptionDto>>> GetByBusinessIdAsync(Guid businessId, CancellationToken ct = default);
     Task<Result<SubscriptionDto>> CreateAsync(CreateSubscriptionDto dto, string userId, CancellationToken ct = default);
     Task<Result> CancelAsync(Guid id, string userId, CancellationToken ct = default);
     Task<bool> HasActiveSubscriptionAsync(Guid businessId, CancellationToken ct = default);
@@ -53,6 +54,11 @@ public interface ISubscriptionService
     /// Updates a subscription's status by its internal ID (used by Tilopay IPN webhooks).
     /// </summary>
     Task<Result> UpdateStatusByIdAsync(Guid subscriptionId, SubscriptionStatus status, CancellationToken ct = default);
+
+    /// <summary>
+    /// Admin: re-activates a subscription and extends its NextBillingDate by the given number of months.
+    /// </summary>
+    Task<Result<SubscriptionDto>> AdminActivateAsync(Guid subscriptionId, int months, CancellationToken ct = default);
 
     /// <summary>
     /// Marks every Active subscription whose NextBillingDate has passed as Expired.

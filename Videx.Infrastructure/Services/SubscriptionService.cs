@@ -73,6 +73,32 @@ public class SubscriptionService : ISubscriptionService
         return Result<IReadOnlyList<SubscriptionDto>>.Success(_mapper.Map<List<SubscriptionDto>>(subs));
     }
 
+    public async Task<Result<IReadOnlyList<SubscriptionDto>>> GetByBusinessIdAsync(Guid businessId, CancellationToken ct = default)
+    {
+        var subs = await _uow.Repository<Subscription>().Query()
+            .Include(s => s.Business)
+            .Where(s => s.BusinessId == businessId)
+            .OrderByDescending(s => s.CreatedAt)
+            .ToListAsync(ct);
+        return Result<IReadOnlyList<SubscriptionDto>>.Success(_mapper.Map<List<SubscriptionDto>>(subs));
+    }
+
+    public async Task<Result<SubscriptionDto>> AdminActivateAsync(Guid subscriptionId, int months, CancellationToken ct = default)
+    {
+        var sub = await _uow.Repository<Subscription>().GetByIdAsync(subscriptionId, ct);
+        if (sub == null) return Result<SubscriptionDto>.Failure("Subscription not found.");
+
+        sub.Status          = SubscriptionStatus.Active;
+        sub.EndDate         = null;
+        sub.NextBillingDate = DateTime.UtcNow.AddMonths(months);
+        sub.UpdatedAt       = DateTime.UtcNow;
+
+        await _uow.Repository<Subscription>().UpdateAsync(sub, ct);
+        await _uow.SaveChangesAsync(ct);
+
+        return await GetByIdAsync(sub.Id, ct);
+    }
+
     public async Task<Result<SubscriptionDto>> CreateAsync(CreateSubscriptionDto dto, string userId, CancellationToken ct = default)
     {
         var existing = await HasActiveSubscriptionAsync(dto.BusinessId, ct);
