@@ -61,6 +61,23 @@ public class BusinessService : IBusinessService
         return Result<PagedResult<BusinessDto>>.Success(PagedResult<BusinessDto>.Create(dtos, total, page, pageSize));
     }
 
+    public async Task<Result<PagedResult<BusinessDto>>> GetAllAdminAsync(int page, int pageSize, string? search, CancellationToken ct = default)
+    {
+        var query = _uow.Repository<Business>().Query()
+            .Include(b => b.StoreLocations)
+            .Include(b => b.Videos);
+
+        IQueryable<Business> filtered = query;
+        if (!string.IsNullOrWhiteSpace(search))
+            filtered = filtered.Where(b => b.Name.Contains(search) || b.Category.Contains(search));
+
+        var total = await filtered.CountAsync(ct);
+        var items = await filtered.OrderBy(b => b.Name).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var dtos  = _mapper.Map<List<BusinessDto>>(items);
+
+        return Result<PagedResult<BusinessDto>>.Success(PagedResult<BusinessDto>.Create(dtos, total, page, pageSize));
+    }
+
     public async Task<Result<BusinessDto>> GetByOwnerIdAsync(string ownerId, CancellationToken ct = default)
     {
         var business = await _uow.Repository<Business>().Query()

@@ -19,12 +19,15 @@ public class AdminController : ControllerBase
         _subscriptionService = subscriptionService;
     }
 
+    /// <summary>
+    /// Returns ALL businesses regardless of subscription/trial status — for admin diagnosis.
+    /// </summary>
     [HttpGet("businesses")]
     public async Task<IActionResult> GetAllBusinesses(
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null,
         CancellationToken ct = default)
     {
-        var result = await _businessService.GetAllAsync(page, pageSize, search, ct);
+        var result = await _businessService.GetAllAdminAsync(page, pageSize, search, ct);
         return Ok(result.Value);
     }
 
