@@ -432,7 +432,7 @@ function toggleFullscreen() {
   if (v?.webkitEnterFullscreen) {
     // Listen for the iOS-specific events to keep isFullscreen in sync
     v.addEventListener('webkitbeginfullscreen', () => { isFullscreen.value = true  }, { once: true })
-    v.addEventListener('webkitendfullscreen',   () => { isFullscreen.value = false }, { once: true })
+    v.addEventListener('webkitendfullscreen',   () => { isFullscreen.value = false; screen.orientation?.unlock?.() }, { once: true })
     v.webkitEnterFullscreen()
   }
 }
@@ -441,6 +441,13 @@ function onFullscreenChange() {
   // Check both standard and webkit fullscreen APIs
   const fse = document.fullscreenElement ?? document.webkitFullscreenElement
   isFullscreen.value = !!fse
+
+  if (fse) {
+    // Lock to landscape on Android (no-op on iOS/desktop — never throws to the user)
+    screen.orientation?.lock?.('landscape').catch(() => {})
+  } else {
+    screen.orientation?.unlock?.()
+  }
 
   // If a raw <video> got fullscreened instead of the container (Firefox ignores
   // controlslist="nofullscreen"), redirect into the container so the dual-buffer
@@ -453,6 +460,22 @@ function onFullscreenChange() {
     const exit = document.exitFullscreen?.bind(document) ?? document.webkitExitFullscreen?.bind(document)
     const enter = wrap.requestFullscreen?.bind(wrap) ?? wrap.webkitRequestFullscreen?.bind(wrap)
     exit?.()?.then(() => enter?.())?.catch(() => {})
+  }
+}
+
+// ── Rotate-to-fullscreen (mobile) ─────────────────────────────────────────────
+function onOrientationChange() {
+  if (!('ontouchstart' in window)) return  // desktop — ignore
+
+  const isLandscape = window.matchMedia('(orientation: landscape)').matches
+  const fse = document.fullscreenElement ?? document.webkitFullscreenElement
+
+  if (isLandscape && stageVisible.value && !fse) {
+    // Rotated to landscape with video visible → enter fullscreen
+    toggleFullscreen()
+  } else if (!isLandscape && fse) {
+    // Rotated back to portrait → exit fullscreen
+    ;(document.exitFullscreen?.() ?? document.webkitExitFullscreen?.())?.catch?.(() => {})
   }
 }
 
@@ -1141,10 +1164,14 @@ function onSegmentEnded() {
 onMounted(async () => {
   document.addEventListener('fullscreenchange',       onFullscreenChange)
   document.addEventListener('webkitfullscreenchange', onFullscreenChange)  // Safari desktop
+  screen.orientation?.addEventListener('change', onOrientationChange)
+  window.addEventListener('orientationchange', onOrientationChange)        // iOS fallback
 })
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange',       onFullscreenChange)
   document.removeEventListener('webkitfullscreenchange', onFullscreenChange)
+  screen.orientation?.removeEventListener('change', onOrientationChange)
+  window.removeEventListener('orientationchange', onOrientationChange)
   stopEndWatcher?.()
   stopTimeTracker?.()
   destroyPanzoom()
