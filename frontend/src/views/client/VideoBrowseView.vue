@@ -490,26 +490,37 @@ function onFullscreenChange() {
 }
 
 // ── Rotate-to-fullscreen (mobile) ─────────────────────────────────────────────
-function onOrientationChange() {
-  if (!('ontouchstart' in window)) return  // desktop — ignore
 
-  const landscape = window.matchMedia('(orientation: landscape)').matches
+// iOS fires orientationchange BEFORE updating viewport dimensions, so matchMedia
+// returns the old value. We use the resize event (fires after layout) for the CSS
+// fallback, and a 150 ms delay inside orientationchange for the native API call.
+function updateIosLandscape() {
+  if (!isIOS || !('ontouchstart' in window)) return
+  isLandscapeMode.value = window.innerWidth > window.innerHeight
+}
+
+function onOrientationChange() {
+  if (!('ontouchstart' in window)) return
 
   if (isIOS) {
-    isLandscapeMode.value = landscape
-    // CSS (iosLandscape computed) fills the viewport immediately — no user-gesture needed.
-    // Also attempt native fullscreen; if iOS rejects it (gesture restriction), CSS covers it.
-    const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
-    const v = vid(activeComp)
-    if (landscape && stageVisible.value && v && !v.webkitDisplayingFullscreen) {
-      enterIosFullscreen()
-    } else if (!landscape && v?.webkitDisplayingFullscreen) {
-      exitIosFullscreen()
-    }
+    // Delay so iOS has time to update innerWidth/innerHeight
+    setTimeout(() => {
+      const landscape = window.innerWidth > window.innerHeight
+      isLandscapeMode.value = landscape   // drives CSS fallback via iosLandscape
+
+      const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
+      const v = vid(activeComp)
+      if (landscape && stageVisible.value && v && !v.webkitDisplayingFullscreen) {
+        enterIosFullscreen()
+      } else if (!landscape && v?.webkitDisplayingFullscreen) {
+        exitIosFullscreen()
+      }
+    }, 150)
     return
   }
 
   // Android / other touch browsers — use real Fullscreen API
+  const landscape = window.matchMedia('(orientation: landscape)').matches
   const fse = document.fullscreenElement ?? document.webkitFullscreenElement
   if (landscape && stageVisible.value && !fse) {
     toggleFullscreen()
@@ -1205,12 +1216,15 @@ onMounted(async () => {
   document.addEventListener('webkitfullscreenchange', onFullscreenChange)  // Safari desktop
   screen.orientation?.addEventListener('change', onOrientationChange)
   window.addEventListener('orientationchange', onOrientationChange)        // iOS fallback
+  window.addEventListener('resize', updateIosLandscape)                    // iOS: fires after layout updates
+  updateIosLandscape()                                                      // set initial state
 })
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange',       onFullscreenChange)
   document.removeEventListener('webkitfullscreenchange', onFullscreenChange)
   screen.orientation?.removeEventListener('change', onOrientationChange)
   window.removeEventListener('orientationchange', onOrientationChange)
+  window.removeEventListener('resize', updateIosLandscape)
   stopEndWatcher?.()
   stopTimeTracker?.()
   destroyPanzoom()
