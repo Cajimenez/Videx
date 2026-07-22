@@ -13,6 +13,7 @@ public interface ISubscriptionService
     Task<Result<SubscriptionDto>> CreateAsync(CreateSubscriptionDto dto, string userId, CancellationToken ct = default);
     Task<Result> CancelAsync(Guid id, string userId, CancellationToken ct = default);
     Task<bool> HasActiveSubscriptionAsync(Guid businessId, CancellationToken ct = default);
+    Task<bool> IsInGracePeriodAsync(Guid businessId, int graceDays, CancellationToken ct = default);
 
     /// <summary>
     /// Initiates a new subscription with the payment provider.

@@ -234,10 +234,11 @@ public class VideoService : IVideoService
         if (business == null) return Result<VideoDto>.Failure("Business not found.");
         if (business.OwnerId != ownerId) return Result<VideoDto>.Failure("Unauthorized.");
 
-        // Allow upload if active subscription OR active free trial
+        // Allow upload if active subscription, active free trial, or within 7-day grace period
         var hasSubscription = await _subscriptionService.HasActiveSubscriptionAsync(dto.BusinessId, ct);
-        var isTrialActive = business.TrialEndsAt.HasValue && business.TrialEndsAt.Value > DateTime.UtcNow;
-        if (!hasSubscription && !isTrialActive)
+        var isTrialActive   = business.TrialEndsAt.HasValue && business.TrialEndsAt.Value > DateTime.UtcNow;
+        var inGracePeriod   = await _subscriptionService.IsInGracePeriodAsync(dto.BusinessId, 7, ct);
+        if (!hasSubscription && !isTrialActive && !inGracePeriod)
             return Result<VideoDto>.Failure("An active subscription or free trial is required to upload videos.");
 
         // ── Validate video file integrity (after auth, before upload) ────────
@@ -529,10 +530,11 @@ public class VideoService : IVideoService
         if (business == null) return Result<VideoDto>.Failure("Business not found.");
         if (business.OwnerId != ownerId) return Result<VideoDto>.Failure("Unauthorized.");
 
-        // Verify subscription or trial
+        // Verify subscription, trial, or 7-day grace period
         var hasSubscription = await _subscriptionService.HasActiveSubscriptionAsync(dto.BusinessId, ct);
-        var isTrialActive = business.TrialEndsAt.HasValue && business.TrialEndsAt.Value > DateTime.UtcNow;
-        if (!hasSubscription && !isTrialActive)
+        var isTrialActive   = business.TrialEndsAt.HasValue && business.TrialEndsAt.Value > DateTime.UtcNow;
+        var inGracePeriod   = await _subscriptionService.IsInGracePeriodAsync(dto.BusinessId, 7, ct);
+        if (!hasSubscription && !isTrialActive && !inGracePeriod)
             return Result<VideoDto>.Failure("An active subscription or free trial is required.");
 
         // Prevent duplicate registration of the same file

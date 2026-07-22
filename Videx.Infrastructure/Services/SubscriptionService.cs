@@ -424,6 +424,16 @@ public class SubscriptionService : ISubscriptionService
                         && (!s.NextBillingDate.HasValue || s.NextBillingDate.Value > now), ct);
     }
 
+    public async Task<bool> IsInGracePeriodAsync(Guid businessId, int graceDays, CancellationToken ct = default)
+    {
+        var cutoff = DateTime.UtcNow.AddDays(-graceDays);
+        return await _uow.Repository<Subscription>().Query()
+            .AnyAsync(s => s.BusinessId == businessId
+                        && s.Status == SubscriptionStatus.Expired
+                        && s.EndDate.HasValue
+                        && s.EndDate.Value >= cutoff, ct);
+    }
+
     // ── Email helpers ────────────────────────────────────────────────────────
 
     private async Task SendSubscriptionConfirmationAsync(Subscription sub, string userId, CancellationToken ct)
