@@ -402,11 +402,39 @@ function startTimeTracker(activeComp) {
   stopTimeTracker = () => v.removeEventListener('timeupdate', onTimeUpdate)
 }
 
+// iOS: requestFullscreen exists on iOS 16.4+ but only works on <video>, not divs.
+// Detect iOS once so we can route around the silent failure.
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+              (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+
+function enterIosFullscreen() {
+  const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
+  const v = vid(activeComp)
+  if (!v?.webkitEnterFullscreen) return
+  v.addEventListener('webkitbeginfullscreen', () => { isFullscreen.value = true }, { once: true })
+  v.addEventListener('webkitendfullscreen',   () => { isFullscreen.value = false; screen.orientation?.unlock?.() }, { once: true })
+  v.webkitEnterFullscreen()
+}
+
+function exitIosFullscreen() {
+  const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
+  const v = vid(activeComp)
+  if (v?.webkitDisplayingFullscreen) v.webkitExitFullscreen?.()
+}
+
 function toggleFullscreen() {
-  // Check current fullscreen state across standard + webkit APIs
+  // iOS: skip container fullscreen entirely — only <video> supports webkitEnterFullscreen
+  if (isIOS) {
+    const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
+    const v = vid(activeComp)
+    if (v?.webkitDisplayingFullscreen) { exitIosFullscreen(); return }
+    enterIosFullscreen()
+    return
+  }
+
+  // Standard Fullscreen API (Chrome, Firefox, Edge, Android Chrome)
   const fse = document.fullscreenElement ?? document.webkitFullscreenElement
   if (fse) {
-    // Exit fullscreen — try standard then webkit
     ;(document.exitFullscreen?.() ?? document.webkitExitFullscreen?.())?.catch?.(() => {})
     return
   }
@@ -414,27 +442,11 @@ function toggleFullscreen() {
   const wrap = playerWrap.value
   if (!wrap) return
 
-  // 1. Standard Fullscreen API (Chrome, Firefox, Edge, Android Chrome)
-  if (wrap.requestFullscreen) {
-    wrap.requestFullscreen().catch(() => {})
-    return
-  }
+  if (wrap.requestFullscreen) { wrap.requestFullscreen().catch(() => {}); return }
+  if (wrap.webkitRequestFullscreen) { wrap.webkitRequestFullscreen(); return }
 
-  // 2. Webkit-prefixed (older Safari desktop)
-  if (wrap.webkitRequestFullscreen) {
-    wrap.webkitRequestFullscreen()
-    return
-  }
-
-  // 3. iOS Safari — only <video> elements support fullscreen via webkitEnterFullscreen
-  const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
-  const v = vid(activeComp)
-  if (v?.webkitEnterFullscreen) {
-    // Listen for the iOS-specific events to keep isFullscreen in sync
-    v.addEventListener('webkitbeginfullscreen', () => { isFullscreen.value = true  }, { once: true })
-    v.addEventListener('webkitendfullscreen',   () => { isFullscreen.value = false; screen.orientation?.unlock?.() }, { once: true })
-    v.webkitEnterFullscreen()
-  }
+  // Last-resort: non-iOS webkit that only supports video fullscreen
+  enterIosFullscreen()
 }
 
 function onFullscreenChange() {
@@ -468,13 +480,23 @@ function onOrientationChange() {
   if (!('ontouchstart' in window)) return  // desktop — ignore
 
   const isLandscape = window.matchMedia('(orientation: landscape)').matches
-  const fse = document.fullscreenElement ?? document.webkitFullscreenElement
 
+  if (isIOS) {
+    const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
+    const v = vid(activeComp)
+    if (isLandscape && stageVisible.value && v && !v.webkitDisplayingFullscreen) {
+      enterIosFullscreen()
+    } else if (!isLandscape && v?.webkitDisplayingFullscreen) {
+      exitIosFullscreen()
+    }
+    return
+  }
+
+  // Android / other touch browsers
+  const fse = document.fullscreenElement ?? document.webkitFullscreenElement
   if (isLandscape && stageVisible.value && !fse) {
-    // Rotated to landscape with video visible → enter fullscreen
     toggleFullscreen()
   } else if (!isLandscape && fse) {
-    // Rotated back to portrait → exit fullscreen
     ;(document.exitFullscreen?.() ?? document.webkitExitFullscreen?.())?.catch?.(() => {})
   }
 }
