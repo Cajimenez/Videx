@@ -92,7 +92,7 @@
              The "front" one is visible+active; the "back" one silently preloads.
              We fullscreen the CONTAINER (not the individual <video>) so that
              the CSS slot-swap remains visible inside fullscreen mode. -->
-        <div ref="playerWrap" class="ocs-player-wrap">
+        <div ref="playerWrap" class="ocs-player-wrap" :class="{ 'ios-landscape': iosLandscape }">
           <!-- Panzoom layer — zoom/pan applies only to the video, not to overlay buttons -->
           <div ref="panzoomEl" class="ocs-panzoom">
             <HlsVideoPlayer
@@ -407,12 +407,26 @@ function startTimeTracker(activeComp) {
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
               (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
+// Tracks physical landscape orientation for the CSS fallback on iOS
+const isLandscapeMode = ref(false)
+// When iOS + landscape + video loaded → CSS positions the player full-viewport
+const iosLandscape = computed(() => isIOS && isLandscapeMode.value && stageVisible.value)
+
 function enterIosFullscreen() {
   const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
   const v = vid(activeComp)
   if (!v?.webkitEnterFullscreen) return
+
+  // playsinline blocks webkitEnterFullscreen — remove it, restore on exit
+  v.removeAttribute('playsinline')
+
   v.addEventListener('webkitbeginfullscreen', () => { isFullscreen.value = true }, { once: true })
-  v.addEventListener('webkitendfullscreen',   () => { isFullscreen.value = false; screen.orientation?.unlock?.() }, { once: true })
+  v.addEventListener('webkitendfullscreen', () => {
+    isFullscreen.value = false
+    v.setAttribute('playsinline', '')
+    screen.orientation?.unlock?.()
+  }, { once: true })
+
   v.webkitEnterFullscreen()
 }
 
@@ -479,24 +493,27 @@ function onFullscreenChange() {
 function onOrientationChange() {
   if (!('ontouchstart' in window)) return  // desktop — ignore
 
-  const isLandscape = window.matchMedia('(orientation: landscape)').matches
+  const landscape = window.matchMedia('(orientation: landscape)').matches
 
   if (isIOS) {
+    isLandscapeMode.value = landscape
+    // CSS (iosLandscape computed) fills the viewport immediately — no user-gesture needed.
+    // Also attempt native fullscreen; if iOS rejects it (gesture restriction), CSS covers it.
     const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
     const v = vid(activeComp)
-    if (isLandscape && stageVisible.value && v && !v.webkitDisplayingFullscreen) {
+    if (landscape && stageVisible.value && v && !v.webkitDisplayingFullscreen) {
       enterIosFullscreen()
-    } else if (!isLandscape && v?.webkitDisplayingFullscreen) {
+    } else if (!landscape && v?.webkitDisplayingFullscreen) {
       exitIosFullscreen()
     }
     return
   }
 
-  // Android / other touch browsers
+  // Android / other touch browsers — use real Fullscreen API
   const fse = document.fullscreenElement ?? document.webkitFullscreenElement
-  if (isLandscape && stageVisible.value && !fse) {
+  if (landscape && stageVisible.value && !fse) {
     toggleFullscreen()
-  } else if (!isLandscape && fse) {
+  } else if (!landscape && fse) {
     ;(document.exitFullscreen?.() ?? document.webkitExitFullscreen?.())?.catch?.(() => {})
   }
 }
@@ -1389,6 +1406,18 @@ input[type="date"].ocs-control::-webkit-calendar-picker-indicator {
   width: 100vw !important;
   height: 100vh !important;
   aspect-ratio: unset !important;
+}
+
+/* iOS CSS-based landscape fullscreen (fallback when webkitEnterFullscreen is blocked) */
+.ocs-player-wrap.ios-landscape {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  aspect-ratio: unset !important;
+  z-index: 9998 !important;
+  background: #000 !important;
 }
 
 /* Panzoom layer fills the player frame */
