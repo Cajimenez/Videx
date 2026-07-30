@@ -94,9 +94,9 @@
       <div class="partners-grid">
         <!-- OC Solutions -->
         <div class="partner-card">
-          <div class="partner-logo-wrap">
+          <a href="https://ocsolutionscr.com/" target="_blank" rel="noopener noreferrer" class="partner-logo-wrap">
             <img :src="ocSolutionsLogo" alt="OC Solutions Technology" class="partner-logo" />
-          </div>
+          </a>
           <div class="partner-info">
             <h5 class="partner-name">OC Solutions</h5>
             <p class="partner-tagline">Technology</p>
@@ -285,8 +285,10 @@ const stats = [
 .partner-logo-wrap {
   width: 120px; height: 120px; border-radius: 18px;
   background: #fff; display: flex; align-items: center; justify-content: center;
-  overflow: hidden; padding: 10px;
+  overflow: hidden; padding: 10px; cursor: pointer; text-decoration: none;
+  transition: opacity 0.2s;
 }
+.partner-logo-wrap:hover { opacity: 0.85; }
 .partner-logo { width: 100%; height: 100%; object-fit: contain; }
 .partner-info { text-align: center; }
 .partner-name { font-size: 1.05rem; font-weight: 800; color: #fff; margin: 0; }
