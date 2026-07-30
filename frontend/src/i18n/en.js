@@ -70,7 +70,7 @@ export default {
       ctaSub: 'View demo',
       monitorTitle: 'Monitor Your Business',
       fromAnywhere: 'From Anywhere',
-      heroSubtitle: 'Videx helps business owners upload, organize, and share surveillance videos from all locations. Clients can browse and filter footage by date, time, and location.',
+      heroSubtitle: 'Videx is a video management platform that centralizes cameras, locations, recordings, and users in one place — making it easy to search, view, download, and securely distribute content.',
       startTrial: 'Start Free Trial',
       browseVideos: 'Browse Videos',
     },

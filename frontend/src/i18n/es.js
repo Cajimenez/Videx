@@ -70,7 +70,7 @@ export default {
       ctaSub: 'Ver demo',
       monitorTitle: 'Monitorea tu negocio',
       fromAnywhere: 'Desde cualquier lugar',
-      heroSubtitle: 'Videx ayuda a los propietarios a subir, organizar y compartir videos de vigilancia de todas las sucursales. Los clientes pueden explorar y filtrar por fecha, hora y ubicación.',
+      heroSubtitle: 'Videx es una plataforma de gestión de videos que permite centralizar cámaras, sucursales, grabaciones y usuarios en un solo lugar, facilitando la búsqueda, visualización, descarga y distribución segura del contenido.',
       startTrial: 'Comenzar prueba gratuita',
       browseVideos: 'Ver videos',
     },
