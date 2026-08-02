@@ -92,7 +92,7 @@
              The "front" one is visible+active; the "back" one silently preloads.
              We fullscreen the CONTAINER (not the individual <video>) so that
              the CSS slot-swap remains visible inside fullscreen mode. -->
-        <div ref="playerWrap" class="ocs-player-wrap" :class="{ 'ios-landscape': iosLandscape }">
+        <div ref="playerWrap" class="ocs-player-wrap" :class="{ 'mobile-landscape': mobileLandscape }">
           <!-- Panzoom layer — zoom/pan applies only to the video, not to overlay buttons -->
           <div ref="panzoomEl" class="ocs-panzoom">
             <HlsVideoPlayer
@@ -407,10 +407,12 @@ function startTimeTracker(activeComp) {
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
               (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
-// Tracks physical landscape orientation for the CSS fallback on iOS
+const isTouchDevice = 'ontouchstart' in window
+
+// Tracks physical landscape orientation for the CSS full-viewport fallback
 const isLandscapeMode = ref(false)
-// When iOS + landscape + video loaded → CSS positions the player full-viewport
-const iosLandscape = computed(() => isIOS && isLandscapeMode.value && stageVisible.value)
+// When on ANY touch device in landscape → CSS positions the player full-viewport
+const mobileLandscape = computed(() => isTouchDevice && isLandscapeMode.value && stageVisible.value)
 
 function enterIosFullscreen() {
   const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
@@ -491,42 +493,17 @@ function onFullscreenChange() {
 
 // ── Rotate-to-fullscreen (mobile) ─────────────────────────────────────────────
 
-// iOS fires orientationchange BEFORE updating viewport dimensions, so matchMedia
-// returns the old value. We use the resize event (fires after layout) for the CSS
-// fallback, and a 150 ms delay inside orientationchange for the native API call.
-function updateIosLandscape() {
-  if (!isIOS || !('ontouchstart' in window)) return
+// Reads the current orientation from actual viewport dimensions (reliable on all browsers).
+// iOS fires orientationchange BEFORE updating the viewport, so we delay 150 ms.
+// Android may also lag; a 50 ms delay is enough there.
+function updateLandscapeMode() {
+  if (!isTouchDevice) return
   isLandscapeMode.value = window.innerWidth > window.innerHeight
 }
 
 function onOrientationChange() {
-  if (!('ontouchstart' in window)) return
-
-  if (isIOS) {
-    // Delay so iOS has time to update innerWidth/innerHeight
-    setTimeout(() => {
-      const landscape = window.innerWidth > window.innerHeight
-      isLandscapeMode.value = landscape   // drives CSS fallback via iosLandscape
-
-      const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
-      const v = vid(activeComp)
-      if (landscape && stageVisible.value && v && !v.webkitDisplayingFullscreen) {
-        enterIosFullscreen()
-      } else if (!landscape && v?.webkitDisplayingFullscreen) {
-        exitIosFullscreen()
-      }
-    }, 150)
-    return
-  }
-
-  // Android / other touch browsers — use real Fullscreen API
-  const landscape = window.matchMedia('(orientation: landscape)').matches
-  const fse = document.fullscreenElement ?? document.webkitFullscreenElement
-  if (landscape && stageVisible.value && !fse) {
-    toggleFullscreen()
-  } else if (!landscape && fse) {
-    ;(document.exitFullscreen?.() ?? document.webkitExitFullscreen?.())?.catch?.(() => {})
-  }
+  if (!isTouchDevice) return
+  setTimeout(updateLandscapeMode, isIOS ? 150 : 50)
 }
 
 const dateInputRef = ref(null)
@@ -1216,15 +1193,15 @@ onMounted(async () => {
   document.addEventListener('webkitfullscreenchange', onFullscreenChange)  // Safari desktop
   screen.orientation?.addEventListener('change', onOrientationChange)
   window.addEventListener('orientationchange', onOrientationChange)        // iOS fallback
-  window.addEventListener('resize', updateIosLandscape)                    // iOS: fires after layout updates
-  updateIosLandscape()                                                      // set initial state
+  window.addEventListener('resize', updateLandscapeMode)                   // fires after layout updates (all browsers)
+  updateLandscapeMode()                                                     // set initial state
 })
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange',       onFullscreenChange)
   document.removeEventListener('webkitfullscreenchange', onFullscreenChange)
   screen.orientation?.removeEventListener('change', onOrientationChange)
   window.removeEventListener('orientationchange', onOrientationChange)
-  window.removeEventListener('resize', updateIosLandscape)
+  window.removeEventListener('resize', updateLandscapeMode)
   stopEndWatcher?.()
   stopTimeTracker?.()
   destroyPanzoom()
@@ -1422,8 +1399,9 @@ input[type="date"].ocs-control::-webkit-calendar-picker-indicator {
   aspect-ratio: unset !important;
 }
 
-/* iOS CSS-based landscape fullscreen (fallback when webkitEnterFullscreen is blocked) */
-.ocs-player-wrap.ios-landscape {
+/* Mobile CSS-based landscape fullscreen — works on iOS and Android without user gesture.
+   Positions the player fixed across the entire viewport when the phone is in landscape. */
+.ocs-player-wrap.mobile-landscape {
   position: fixed !important;
   top: 0 !important;
   left: 0 !important;
