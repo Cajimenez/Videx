@@ -92,7 +92,7 @@
              The "front" one is visible+active; the "back" one silently preloads.
              We fullscreen the CONTAINER (not the individual <video>) so that
              the CSS slot-swap remains visible inside fullscreen mode. -->
-        <div ref="playerWrap" class="ocs-player-wrap" :class="{ 'mobile-landscape': mobileLandscape }">
+        <div ref="playerWrap" class="ocs-player-wrap">
           <!-- Panzoom layer — zoom/pan applies only to the video, not to overlay buttons -->
           <div ref="panzoomEl" class="ocs-panzoom">
             <HlsVideoPlayer
@@ -300,7 +300,6 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
-import Panzoom from '@panzoom/panzoom'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { businessApi } from '@/api/businesses'
@@ -328,34 +327,65 @@ const playerB       = ref(null)
 const playerWrap    = ref(null)     // container div — we fullscreen THIS, not the <video>
 const panzoomEl     = ref(null)     // inner zoom/pan layer
 const zoomScale     = ref(1)
-let pz              = null
 
-function initPanzoom() {
-  if (!panzoomEl.value || pz) return
-  pz = Panzoom(panzoomEl.value, {
-    maxScale:  6,
-    minScale:  1,
-    contain:   'outside',  // prevents panning beyond the video edge
-    canvas:    true,
-    cursor:    'default',
-  })
-  // wheel zoom on the parent container
-  playerWrap.value?.addEventListener('wheel', pz.zoomWithWheel, { passive: false })
-  // track current scale for the reset button visibility
-  panzoomEl.value.addEventListener('panzoomchange', e => { zoomScale.value = e.detail.scale })
+// ── Custom pinch-to-zoom + mouse-wheel zoom ───────────────────────────────────
+// We implement this ourselves instead of using a library so that single-touch
+// events (video seek bar, play/pause) pass through to the native video controls
+// while two-finger pinch is captured for zoom.
+
+let _scale     = 1   // current zoom level
+let _pinchDist = 0   // finger distance at start of pinch
+let _pinchBase = 1   // scale at start of pinch
+
+function _dist(touches) {
+  const dx = touches[0].clientX - touches[1].clientX
+  const dy = touches[0].clientY - touches[1].clientY
+  return Math.sqrt(dx * dx + dy * dy)
 }
 
-function destroyPanzoom() {
-  if (pz) {
-    playerWrap.value?.removeEventListener('wheel', pz.zoomWithWheel)
-    pz.destroy()
-    pz = null
+function _applyScale(s) {
+  _scale = Math.max(1, Math.min(6, s))
+  zoomScale.value = _scale
+  if (panzoomEl.value) {
+    panzoomEl.value.style.transform = _scale === 1 ? '' : `scale(${_scale})`
   }
-  zoomScale.value = 1
+}
+
+function onPinchStart(e) {
+  if (e.touches.length !== 2) return
+  _pinchDist = _dist(e.touches)
+  _pinchBase = _scale
+}
+
+function onPinchMove(e) {
+  if (e.touches.length !== 2) return
+  e.preventDefault()   // prevent page scroll / browser zoom during pinch
+  _applyScale(_pinchBase * (_dist(e.touches) / _pinchDist))
+}
+
+function onWheelZoom(e) {
+  e.preventDefault()
+  _applyScale(_scale * (e.deltaY < 0 ? 1.1 : 0.9))
 }
 
 function resetZoom() {
-  pz?.reset({ animate: true })
+  _applyScale(1)
+}
+
+function _registerZoom() {
+  const w = playerWrap.value
+  if (!w) return
+  w.addEventListener('touchstart', onPinchStart, { passive: true })
+  w.addEventListener('touchmove',  onPinchMove,  { passive: false })
+  w.addEventListener('wheel',      onWheelZoom,  { passive: false })
+}
+
+function _unregisterZoom() {
+  const w = playerWrap.value
+  if (!w) return
+  w.removeEventListener('touchstart', onPinchStart)
+  w.removeEventListener('touchmove',  onPinchMove)
+  w.removeEventListener('wheel',      onWheelZoom)
 }
 
 const srcA          = ref(null)
@@ -407,12 +437,8 @@ function startTimeTracker(activeComp) {
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
               (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
-const isTouchDevice = 'ontouchstart' in window
-
-// Tracks physical landscape orientation for the CSS full-viewport fallback
-const isLandscapeMode = ref(false)
-// When on ANY touch device in landscape → CSS positions the player full-viewport
-const mobileLandscape = computed(() => isTouchDevice && isLandscapeMode.value && stageVisible.value)
+// NOTE: landscape auto-fullscreen is handled entirely by CSS media query
+// (@media (orientation: landscape) and (max-height: 480px)) — no JS needed.
 
 function enterIosFullscreen() {
   const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
@@ -491,20 +517,6 @@ function onFullscreenChange() {
   }
 }
 
-// ── Rotate-to-fullscreen (mobile) ─────────────────────────────────────────────
-
-// Reads the current orientation from actual viewport dimensions (reliable on all browsers).
-// iOS fires orientationchange BEFORE updating the viewport, so we delay 150 ms.
-// Android may also lag; a 50 ms delay is enough there.
-function updateLandscapeMode() {
-  if (!isTouchDevice) return
-  isLandscapeMode.value = window.innerWidth > window.innerHeight
-}
-
-function onOrientationChange() {
-  if (!isTouchDevice) return
-  setTimeout(updateLandscapeMode, isIOS ? 150 : 50)
-}
 
 const dateInputRef = ref(null)
 
@@ -732,7 +744,10 @@ const selectedZoneName = computed(() =>
 )
 
 const stageVisible = computed(() => segments.value.length > 0 || loading.timeline)
-watch(stageVisible, val => { if (val) nextTick(initPanzoom); else destroyPanzoom() })
+watch(stageVisible, async val => {
+  await nextTick()
+  if (val) _registerZoom(); else _unregisterZoom()
+})
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function fmtTime(iso) {
@@ -1188,23 +1203,16 @@ function onSegmentEnded() {
 }
 
 // ── Mount / unmount ───────────────────────────────────────────────────────────
-onMounted(async () => {
+onMounted(() => {
   document.addEventListener('fullscreenchange',       onFullscreenChange)
   document.addEventListener('webkitfullscreenchange', onFullscreenChange)  // Safari desktop
-  screen.orientation?.addEventListener('change', onOrientationChange)
-  window.addEventListener('orientationchange', onOrientationChange)        // iOS fallback
-  window.addEventListener('resize', updateLandscapeMode)                   // fires after layout updates (all browsers)
-  updateLandscapeMode()                                                     // set initial state
 })
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange',       onFullscreenChange)
   document.removeEventListener('webkitfullscreenchange', onFullscreenChange)
-  screen.orientation?.removeEventListener('change', onOrientationChange)
-  window.removeEventListener('orientationchange', onOrientationChange)
-  window.removeEventListener('resize', updateLandscapeMode)
+  _unregisterZoom()
   stopEndWatcher?.()
   stopTimeTracker?.()
-  destroyPanzoom()
 })
 
 /** Apply URL query params to the filter cascade.
@@ -1399,26 +1407,36 @@ input[type="date"].ocs-control::-webkit-calendar-picker-indicator {
   aspect-ratio: unset !important;
 }
 
-/* Mobile CSS-based landscape fullscreen — works on iOS and Android without user gesture.
-   Positions the player fixed across the entire viewport when the phone is in landscape. */
-.ocs-player-wrap.mobile-landscape {
-  position: fixed !important;
-  top: 0 !important;
-  left: 0 !important;
-  width: 100vw !important;
-  height: 100dvh !important;
-  aspect-ratio: unset !important;
-  z-index: 9998 !important;
-  background: #000 !important;
+/* ── Mobile landscape auto-fullscreen (CSS-only, no JS required) ─────────────
+   max-height: 480px targets phones in landscape (≈360–430 px tall).
+   Tablets and desktops in landscape are taller and are NOT affected.
+   dvh = dynamic viewport height, adjusts as the browser chrome shows/hides. */
+@media screen and (orientation: landscape) and (max-height: 480px) {
+  .ocs-player-wrap {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    aspect-ratio: unset !important;
+    z-index: 9998 !important;
+    background: #000 !important;
+  }
+
+  /* Always show the fullscreen button in landscape */
+  .ocs-fs-btn { opacity: 1 !important; }
 }
 
-/* Panzoom layer fills the player frame */
+/* Zoom/pan layer fills the player frame.
+   touch-action is intentionally left at default so that single-touch events
+   reach the video controls; pinch is captured by our JS handler. */
 .ocs-panzoom {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  touch-action: none; /* let panzoom own all touch events */
+  transform-origin: center center;
+  will-change: transform;
 }
 
 /* Custom fullscreen toggle button */
