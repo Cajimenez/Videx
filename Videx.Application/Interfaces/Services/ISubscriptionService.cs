@@ -66,4 +66,10 @@ public interface ISubscriptionService
     /// Called by the background expiration job. Returns the number of subscriptions expired.
     /// </summary>
     Task<int> ExpireOverdueSubscriptionsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Sends expiration-warning emails to active subscriptions expiring in exactly
+    /// <paramref name="daysBeforeExpiry"/> days. Returns the number of emails sent.
+    /// </summary>
+    Task<int> SendExpirationWarningsAsync(int daysBeforeExpiry, CancellationToken ct = default);
 }

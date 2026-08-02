@@ -45,9 +45,16 @@ public class SmtpEmailService : IEmailService
             var from      = _config["Email:Smtp:From"] ?? username;
             var enableSsl = !string.Equals(_config["Email:Smtp:EnableSsl"], "false", StringComparison.OrdinalIgnoreCase);
 
+            var globalCc  = _config["Email:Notifications:GlobalCc"];
+            var globalBcc = _config["Email:Notifications:GlobalBcc"];
+
             var message = new MimeMessage();
             message.From.Add(MailboxAddress.Parse(from));
             message.To.Add(MailboxAddress.Parse(to));
+            if (!string.IsNullOrWhiteSpace(globalCc))
+                message.Cc.Add(MailboxAddress.Parse(globalCc));
+            if (!string.IsNullOrWhiteSpace(globalBcc))
+                message.Bcc.Add(MailboxAddress.Parse(globalBcc));
             message.Subject = subject;
             message.Body    = new TextPart("html") { Text = htmlBody };
 

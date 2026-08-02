@@ -46,12 +46,17 @@ public class ResendEmailService : IEmailService
             client.DefaultRequestHeaders.Authorization =
                 new AuthenticationHeaderValue("Bearer", apiKey);
 
+            var globalCc  = _config["Email:Notifications:GlobalCc"];
+            var globalBcc = _config["Email:Notifications:GlobalBcc"];
+
             var payload = new
             {
                 from,
-                to   = new[] { to },
+                to      = new[] { to },
+                cc      = string.IsNullOrWhiteSpace(globalCc)  ? null : new[] { globalCc },
+                bcc     = string.IsNullOrWhiteSpace(globalBcc) ? null : new[] { globalBcc },
                 subject,
-                html = htmlBody
+                html    = htmlBody
             };
 
             var json    = JsonSerializer.Serialize(payload);
