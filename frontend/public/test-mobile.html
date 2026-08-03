@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Test — Zoom + Landscape</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0d0d1a; color: #fff; font-family: Arial, sans-serif; padding: 16px; }
+h2 { font-size: 14px; color: #F0A500; margin-bottom: 12px; letter-spacing: 1px; }
+
+/* ── Player wrapper (same as VideoBrowseView) ── */
+.ocs-player-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #090815;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid #2d2a43;
+}
+.ocs-player-wrap:fullscreen,
+.ocs-player-wrap:-webkit-full-screen {
+  width: 100vw !important; height: 100vh !important; aspect-ratio: unset !important;
+  border-radius: 0;
+}
+
+/* ── CSS-only landscape auto-fullscreen ── */
+@media screen and (orientation: landscape) and (max-height: 480px) {
+  .ocs-player-wrap {
+    position: fixed !important;
+    top: 0 !important; left: 0 !important;
+    width: 100vw !important; height: 100dvh !important;
+    aspect-ratio: unset !important;
+    z-index: 9998 !important;
+    background: #000 !important;
+    border-radius: 0 !important;
+    border: none !important;
+  }
+  body { padding: 0; }
+  .ocs-fs-btn { opacity: 1 !important; }
+  #landscape-badge { display: flex !important; }
+}
+
+/* ── Zoom layer ── */
+.ocs-panzoom {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  transform-origin: center center;
+  will-change: transform;
+}
+.ocs-panzoom video {
+  width: 100%; height: 100%;
+  display: block; object-fit: contain;
+  background: #000;
+}
+
+/* ── Fullscreen button ── */
+.ocs-fs-btn {
+  position: absolute; bottom: 10px; right: 10px; z-index: 10;
+  width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.6); border: none; border-radius: 6px;
+  color: #fff; font-size: 16px; cursor: pointer;
+  opacity: 0; transition: opacity .15s;
+}
+.ocs-player-wrap:hover .ocs-fs-btn { opacity: 1; }
+@media (hover: none) { .ocs-fs-btn { opacity: 1; } }
+
+/* ── Zoom reset ── */
+.ocs-zoom-reset {
+  position: absolute; top: 10px; left: 10px; z-index: 10;
+  padding: 6px 12px; border-radius: 6px; border: none;
+  background: rgba(240,165,0,.85); color: #000; font-weight: 700; font-size: 12px;
+  cursor: pointer; display: none;
+}
+
+/* ── Landscape badge ── */
+#landscape-badge {
+  display: none;
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+  z-index: 9999; background: #22c55e; color: #000;
+  padding: 6px 16px; border-radius: 20px; font-size: 12px; font-weight: 700;
+  align-items: center; gap: 6px; pointer-events: none;
+}
+
+/* ── Log ── */
+#log {
+  margin-top: 14px; background: #111; border-radius: 8px;
+  padding: 10px 14px; font-size: 11px; color: #aaa;
+  min-height: 80px; max-height: 180px; overflow-y: auto;
+  border: 1px solid #2d2a43; font-family: monospace;
+}
+#log .ok  { color: #22c55e; }
+#log .err { color: #f87171; }
+#log .inf { color: #60a5fa; }
+
+/* ── Info cards ── */
+.cards { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.card {
+  flex: 1; min-width: 120px; background: #171628;
+  border: 1px solid #2d2a43; border-radius: 8px; padding: 10px 14px;
+  font-size: 11px; color: #888;
+}
+.card b { display: block; font-size: 18px; color: #fff; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+
+<h2>TEST — ZOOM + LANDSCAPE (Videx mobile)</h2>
+
+<div id="landscape-badge">✅ LANDSCAPE ACTIVO</div>
+
+<div class="ocs-player-wrap" id="playerWrap">
+  <div class="ocs-panzoom" id="panzoomEl">
+    <!-- Big Buck Bunny — free test video, no CORS issues -->
+    <video id="testVideo" controls playsinline
+      src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4">
+    </video>
+  </div>
+  <button class="ocs-fs-btn" id="fsBtn" title="Fullscreen">⛶</button>
+  <button class="ocs-zoom-reset" id="resetBtn">⊖ Reset zoom</button>
+</div>
+
+<div class="cards">
+  <div class="card"><b id="scaleVal">1.00×</b>Zoom actual</div>
+  <div class="card"><b id="orientVal">—</b>Orientación</div>
+  <div class="card"><b id="sizeVal">—</b>Viewport</div>
+  <div class="card"><b id="cssVal">—</b>CSS landscape</div>
+</div>
+
+<div id="log"><span class="inf">Esperando eventos...</span><br></div>
+
+<script>
+const playerWrap = document.getElementById('playerWrap')
+const panzoomEl  = document.getElementById('panzoomEl')
+const fsBtn      = document.getElementById('fsBtn')
+const resetBtn   = document.getElementById('resetBtn')
+const scaleVal   = document.getElementById('scaleVal')
+const orientVal  = document.getElementById('orientVal')
+const sizeVal    = document.getElementById('sizeVal')
+const cssVal     = document.getElementById('cssVal')
+const log        = document.getElementById('log')
+
+function addLog(msg, type='') {
+  const line = document.createElement('span')
+  line.className = type
+  line.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg
+  log.appendChild(line)
+  log.appendChild(document.createElement('br'))
+  log.scrollTop = log.scrollHeight
+}
+
+// ── Status update ────────────────────────────────────────────────────────────
+function updateStatus() {
+  const w = window.innerWidth, h = window.innerHeight
+  const landscape = w > h
+  orientVal.textContent = landscape ? '⟺ Landscape' : '⟷ Portrait'
+  sizeVal.textContent   = w + '×' + h
+  // Check if CSS media query is actually active
+  const mq = window.matchMedia('screen and (orientation: landscape) and (max-height: 480px)')
+  cssVal.textContent = mq.matches ? '✅ ACTIVA' : '❌ inactiva'
+  cssVal.style.color = mq.matches ? '#22c55e' : '#f87171'
+}
+updateStatus()
+
+// ── Pinch-to-zoom (same logic as VideoBrowseView) ───────────────────────────
+let _scale     = 1
+let _pinchDist = 0
+let _pinchBase = 1
+
+function _dist(touches) {
+  const dx = touches[0].clientX - touches[1].clientX
+  const dy = touches[0].clientY - touches[1].clientY
+  return Math.sqrt(dx * dx + dy * dy)
+}
+
+function _applyScale(s) {
+  _scale = Math.max(1, Math.min(6, s))
+  panzoomEl.style.transform = _scale === 1 ? '' : 'scale(' + _scale + ')'
+  scaleVal.textContent = _scale.toFixed(2) + '×'
+  resetBtn.style.display = _scale > 1.05 ? 'block' : 'none'
+}
+
+playerWrap.addEventListener('touchstart', function(e) {
+  if (e.touches.length !== 2) return
+  _pinchDist = _dist(e.touches)
+  _pinchBase = _scale
+  addLog('Pinch iniciado — dist=' + _pinchDist.toFixed(0) + 'px scale-base=' + _pinchBase.toFixed(2), 'inf')
+}, { passive: true })
+
+playerWrap.addEventListener('touchmove', function(e) {
+  if (e.touches.length !== 2) return
+  e.preventDefault()
+  _applyScale(_pinchBase * (_dist(e.touches) / _pinchDist))
+}, { passive: false })
+
+playerWrap.addEventListener('touchend', function(e) {
+  if (e.touches.length < 2 && _scale > 1) {
+    addLog('Zoom finalizado en ' + _scale.toFixed(2) + '×', 'ok')
+  }
+}, { passive: true })
+
+resetBtn.addEventListener('click', function() {
+  _applyScale(1)
+  addLog('Zoom reseteado', 'ok')
+})
+
+// ── Mouse wheel zoom (desktop) ───────────────────────────────────────────────
+playerWrap.addEventListener('wheel', function(e) {
+  e.preventDefault()
+  _applyScale(_scale * (e.deltaY < 0 ? 1.1 : 0.9))
+  addLog('Wheel zoom → ' + _scale.toFixed(2) + '×', 'inf')
+}, { passive: false })
+
+// ── Fullscreen button ─────────────────────────────────────────────────────────
+fsBtn.addEventListener('click', function() {
+  const fse = document.fullscreenElement || document.webkitFullscreenElement
+  if (fse) {
+    ;(document.exitFullscreen?.() || document.webkitExitFullscreen?.())
+    addLog('Saliendo de fullscreen', 'inf')
+  } else {
+    const req = playerWrap.requestFullscreen || playerWrap.webkitRequestFullscreen
+    req?.call(playerWrap).catch(() => addLog('Fullscreen API bloqueada (requiere gesto)', 'err'))
+    addLog('Solicitando fullscreen…', 'inf')
+  }
+})
+
+document.addEventListener('fullscreenchange', function() {
+  const fse = document.fullscreenElement || document.webkitFullscreenElement
+  fsBtn.textContent = fse ? '✕' : '⛶'
+  addLog(fse ? 'Fullscreen API: ACTIVO' : 'Fullscreen API: salió', fse ? 'ok' : 'inf')
+})
+
+// ── Orientation / resize ──────────────────────────────────────────────────────
+window.addEventListener('resize', function() {
+  updateStatus()
+  const mq = window.matchMedia('screen and (orientation: landscape) and (max-height: 480px)')
+  if (mq.matches) {
+    addLog('📱 LANDSCAPE detectado — CSS fullscreen ACTIVO (' + window.innerWidth + '×' + window.innerHeight + ')', 'ok')
+  } else {
+    addLog('📱 Portrait / no aplica media query (' + window.innerWidth + '×' + window.innerHeight + ')', 'inf')
+  }
+})
+
+window.addEventListener('orientationchange', function() {
+  setTimeout(updateStatus, 200)
+})
+
+// ── Simulate pinch on desktop (press P) ──────────────────────────────────────
+let simScale = 1
+document.addEventListener('keydown', function(e) {
+  if (e.key === '+' || e.key === '=') { simScale = Math.min(6, simScale * 1.2); _applyScale(simScale); addLog('Simul +zoom → ' + simScale.toFixed(2) + '×', 'ok') }
+  if (e.key === '-')                  { simScale = Math.max(1, simScale * 0.8); _applyScale(simScale); addLog('Simul -zoom → ' + simScale.toFixed(2) + '×', 'ok') }
+  if (e.key === '0')                  { simScale = 1; _applyScale(1); addLog('Simul reset', 'ok') }
+})
+
+addLog('Página lista — Prueba: pellizca el video ó usa +/- en teclado', 'ok')
+addLog('Para landscape: reduce la altura de ventana a <480px', 'inf')
+</script>
+</body>
+</html>

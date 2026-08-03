@@ -1397,6 +1397,12 @@ input[type="date"].ocs-control::-webkit-calendar-picker-indicator {
   aspect-ratio: 16 / 9;
   background: #090815;
   overflow: hidden;
+  /* pan-x pan-y: tells the browser to handle single-touch panning only.
+     Two-finger pinch is NOT a pan gesture, so the browser won't intercept
+     it — our touchmove handler (passive:false) can call preventDefault()
+     and drive the zoom. Single-touch video controls still work because
+     touch-action only affects browser default gestures, not DOM events. */
+  touch-action: pan-x pan-y;
 }
 
 /* When the CONTAINER is fullscreened the videos fill the whole screen */
@@ -1412,6 +1418,14 @@ input[type="date"].ocs-control::-webkit-calendar-picker-indicator {
    Tablets and desktops in landscape are taller and are NOT affected.
    dvh = dynamic viewport height, adjusts as the browser chrome shows/hides. */
 @media screen and (orientation: landscape) and (max-height: 480px) {
+  /* iOS Safari clips position:fixed children when a parent has both
+     overflow:hidden AND border-radius (WebKit composited-layer bug).
+     Neutralising both on the panel lets the player escape to the viewport. */
+  .ocs-player-panel {
+    overflow: visible !important;
+    border-radius: 0 !important;
+  }
+
   .ocs-player-wrap {
     position: fixed !important;
     top: 0 !important;
@@ -1419,7 +1433,9 @@ input[type="date"].ocs-control::-webkit-calendar-picker-indicator {
     width: 100vw !important;
     height: 100dvh !important;
     aspect-ratio: unset !important;
-    z-index: 9998 !important;
+    border-radius: 0 !important;
+    /* 10000 = above navbar dropdown (9999) and Bootstrap modals (1055) */
+    z-index: 10000 !important;
     background: #000 !important;
   }
 
