@@ -432,13 +432,19 @@ function startTimeTracker(activeComp) {
   stopTimeTracker = () => v.removeEventListener('timeupdate', onTimeUpdate)
 }
 
-// ── CSS-class fullscreen ─────────────────────────────────────────────────────
-// We avoid the Fullscreen API entirely on mobile: iOS Safari doesn't support it
-// on div elements, and Android's implementation exits on orientation change.
-// Instead we apply a CSS class that fixes the player to the full viewport in
-// ANY orientation. The state is "sticky": once entered (automatically on
-// landscape rotation, or manually via the button) it persists until the user
-// explicitly taps the X button.
+// ── Fullscreen — YouTube model ───────────────────────────────────────────────
+// Two independent modes, matching YouTube's mobile behaviour:
+//
+//  1. AUTO-LANDSCAPE (CSS media query — no JS state):
+//     Rotate phone to landscape → player fills screen automatically.
+//     Rotate back to portrait   → player returns to normal layout.
+//
+//  2. MANUAL FULLSCREEN (JS class .ocs-player-fs via cssFs ref):
+//     User taps the fullscreen button → player fills screen in ANY orientation.
+//     Persists through rotation until the user taps X.
+//     Needed because iOS Safari doesn't support requestFullscreen() on divs.
+//
+// isFullscreen tracks the MANUAL state so the button shows the correct icon.
 const cssFs = ref(false)
 
 function toggleFullscreen() {
@@ -446,32 +452,8 @@ function toggleFullscreen() {
   isFullscreen.value = cssFs.value
 }
 
-// Watch for matchMedia landscape to auto-enter fullscreen on rotation.
-// We only enter — never auto-exit — so rotating back to portrait keeps the
-// player fullscreen until the user taps X.
-let _mqLandscape = null
-function _setupLandscapeListener() {
-  _mqLandscape = window.matchMedia('screen and (orientation: landscape) and (max-height: 480px)')
-  const handler = (e) => {
-    if (e.matches && !cssFs.value) {
-      cssFs.value = true
-      isFullscreen.value = true
-    }
-  }
-  _mqLandscape.addEventListener('change', handler)
-  _mqLandscape._handler = handler
-  // Also check on mount in case page loads already in landscape
-  if (_mqLandscape.matches && !cssFs.value) {
-    cssFs.value = true
-    isFullscreen.value = true
-  }
-}
-function _teardownLandscapeListener() {
-  if (_mqLandscape) {
-    _mqLandscape.removeEventListener('change', _mqLandscape._handler)
-    _mqLandscape = null
-  }
-}
+function _setupLandscapeListener() { /* no-op: landscape handled by CSS */ }
+function _teardownLandscapeListener() { /* no-op */ }
 
 
 const dateInputRef = ref(null)
@@ -1367,12 +1349,31 @@ input[type="date"].ocs-control::-webkit-calendar-picker-indicator {
   aspect-ratio: unset !important;
 }
 
-/* ── Mobile fullscreen (JS-controlled, sticky across orientation changes) ─────
-   .ocs-player-fs is toggled by cssFs ref. It auto-activates on landscape
-   rotation and stays active when rotating back to portrait — only exits
-   when the user taps the X button.
-   .ocs-panel-fs neutralises overflow:hidden + border-radius on the parent,
-   which otherwise clips position:fixed children on iOS Safari (WebKit bug). */
+/* ── Auto-landscape fullscreen (CSS-only, YouTube behaviour) ──────────────────
+   Fires when phone is rotated to landscape (height ≤ 480 px = phone in landscape).
+   Exits automatically when rotated back to portrait — no JS involved.
+   Neutralises overflow:hidden + border-radius on the panel parent to avoid
+   the iOS Safari WebKit bug that clips position:fixed children. */
+@media screen and (orientation: landscape) and (max-height: 480px) {
+  .ocs-player-panel {
+    overflow: visible !important;
+    border-radius: 0 !important;
+  }
+  .ocs-player-wrap {
+    position: fixed !important;
+    top: 0 !important; left: 0 !important;
+    width: 100vw !important; height: 100dvh !important;
+    aspect-ratio: unset !important;
+    border-radius: 0 !important;
+    z-index: 10000 !important;
+    background: #000 !important;
+  }
+  .ocs-fs-btn { opacity: 1 !important; }
+}
+
+/* ── Manual fullscreen (JS class, persists through orientation changes) ────────
+   Toggled by the fullscreen button. Works in portrait AND landscape.
+   Same WebKit overflow/border-radius fix applied via companion class. */
 .ocs-panel-fs {
   overflow: visible !important;
   border-radius: 0 !important;
@@ -1380,13 +1381,10 @@ input[type="date"].ocs-control::-webkit-calendar-picker-indicator {
 
 .ocs-player-fs {
   position: fixed !important;
-  top: 0 !important;
-  left: 0 !important;
-  width: 100vw !important;
-  height: 100dvh !important;
+  top: 0 !important; left: 0 !important;
+  width: 100vw !important; height: 100dvh !important;
   aspect-ratio: unset !important;
   border-radius: 0 !important;
-  /* 10000 = above navbar dropdown (9999) and Bootstrap modals (1055) */
   z-index: 10000 !important;
   background: #000 !important;
 }
