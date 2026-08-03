@@ -87,12 +87,12 @@
     <div v-if="stageVisible" class="ocs-stage">
 
       <!-- Player -->
-      <div class="ocs-player-panel">
+      <div class="ocs-player-panel" :class="{ 'ocs-panel-fs': cssFs }">
         <!-- Dual-buffer: A and B stack in the same frame.
              The "front" one is visible+active; the "back" one silently preloads.
              We fullscreen the CONTAINER (not the individual <video>) so that
              the CSS slot-swap remains visible inside fullscreen mode. -->
-        <div ref="playerWrap" class="ocs-player-wrap">
+        <div ref="playerWrap" class="ocs-player-wrap" :class="{ 'ocs-player-fs': cssFs }">
           <!-- Panzoom layer — zoom/pan applies only to the video, not to overlay buttons -->
           <div ref="panzoomEl" class="ocs-panzoom">
             <HlsVideoPlayer
@@ -432,88 +432,44 @@ function startTimeTracker(activeComp) {
   stopTimeTracker = () => v.removeEventListener('timeupdate', onTimeUpdate)
 }
 
-// iOS: requestFullscreen exists on iOS 16.4+ but only works on <video>, not divs.
-// Detect iOS once so we can route around the silent failure.
-const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-              (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-
-// NOTE: landscape auto-fullscreen is handled entirely by CSS media query
-// (@media (orientation: landscape) and (max-height: 480px)) — no JS needed.
-
-function enterIosFullscreen() {
-  const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
-  const v = vid(activeComp)
-  if (!v?.webkitEnterFullscreen) return
-
-  // playsinline blocks webkitEnterFullscreen — remove it, restore on exit
-  v.removeAttribute('playsinline')
-
-  v.addEventListener('webkitbeginfullscreen', () => { isFullscreen.value = true }, { once: true })
-  v.addEventListener('webkitendfullscreen', () => {
-    isFullscreen.value = false
-    v.setAttribute('playsinline', '')
-    screen.orientation?.unlock?.()
-  }, { once: true })
-
-  v.webkitEnterFullscreen()
-}
-
-function exitIosFullscreen() {
-  const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
-  const v = vid(activeComp)
-  if (v?.webkitDisplayingFullscreen) v.webkitExitFullscreen?.()
-}
+// ── CSS-class fullscreen ─────────────────────────────────────────────────────
+// We avoid the Fullscreen API entirely on mobile: iOS Safari doesn't support it
+// on div elements, and Android's implementation exits on orientation change.
+// Instead we apply a CSS class that fixes the player to the full viewport in
+// ANY orientation. The state is "sticky": once entered (automatically on
+// landscape rotation, or manually via the button) it persists until the user
+// explicitly taps the X button.
+const cssFs = ref(false)
 
 function toggleFullscreen() {
-  // iOS: skip container fullscreen entirely — only <video> supports webkitEnterFullscreen
-  if (isIOS) {
-    const activeComp = activeSlot.value === 0 ? playerA.value : playerB.value
-    const v = vid(activeComp)
-    if (v?.webkitDisplayingFullscreen) { exitIosFullscreen(); return }
-    enterIosFullscreen()
-    return
-  }
-
-  // Standard Fullscreen API (Chrome, Firefox, Edge, Android Chrome)
-  const fse = document.fullscreenElement ?? document.webkitFullscreenElement
-  if (fse) {
-    ;(document.exitFullscreen?.() ?? document.webkitExitFullscreen?.())?.catch?.(() => {})
-    return
-  }
-
-  const wrap = playerWrap.value
-  if (!wrap) return
-
-  if (wrap.requestFullscreen) { wrap.requestFullscreen().catch(() => {}); return }
-  if (wrap.webkitRequestFullscreen) { wrap.webkitRequestFullscreen(); return }
-
-  // Last-resort: non-iOS webkit that only supports video fullscreen
-  enterIosFullscreen()
+  cssFs.value = !cssFs.value
+  isFullscreen.value = cssFs.value
 }
 
-function onFullscreenChange() {
-  // Check both standard and webkit fullscreen APIs
-  const fse = document.fullscreenElement ?? document.webkitFullscreenElement
-  isFullscreen.value = !!fse
-
-  if (fse) {
-    // Lock to landscape on Android (no-op on iOS/desktop — never throws to the user)
-    screen.orientation?.lock?.('landscape').catch(() => {})
-  } else {
-    screen.orientation?.unlock?.()
+// Watch for matchMedia landscape to auto-enter fullscreen on rotation.
+// We only enter — never auto-exit — so rotating back to portrait keeps the
+// player fullscreen until the user taps X.
+let _mqLandscape = null
+function _setupLandscapeListener() {
+  _mqLandscape = window.matchMedia('screen and (orientation: landscape) and (max-height: 480px)')
+  const handler = (e) => {
+    if (e.matches && !cssFs.value) {
+      cssFs.value = true
+      isFullscreen.value = true
+    }
   }
-
-  // If a raw <video> got fullscreened instead of the container (Firefox ignores
-  // controlslist="nofullscreen"), redirect into the container so the dual-buffer
-  // slot-swap keeps working inside fullscreen.
-  const wrap = playerWrap.value
-  if (!fse || !wrap || fse === wrap) return
-  const vA = vid(playerA.value)
-  const vB = vid(playerB.value)
-  if (fse === vA || fse === vB) {
-    const exit = document.exitFullscreen?.bind(document) ?? document.webkitExitFullscreen?.bind(document)
-    const enter = wrap.requestFullscreen?.bind(wrap) ?? wrap.webkitRequestFullscreen?.bind(wrap)
-    exit?.()?.then(() => enter?.())?.catch(() => {})
+  _mqLandscape.addEventListener('change', handler)
+  _mqLandscape._handler = handler
+  // Also check on mount in case page loads already in landscape
+  if (_mqLandscape.matches && !cssFs.value) {
+    cssFs.value = true
+    isFullscreen.value = true
+  }
+}
+function _teardownLandscapeListener() {
+  if (_mqLandscape) {
+    _mqLandscape.removeEventListener('change', _mqLandscape._handler)
+    _mqLandscape = null
   }
 }
 
@@ -1204,12 +1160,10 @@ function onSegmentEnded() {
 
 // ── Mount / unmount ───────────────────────────────────────────────────────────
 onMounted(() => {
-  document.addEventListener('fullscreenchange',       onFullscreenChange)
-  document.addEventListener('webkitfullscreenchange', onFullscreenChange)  // Safari desktop
+  _setupLandscapeListener()
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('fullscreenchange',       onFullscreenChange)
-  document.removeEventListener('webkitfullscreenchange', onFullscreenChange)
+  _teardownLandscapeListener()
   _unregisterZoom()
   stopEndWatcher?.()
   stopTimeTracker?.()
@@ -1413,35 +1367,31 @@ input[type="date"].ocs-control::-webkit-calendar-picker-indicator {
   aspect-ratio: unset !important;
 }
 
-/* ── Mobile landscape auto-fullscreen (CSS-only, no JS required) ─────────────
-   max-height: 480px targets phones in landscape (≈360–430 px tall).
-   Tablets and desktops in landscape are taller and are NOT affected.
-   dvh = dynamic viewport height, adjusts as the browser chrome shows/hides. */
-@media screen and (orientation: landscape) and (max-height: 480px) {
-  /* iOS Safari clips position:fixed children when a parent has both
-     overflow:hidden AND border-radius (WebKit composited-layer bug).
-     Neutralising both on the panel lets the player escape to the viewport. */
-  .ocs-player-panel {
-    overflow: visible !important;
-    border-radius: 0 !important;
-  }
-
-  .ocs-player-wrap {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 100vw !important;
-    height: 100dvh !important;
-    aspect-ratio: unset !important;
-    border-radius: 0 !important;
-    /* 10000 = above navbar dropdown (9999) and Bootstrap modals (1055) */
-    z-index: 10000 !important;
-    background: #000 !important;
-  }
-
-  /* Always show the fullscreen button in landscape */
-  .ocs-fs-btn { opacity: 1 !important; }
+/* ── Mobile fullscreen (JS-controlled, sticky across orientation changes) ─────
+   .ocs-player-fs is toggled by cssFs ref. It auto-activates on landscape
+   rotation and stays active when rotating back to portrait — only exits
+   when the user taps the X button.
+   .ocs-panel-fs neutralises overflow:hidden + border-radius on the parent,
+   which otherwise clips position:fixed children on iOS Safari (WebKit bug). */
+.ocs-panel-fs {
+  overflow: visible !important;
+  border-radius: 0 !important;
 }
+
+.ocs-player-fs {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  aspect-ratio: unset !important;
+  border-radius: 0 !important;
+  /* 10000 = above navbar dropdown (9999) and Bootstrap modals (1055) */
+  z-index: 10000 !important;
+  background: #000 !important;
+}
+
+.ocs-player-fs .ocs-fs-btn { opacity: 1 !important; }
 
 /* Zoom/pan layer fills the player frame.
    touch-action is intentionally left at default so that single-touch events
