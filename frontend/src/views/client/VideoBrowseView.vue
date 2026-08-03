@@ -87,12 +87,15 @@
     <div v-if="stageVisible" class="ocs-stage">
 
       <!-- Player -->
-      <div class="ocs-player-panel" :class="{ 'ocs-panel-fs': cssFs }">
+      <div class="ocs-player-panel">
+        <!-- Teleport moves the wrap to <body> when fullscreen so that iOS Safari's
+             overflow:hidden+border-radius clipping bug on ancestors cannot fire. -->
+        <Teleport to="body" :disabled="!isAnyFullscreen">
         <!-- Dual-buffer: A and B stack in the same frame.
              The "front" one is visible+active; the "back" one silently preloads.
              We fullscreen the CONTAINER (not the individual <video>) so that
              the CSS slot-swap remains visible inside fullscreen mode. -->
-        <div ref="playerWrap" class="ocs-player-wrap" :class="{ 'ocs-player-fs': cssFs }">
+        <div ref="playerWrap" class="ocs-player-wrap" :class="{ 'ocs-player-fs': isAnyFullscreen }">
           <!-- Panzoom layer — zoom/pan applies only to the video, not to overlay buttons -->
           <div ref="panzoomEl" class="ocs-panzoom">
             <HlsVideoPlayer
@@ -120,13 +123,16 @@
           </div>
 
           <!-- Overlay buttons — always on top, never zoomed -->
-          <button class="ocs-fs-btn" :title="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'" @click="toggleFullscreen">
-            <i :class="isFullscreen ? 'bi bi-fullscreen-exit' : 'bi bi-fullscreen'"></i>
+          <button class="ocs-fs-btn" :title="isAnyFullscreen ? 'Exit fullscreen' : 'Fullscreen'" @click="toggleFullscreen">
+            <i :class="isAnyFullscreen ? 'bi bi-fullscreen-exit' : 'bi bi-fullscreen'"></i>
           </button>
           <button v-if="zoomScale > 1.01" class="ocs-zoom-reset-btn" title="Reset zoom" @click="resetZoom">
             <i class="bi bi-zoom-out"></i>
           </button>
         </div>
+        </Teleport>
+        <!-- Holds aspect-ratio space in the panel while the wrap is teleported to body -->
+        <div v-if="isAnyFullscreen" class="ocs-player-placeholder"></div>
 
         <div class="ocs-now">
           <span>{{ currentLabel || $t('ocs.noSegmentSelected') }}</span>
@@ -353,6 +359,7 @@ function _applyScale(s) {
 
 function onPinchStart(e) {
   if (e.touches.length !== 2) return
+  e.preventDefault()
   _pinchDist = _dist(e.touches)
   _pinchBase = _scale
 }
@@ -375,7 +382,7 @@ function resetZoom() {
 function _registerZoom() {
   const w = playerWrap.value
   if (!w) return
-  w.addEventListener('touchstart', onPinchStart, { passive: true })
+  w.addEventListener('touchstart', onPinchStart, { passive: false })
   w.addEventListener('touchmove',  onPinchMove,  { passive: false })
   w.addEventListener('wheel',      onWheelZoom,  { passive: false })
 }
@@ -435,25 +442,39 @@ function startTimeTracker(activeComp) {
 // ── Fullscreen — YouTube model ───────────────────────────────────────────────
 // Two independent modes, matching YouTube's mobile behaviour:
 //
-//  1. AUTO-LANDSCAPE (CSS media query — no JS state):
-//     Rotate phone to landscape → player fills screen automatically.
-//     Rotate back to portrait   → player returns to normal layout.
+//  1. AUTO-LANDSCAPE (JS matchMedia + Teleport):
+//     Rotate phone to landscape → player teleports to <body> and fills screen.
+//     Rotate back to portrait   → player returns to normal layout automatically.
+//     Using Teleport instead of CSS-only because iOS Safari WebKit clips
+//     position:fixed children inside any ancestor with overflow:hidden+border-radius.
 //
-//  2. MANUAL FULLSCREEN (JS class .ocs-player-fs via cssFs ref):
+//  2. MANUAL FULLSCREEN (cssFs ref + Teleport):
 //     User taps the fullscreen button → player fills screen in ANY orientation.
 //     Persists through rotation until the user taps X.
 //     Needed because iOS Safari doesn't support requestFullscreen() on divs.
 //
-// isFullscreen tracks the MANUAL state so the button shows the correct icon.
-const cssFs = ref(false)
+// isAnyFullscreen drives the Teleport and the player-fs CSS class.
+// cssFs tracks MANUAL state so toggling the button works correctly.
+const cssFs       = ref(false)
+const isLandscape = ref(false)
+const isAnyFullscreen = computed(() => cssFs.value || isLandscape.value)
 
 function toggleFullscreen() {
   cssFs.value = !cssFs.value
   isFullscreen.value = cssFs.value
 }
 
-function _setupLandscapeListener() { /* no-op: landscape handled by CSS */ }
-function _teardownLandscapeListener() { /* no-op */ }
+let _landscapeMQ = null
+function _onLandscapeChange(e) { isLandscape.value = e.matches }
+function _setupLandscapeListener() {
+  _landscapeMQ = window.matchMedia('screen and (orientation: landscape) and (max-height: 480px)')
+  _landscapeMQ.addEventListener('change', _onLandscapeChange)
+  isLandscape.value = _landscapeMQ.matches
+}
+function _teardownLandscapeListener() {
+  _landscapeMQ?.removeEventListener('change', _onLandscapeChange)
+  _landscapeMQ = null
+}
 
 
 const dateInputRef = ref(null)
@@ -1349,34 +1370,14 @@ input[type="date"].ocs-control::-webkit-calendar-picker-indicator {
   aspect-ratio: unset !important;
 }
 
-/* ── Auto-landscape fullscreen (CSS-only, YouTube behaviour) ──────────────────
-   Fires when phone is rotated to landscape (height ≤ 480 px = phone in landscape).
-   Exits automatically when rotated back to portrait — no JS involved.
-   Neutralises overflow:hidden + border-radius on the panel parent to avoid
-   the iOS Safari WebKit bug that clips position:fixed children. */
-@media screen and (orientation: landscape) and (max-height: 480px) {
-  .ocs-player-panel {
-    overflow: visible !important;
-    border-radius: 0 !important;
-  }
-  .ocs-player-wrap {
-    position: fixed !important;
-    top: 0 !important; left: 0 !important;
-    width: 100vw !important; height: 100dvh !important;
-    aspect-ratio: unset !important;
-    border-radius: 0 !important;
-    z-index: 10000 !important;
-    background: #000 !important;
-  }
-  .ocs-fs-btn { opacity: 1 !important; }
-}
-
-/* ── Manual fullscreen (JS class, persists through orientation changes) ────────
-   Toggled by the fullscreen button. Works in portrait AND landscape.
-   Same WebKit overflow/border-radius fix applied via companion class. */
-.ocs-panel-fs {
-  overflow: visible !important;
-  border-radius: 0 !important;
+/* ── Fullscreen — both auto-landscape and manual (JS + Teleport) ──────────────
+   When isAnyFullscreen is true the playerWrap is teleported to <body> via Vue
+   Teleport, so it has NO overflow:hidden ancestor (fixes the iOS Safari WebKit
+   bug that clips position:fixed inside overflow:hidden+border-radius parents).
+   The placeholder div keeps the panel the correct size while the wrap is away. */
+.ocs-player-placeholder {
+  width: 100%;
+  aspect-ratio: 16 / 9;
 }
 
 .ocs-player-fs {
