@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Videx.Mobile.ViewModels"
+    xmlns:models="clr-namespace:Videx.Mobile.Models"
+    x:Class="Videx.Mobile.Pages.BusinessListPage"
+    x:DataType="vm:BusinessListViewModel"
+    Title="Negocios"
+    BackgroundColor="{StaticResource BgColor}">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- Search bar -->
+        <Border Grid.Row="0"
+                BackgroundColor="{StaticResource Bg2Color}"
+                Padding="16,12"
+                StrokeThickness="0">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Border BackgroundColor="{StaticResource Bg3Color}"
+                        StrokeShape="RoundRectangle 10"
+                        Stroke="{StaticResource BorderColor}"
+                        StrokeThickness="1"
+                        Padding="14,0">
+                    <Entry Text="{Binding SearchText}"
+                           Placeholder="Buscar negocio..."
+                           PlaceholderColor="{StaticResource MutedColor}"
+                           TextColor="{StaticResource TextColor}"
+                           ReturnType="Search"
+                           ReturnCommand="{Binding SearchCommand}"
+                           HeightRequest="42"/>
+                </Border>
+                <Button Grid.Column="1"
+                        Text="🔍"
+                        Command="{Binding SearchCommand}"
+                        BackgroundColor="{StaticResource GoldColor}"
+                        TextColor="#000"
+                        CornerRadius="10"
+                        WidthRequest="48" HeightRequest="42"
+                        FontSize="18"/>
+            </Grid>
+        </Border>
+
+        <!-- List -->
+        <RefreshView Grid.Row="1"
+                     Command="{Binding LoadCommand}"
+                     IsRefreshing="{Binding IsBusy}"
+                     RefreshColor="{StaticResource GoldColor}">
+            <CollectionView ItemsSource="{Binding Businesses}"
+                            Margin="16,8">
+
+                <CollectionView.EmptyView>
+                    <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="12" Margin="0,60,0,0">
+                        <Label Text="🏢" FontSize="48" HorizontalOptions="Center"/>
+                        <Label Text="No hay negocios"
+                               FontSize="16" FontAttributes="Bold"
+                               TextColor="{StaticResource Muted2Color}"
+                               HorizontalOptions="Center"/>
+                        <Label Text="Realiza una búsqueda o actualiza la lista"
+                               FontSize="13" TextColor="{StaticResource MutedColor}"
+                               HorizontalOptions="Center" HorizontalTextAlignment="Center"/>
+                    </VerticalStackLayout>
+                </CollectionView.EmptyView>
+
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:Business">
+                        <Border BackgroundColor="{StaticResource Bg2Color}"
+                                StrokeShape="RoundRectangle 12"
+                                Stroke="{StaticResource BorderColor}"
+                                StrokeThickness="1"
+                                Margin="0,0,0,10"
+                                Padding="16,14">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer
+                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vm:BusinessListViewModel}}, Path=OpenBusinessCommand}"
+                                    CommandParameter="{Binding .}"/>
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+
+                                <Label Grid.Row="0" Text="{Binding Name}"
+                                       FontSize="16" FontAttributes="Bold"
+                                       TextColor="{StaticResource TextColor}"/>
+
+                                <Label Grid.Row="1" Text="{Binding Category}"
+                                       FontSize="12" TextColor="{StaticResource MutedColor}"/>
+
+                                <HorizontalStackLayout Grid.Row="2" Spacing="16" Margin="0,4,0,0">
+                                    <Label TextColor="{StaticResource Muted2Color}" FontSize="12">
+                                        <Label.FormattedText>
+                                            <FormattedString>
+                                                <Span Text="📍 " />
+                                                <Span Text="{Binding LocationCount}"/>
+                                                <Span Text=" ubicaciones"/>
+                                            </FormattedString>
+                                        </Label.FormattedText>
+                                    </Label>
+                                    <Label TextColor="{StaticResource Muted2Color}" FontSize="12">
+                                        <Label.FormattedText>
+                                            <FormattedString>
+                                                <Span Text="🎬 " />
+                                                <Span Text="{Binding VideoCount}"/>
+                                                <Span Text=" videos"/>
+                                            </FormattedString>
+                                        </Label.FormattedText>
+                                    </Label>
+                                </HorizontalStackLayout>
+
+                                <!-- Status badge -->
+                                <Border Grid.Column="1" Grid.RowSpan="3"
+                                        BackgroundColor="{Binding StatusColor}"
+                                        StrokeShape="RoundRectangle 6"
+                                        StrokeThickness="0"
+                                        Padding="8,4"
+                                        VerticalOptions="Start">
+                                    <Label Text="{Binding StatusLabel}"
+                                           FontSize="11" FontAttributes="Bold"
+                                           TextColor="White"/>
+                                </Border>
+
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+
+            </CollectionView>
+        </RefreshView>
+
+    </Grid>
+
+    <!-- Error banner -->
+    <ContentPage.ToolbarItems>
+    </ContentPage.ToolbarItems>
+
+</ContentPage>

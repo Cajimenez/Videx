@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Videx.Mobile.ViewModels"
+    xmlns:models="clr-namespace:Videx.Mobile.Models"
+    x:Class="Videx.Mobile.Pages.BusinessDetailPage"
+    x:DataType="vm:BusinessDetailViewModel"
+    Title="{Binding Business.Name}"
+    BackgroundColor="{StaticResource BgColor}">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="16">
+
+            <!-- Business info card -->
+            <Border BackgroundColor="{StaticResource Bg2Color}"
+                    StrokeShape="RoundRectangle 14"
+                    Stroke="{StaticResource BorderColor}"
+                    StrokeThickness="1"
+                    Padding="18">
+                <VerticalStackLayout Spacing="10">
+
+                    <Label Text="{Binding Business.Name}"
+                           FontSize="22" FontAttributes="Bold"
+                           TextColor="{StaticResource TextColor}"/>
+
+                    <Label Text="{Binding Business.Category}"
+                           FontSize="13" TextColor="{StaticResource GoldColor}"/>
+
+                    <Label Text="{Binding Business.Description}"
+                           FontSize="14" TextColor="{StaticResource Muted2Color}"
+                           LineBreakMode="WordWrap"/>
+
+                    <BoxView HeightRequest="1" BackgroundColor="{StaticResource BorderColor}" Margin="0,4"/>
+
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="8">
+                        <VerticalStackLayout Grid.Column="0">
+                            <Label Text="📍 Ubicaciones" FontSize="11" TextColor="{StaticResource MutedColor}"/>
+                            <Label Text="{Binding Business.LocationCount}" FontSize="20" FontAttributes="Bold"
+                                   TextColor="{StaticResource TextColor}"/>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1">
+                            <Label Text="🎬 Videos" FontSize="11" TextColor="{StaticResource MutedColor}"/>
+                            <Label Text="{Binding Business.VideoCount}" FontSize="20" FontAttributes="Bold"
+                                   TextColor="{StaticResource TextColor}"/>
+                        </VerticalStackLayout>
+                    </Grid>
+
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Cameras section -->
+            <Label Text="Cámaras disponibles"
+                   FontSize="16" FontAttributes="Bold"
+                   TextColor="{StaticResource TextColor}"
+                   Margin="4,0,0,0"/>
+
+            <ActivityIndicator IsRunning="{Binding IsBusy}"
+                               IsVisible="{Binding IsBusy}"
+                               Color="{StaticResource GoldColor}"
+                               HorizontalOptions="Center"/>
+
+            <!-- No cameras -->
+            <VerticalStackLayout IsVisible="{Binding HasZones, Converter={x:Static InvertBoolConverter.Instance}}"
+                                 HorizontalOptions="Center" Spacing="8" Padding="0,20,0,0">
+                <Label Text="📷" FontSize="40" HorizontalOptions="Center"/>
+                <Label Text="No hay cámaras configuradas"
+                       FontSize="14" TextColor="{StaticResource MutedColor}"
+                       HorizontalOptions="Center"/>
+            </VerticalStackLayout>
+
+            <!-- Zones / cameras list -->
+            <CollectionView ItemsSource="{Binding Zones}">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:Zone">
+                        <Border BackgroundColor="{StaticResource Bg2Color}"
+                                StrokeShape="RoundRectangle 12"
+                                Stroke="{StaticResource BorderColor}"
+                                StrokeThickness="1"
+                                Margin="0,0,0,10"
+                                Padding="16,14">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer
+                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vm:BusinessDetailViewModel}}, Path=OpenCameraCommand}"
+                                    CommandParameter="{Binding .}"/>
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="{Binding Name}"
+                                           FontSize="15" FontAttributes="Bold"
+                                           TextColor="{StaticResource TextColor}"/>
+                                    <Label Text="{Binding StoreLocationName}"
+                                           FontSize="12" TextColor="{StaticResource MutedColor}"/>
+                                    <Label Text="Sin cámara asignada"
+                                           FontSize="11" TextColor="{StaticResource ErrorColor}"
+                                           IsVisible="{Binding HasCamera, Converter={x:Static InvertBoolConverter.Instance}}"/>
+                                </VerticalStackLayout>
+                                <Label Grid.Column="1" Text="▶"
+                                       FontSize="20"
+                                       TextColor="{StaticResource GoldColor}"
+                                       VerticalOptions="Center"
+                                       IsVisible="{Binding HasCamera}"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

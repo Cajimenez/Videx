@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Videx.Mobile.ViewModels"
+    xmlns:models="clr-namespace:Videx.Mobile.Models"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    x:Class="Videx.Mobile.Pages.CameraPage"
+    x:DataType="vm:CameraViewModel"
+    Title="{Binding Zone.Name}"
+    BackgroundColor="{StaticResource BgColor}">
+
+    <Grid RowDefinitions="Auto,Auto,*">
+
+        <!-- Video player -->
+        <Border Grid.Row="0"
+                BackgroundColor="Black"
+                HeightRequest="220"
+                Margin="0">
+            <Grid>
+                <!-- Placeholder when not playing -->
+                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="8"
+                                     IsVisible="{Binding IsPlaying, Converter={x:Static InvertBoolConverter.Instance}}">
+                    <Label Text="📹" FontSize="48" HorizontalOptions="Center"/>
+                    <Label Text="Selecciona un segmento para reproducir"
+                           FontSize="13" TextColor="{StaticResource MutedColor}"
+                           HorizontalOptions="Center" HorizontalTextAlignment="Center"
+                           Margin="20,0"/>
+                </VerticalStackLayout>
+
+                <!-- Media player (HLS) -->
+                <toolkit:MediaElement
+                    x:Name="Player"
+                    Source="{Binding HlsUrl}"
+                    IsVisible="{Binding IsPlaying}"
+                    ShouldAutoPlay="True"
+                    ShouldShowPlaybackControls="True"
+                    Aspect="AspectFit"
+                    BackgroundColor="Black"/>
+            </Grid>
+        </Border>
+
+        <!-- Date navigation -->
+        <Border Grid.Row="1"
+                BackgroundColor="{StaticResource Bg2Color}"
+                Padding="16,12"
+                StrokeThickness="0">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <Button Grid.Column="0" Text="◀"
+                        Command="{Binding PreviousDayCommand}"
+                        BackgroundColor="{StaticResource Bg3Color}"
+                        TextColor="{StaticResource TextColor}"
+                        CornerRadius="8" WidthRequest="44" HeightRequest="40"/>
+
+                <Label Grid.Column="1"
+                       Text="{Binding SelectedDate, StringFormat='{0:dddd, d MMM yyyy}'}"
+                       FontSize="14" FontAttributes="Bold"
+                       TextColor="{StaticResource TextColor}"
+                       HorizontalOptions="Center"
+                       VerticalOptions="Center"/>
+
+                <Button Grid.Column="2" Text="▶"
+                        Command="{Binding NextDayCommand}"
+                        BackgroundColor="{StaticResource Bg3Color}"
+                        TextColor="{StaticResource TextColor}"
+                        CornerRadius="8" WidthRequest="44" HeightRequest="40"/>
+            </Grid>
+        </Border>
+
+        <!-- Segments timeline -->
+        <RefreshView Grid.Row="2"
+                     Command="{Binding LoadTimelineCommand}"
+                     IsRefreshing="{Binding IsBusy}"
+                     RefreshColor="{StaticResource GoldColor}">
+
+            <CollectionView ItemsSource="{Binding Segments}" Margin="16,8">
+
+                <CollectionView.EmptyView>
+                    <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="10" Margin="0,40,0,0">
+                        <Label Text="📭" FontSize="40" HorizontalOptions="Center"/>
+                        <Label Text="Sin grabaciones este día"
+                               FontSize="14" TextColor="{StaticResource MutedColor}"
+                               HorizontalOptions="Center"/>
+                    </VerticalStackLayout>
+                </CollectionView.EmptyView>
+
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:TimelineSegment">
+                        <Border BackgroundColor="{StaticResource Bg2Color}"
+                                StrokeShape="RoundRectangle 10"
+                                Stroke="{StaticResource BorderColor}"
+                                StrokeThickness="1"
+                                Margin="0,0,0,8"
+                                Padding="14,12">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer
+                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vm:CameraViewModel}}, Path=PlaySegmentCommand}"
+                                    CommandParameter="{Binding .}"/>
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label FontSize="14" FontAttributes="Bold" TextColor="{StaticResource TextColor}">
+                                        <Label.FormattedText>
+                                            <FormattedString>
+                                                <Span Text="🕐 "/>
+                                                <Span Text="{Binding From, StringFormat='{0:HH:mm:ss}'}"/>
+                                                <Span Text=" → "/>
+                                                <Span Text="{Binding To, StringFormat='{0:HH:mm:ss}'}"/>
+                                            </FormattedString>
+                                        </Label.FormattedText>
+                                    </Label>
+                                    <Label FontSize="12" TextColor="{StaticResource MutedColor}">
+                                        <Label.FormattedText>
+                                            <FormattedString>
+                                                <Span Text="⏱ "/>
+                                                <Span Text="{Binding Duration, StringFormat='{0:F0} seg'}"/>
+                                            </FormattedString>
+                                        </Label.FormattedText>
+                                    </Label>
+                                </VerticalStackLayout>
+                                <Label Grid.Column="1" Text="▶"
+                                       FontSize="22" TextColor="{StaticResource GoldColor}"
+                                       VerticalOptions="Center"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+
+            </CollectionView>
+        </RefreshView>
+
+    </Grid>
+
+</ContentPage>

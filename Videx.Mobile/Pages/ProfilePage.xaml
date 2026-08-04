@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Videx.Mobile.ViewModels"
+    x:Class="Videx.Mobile.Pages.ProfilePage"
+    x:DataType="vm:ProfileViewModel"
+    Title="Mi perfil"
+    BackgroundColor="{StaticResource BgColor}">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="20" Spacing="20">
+
+            <!-- Avatar + name -->
+            <VerticalStackLayout HorizontalOptions="Center" Spacing="10" Margin="0,20,0,0">
+                <Border BackgroundColor="{StaticResource PurpleColor}"
+                        StrokeShape="Ellipse"
+                        StrokeThickness="0"
+                        WidthRequest="88" HeightRequest="88"
+                        HorizontalOptions="Center">
+                    <Label Text="👤"
+                           FontSize="44"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center"/>
+                </Border>
+
+                <Label Text="{Binding FullName}"
+                       FontSize="22" FontAttributes="Bold"
+                       TextColor="{StaticResource TextColor}"
+                       HorizontalOptions="Center"/>
+
+                <Label Text="{Binding Email}"
+                       FontSize="13" TextColor="{StaticResource MutedColor}"
+                       HorizontalOptions="Center"/>
+
+                <Border BackgroundColor="{StaticResource Bg3Color}"
+                        StrokeShape="RoundRectangle 6"
+                        StrokeThickness="0"
+                        Padding="10,4"
+                        HorizontalOptions="Center">
+                    <Label Text="{Binding Role}"
+                           FontSize="12" FontAttributes="Bold"
+                           TextColor="{StaticResource GoldColor}"/>
+                </Border>
+            </VerticalStackLayout>
+
+            <!-- Info card -->
+            <Border BackgroundColor="{StaticResource Bg2Color}"
+                    StrokeShape="RoundRectangle 14"
+                    Stroke="{StaticResource BorderColor}"
+                    StrokeThickness="1"
+                    Padding="18">
+                <VerticalStackLayout Spacing="16">
+
+                    <Label Text="Información de cuenta"
+                           FontSize="14" FontAttributes="Bold"
+                           TextColor="{StaticResource Muted2Color}"/>
+
+                    <Grid ColumnDefinitions="*,*">
+                        <VerticalStackLayout>
+                            <Label Text="Correo" FontSize="11" TextColor="{StaticResource MutedColor}"/>
+                            <Label Text="{Binding Email}" FontSize="14" TextColor="{StaticResource TextColor}"/>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1">
+                            <Label Text="Rol" FontSize="11" TextColor="{StaticResource MutedColor}"/>
+                            <Label Text="{Binding Role}" FontSize="14" TextColor="{StaticResource TextColor}"/>
+                        </VerticalStackLayout>
+                    </Grid>
+
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- About card -->
+            <Border BackgroundColor="{StaticResource Bg2Color}"
+                    StrokeShape="RoundRectangle 14"
+                    Stroke="{StaticResource BorderColor}"
+                    StrokeThickness="1"
+                    Padding="18">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Acerca de"
+                           FontSize="14" FontAttributes="Bold"
+                           TextColor="{StaticResource Muted2Color}"/>
+                    <Label Text="📷 VidexCR — Plataforma de videovigilancia"
+                           FontSize="14" TextColor="{StaticResource TextColor}"/>
+                    <Label Text="Versión 1.0.0"
+                           FontSize="12" TextColor="{StaticResource MutedColor}"/>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Logout -->
+            <Button Text="Cerrar sesión"
+                    Command="{Binding LogoutCommand}"
+                    BackgroundColor="Transparent"
+                    TextColor="{StaticResource ErrorColor}"
+                    BorderColor="{StaticResource ErrorColor}"
+                    BorderWidth="1"
+                    CornerRadius="10"
+                    HeightRequest="50"
+                    Margin="0,10,0,0"/>
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

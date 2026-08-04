@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <!-- Videx Brand -->
+    <Color x:Key="Primary">#f0a500</Color>
+    <Color x:Key="PrimaryDark">#e07b00</Color>
+    <Color x:Key="Secondary">#7c3aed</Color>
+    <Color x:Key="SecondaryDark">#6d28d9</Color>
+
+    <Color x:Key="BgColor">#08080f</Color>
+    <Color x:Key="Bg2Color">#0f0f1a</Color>
+    <Color x:Key="Bg3Color">#161625</Color>
+    <Color x:Key="Bg4Color">#1c1c30</Color>
+    <Color x:Key="GoldColor">#f0a500</Color>
+    <Color x:Key="Gold2Color">#ffd060</Color>
+    <Color x:Key="PurpleColor">#7c3aed</Color>
+    <Color x:Key="Purple2Color">#a78bfa</Color>
+    <Color x:Key="TextColor">#e8e8f0</Color>
+    <Color x:Key="MutedColor">#6b6b80</Color>
+    <Color x:Key="Muted2Color">#9898b0</Color>
+    <Color x:Key="BorderColor">#1a1a2e</Color>
+    <Color x:Key="ErrorColor">#f87171</Color>
+    <Color x:Key="SuccessColor">#6ee7a0</Color>
+
+    <!-- Compatibility aliases required by default Styles.xaml -->
+    <Color x:Key="PrimaryDark">#e07b00</Color>
+    <Color x:Key="PrimaryDarkText">#000000</Color>
+    <Color x:Key="SecondaryDarkText">#a78bfa</Color>
+    <Color x:Key="Tertiary">#2B0B98</Color>
+    <Color x:Key="Magenta">#f0a500</Color>
+    <Color x:Key="MidnightBlue">#e8e8f0</Color>
+    <Color x:Key="OffBlack">#08080f</Color>
+
+    <!-- System compatibility -->
+    <Color x:Key="White">White</Color>
+    <Color x:Key="Black">Black</Color>
+    <Color x:Key="Gray100">#E1E1E1</Color>
+    <Color x:Key="Gray200">#C8C8C8</Color>
+    <Color x:Key="Gray300">#ACACAC</Color>
+    <Color x:Key="Gray400">#919191</Color>
+    <Color x:Key="Gray500">#6E6E6E</Color>
+    <Color x:Key="Gray600">#404040</Color>
+    <Color x:Key="Gray900">#212121</Color>
+    <Color x:Key="Gray950">#141414</Color>
+
+    <SolidColorBrush x:Key="PrimaryBrush"   Color="{StaticResource Primary}"/>
+    <SolidColorBrush x:Key="SecondaryBrush" Color="{StaticResource Secondary}"/>
+    <SolidColorBrush x:Key="WhiteBrush"     Color="{StaticResource White}"/>
+    <SolidColorBrush x:Key="BlackBrush"     Color="{StaticResource Black}"/>
+    <SolidColorBrush x:Key="Gray100Brush"   Color="{StaticResource Gray100}"/>
+    <SolidColorBrush x:Key="Gray200Brush"   Color="{StaticResource Gray200}"/>
+    <SolidColorBrush x:Key="Gray300Brush"   Color="{StaticResource Gray300}"/>
+    <SolidColorBrush x:Key="Gray400Brush"   Color="{StaticResource Gray400}"/>
+    <SolidColorBrush x:Key="Gray500Brush"   Color="{StaticResource Gray500}"/>
+    <SolidColorBrush x:Key="Gray600Brush"   Color="{StaticResource Gray600}"/>
+    <SolidColorBrush x:Key="Gray900Brush"   Color="{StaticResource Gray900}"/>
+    <SolidColorBrush x:Key="Gray950Brush"   Color="{StaticResource Gray950}"/>
+
+</ResourceDictionary>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="Videx.Mobile.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:pages="clr-namespace:Videx.Mobile.Pages"
+    Shell.FlyoutBehavior="Disabled">
+
+    <!-- Login — no tab bar -->
+    <ShellContent
+        Route="login"
+        ContentTemplate="{DataTemplate pages:LoginPage}"
+        Shell.TabBarIsVisible="False"/>
+
+    <!-- Main tab bar -->
+    <TabBar Route="main">
+
+        <Tab Title="Negocios" Icon="business.png">
+            <ShellContent
+                Route="businesses"
+                ContentTemplate="{DataTemplate pages:BusinessListPage}"/>
+        </Tab>
+
+        <Tab Title="Perfil" Icon="profile.png">
+            <ShellContent
+                Route="profile"
+                ContentTemplate="{DataTemplate pages:ProfilePage}"/>
+        </Tab>
+
+    </TabBar>
+
+</Shell>

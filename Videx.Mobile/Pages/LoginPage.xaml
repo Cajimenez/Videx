@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Videx.Mobile.ViewModels"
+    x:Class="Videx.Mobile.Pages.LoginPage"
+    x:DataType="vm:LoginViewModel"
+    Shell.NavBarIsVisible="False"
+    BackgroundColor="{StaticResource BgColor}">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="32,60,32,32" Spacing="0">
+
+            <!-- Logo -->
+            <VerticalStackLayout HorizontalOptions="Center" Spacing="4" Margin="0,0,0,48">
+                <Label Text="📷 VidexCR"
+                       FontSize="34" FontAttributes="Bold"
+                       TextColor="{StaticResource GoldColor}"
+                       HorizontalOptions="Center"/>
+                <Label Text="Videovigilancia para negocios"
+                       FontSize="13"
+                       TextColor="{StaticResource MutedColor}"
+                       HorizontalOptions="Center"/>
+            </VerticalStackLayout>
+
+            <!-- Card -->
+            <Border BackgroundColor="{StaticResource Bg2Color}"
+                    StrokeShape="RoundRectangle 16"
+                    Stroke="{StaticResource BorderColor}"
+                    StrokeThickness="1"
+                    Padding="24,28">
+                <VerticalStackLayout Spacing="20">
+
+                    <Label Text="Iniciar sesión"
+                           FontSize="20" FontAttributes="Bold"
+                           TextColor="{StaticResource TextColor}"/>
+
+                    <!-- Email -->
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Correo electrónico"
+                               FontSize="12" FontAttributes="Bold"
+                               TextColor="{StaticResource Muted2Color}"/>
+                        <Border BackgroundColor="{StaticResource Bg3Color}"
+                                StrokeShape="RoundRectangle 8"
+                                Stroke="{StaticResource BorderColor}"
+                                StrokeThickness="1"
+                                Padding="14,0">
+                            <Entry Text="{Binding Email}"
+                                   Placeholder="correo@ejemplo.com"
+                                   PlaceholderColor="{StaticResource MutedColor}"
+                                   TextColor="{StaticResource TextColor}"
+                                   Keyboard="Email"
+                                   ReturnType="Next"
+                                   HeightRequest="46"/>
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- Password -->
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Contraseña"
+                               FontSize="12" FontAttributes="Bold"
+                               TextColor="{StaticResource Muted2Color}"/>
+                        <Border BackgroundColor="{StaticResource Bg3Color}"
+                                StrokeShape="RoundRectangle 8"
+                                Stroke="{StaticResource BorderColor}"
+                                StrokeThickness="1"
+                                Padding="14,0">
+                            <Entry Text="{Binding Password}"
+                                   Placeholder="••••••••"
+                                   PlaceholderColor="{StaticResource MutedColor}"
+                                   TextColor="{StaticResource TextColor}"
+                                   IsPassword="True"
+                                   ReturnType="Go"
+                                   ReturnCommand="{Binding LoginCommand}"
+                                   HeightRequest="46"/>
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- Error -->
+                    <Label Text="{Binding ErrorMessage}"
+                           TextColor="{StaticResource ErrorColor}"
+                           FontSize="13"
+                           IsVisible="{Binding ErrorMessage, Converter={x:Static StringLengthToBoolConverter.Instance}}"
+                           HorizontalOptions="Center"/>
+
+                    <!-- Login button -->
+                    <Button Text="Ingresar"
+                            Command="{Binding LoginCommand}"
+                            IsEnabled="{Binding IsNotBusy}"
+                            BackgroundColor="{StaticResource GoldColor}"
+                            TextColor="#000"
+                            FontAttributes="Bold"
+                            CornerRadius="10"
+                            HeightRequest="50"/>
+
+                    <!-- Loading -->
+                    <ActivityIndicator IsRunning="{Binding IsBusy}"
+                                       IsVisible="{Binding IsBusy}"
+                                       Color="{StaticResource GoldColor}"
+                                       HorizontalOptions="Center"/>
+
+                </VerticalStackLayout>
+            </Border>
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>
