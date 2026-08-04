@@ -1,0 +1,14 @@
+{
+  "solution": {
+    "path": "Videx.sln",
+    "projects": [
+      "Videx.API\\Videx.API.csproj",
+      "Videx.Application\\Videx.Application.csproj",
+      "Videx.Domain\\Videx.Domain.csproj",
+      "Videx.Infrastructure\\Videx.Infrastructure.csproj",
+      "Videx.API.Tests\\Videx.API.Tests.csproj",
+      "Videx.Application.Tests\\Videx.Application.Tests.csproj",
+      "Videx.Domain.Tests\\Videx.Domain.Tests.csproj"
+    ]
+  }
+}
