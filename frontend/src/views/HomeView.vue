@@ -45,9 +45,9 @@
             <div class="hm-card-tag">{{ $t('main.products.empresas.tag') }}</div>
             <div class="hm-card-icon">
               <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-                <path d="M24 4L8 12v12c0 9.5 6.8 18.4 16 21 9.2-2.6 16-11.5 16-21V12L24 4z" stroke="#f0a500" stroke-width="2" fill="none" opacity=".4"/>
-                <path d="M24 10L12 17v9c0 6.6 4.8 12.8 12 14.7 7.2-1.9 12-8.1 12-14.7v-9L24 10z" stroke="#f0a500" stroke-width="1.5" fill="none"/>
-                <path d="M19 24l3 3 7-7" stroke="#f0a500" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M24 4L8 12v12c0 9.5 6.8 18.4 16 21 9.2-2.6 16-11.5 16-21V12L24 4z" stroke="#3b82f6" stroke-width="2" fill="none" opacity=".4"/>
+                <path d="M24 10L12 17v9c0 6.6 4.8 12.8 12 14.7 7.2-1.9 12-8.1 12-14.7v-9L24 10z" stroke="#3b82f6" stroke-width="1.5" fill="none"/>
+                <path d="M19 24l3 3 7-7" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </div>
             <h2 class="hm-card-name">{{ $t('main.products.empresas.name') }}</h2>
@@ -63,11 +63,11 @@
             <div class="hm-card-tag">{{ $t('main.products.experiences.tag') }}</div>
             <div class="hm-card-icon">
               <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-                <rect x="6" y="12" width="36" height="24" rx="3" stroke="#a855f7" stroke-width="2" fill="none" opacity=".4"/>
-                <circle cx="24" cy="24" r="6" stroke="#a855f7" stroke-width="1.5" fill="none"/>
-                <circle cx="24" cy="24" r="2.5" fill="#a855f7"/>
-                <rect x="18" y="8" width="12" height="4" rx="1" stroke="#a855f7" stroke-width="1.5" fill="none"/>
-                <circle cx="38" cy="17" r="2" fill="#a855f7" opacity=".6"/>
+                <rect x="6" y="12" width="36" height="24" rx="3" stroke="#f5a623" stroke-width="2" fill="none" opacity=".4"/>
+                <circle cx="24" cy="24" r="6" stroke="#f5a623" stroke-width="1.5" fill="none"/>
+                <circle cx="24" cy="24" r="2.5" fill="#f5a623"/>
+                <rect x="18" y="8" width="12" height="4" rx="1" stroke="#f5a623" stroke-width="1.5" fill="none"/>
+                <circle cx="38" cy="17" r="2" fill="#f5a623" opacity=".6"/>
               </svg>
             </div>
             <h2 class="hm-card-name">{{ $t('main.products.experiences.name') }}</h2>
@@ -148,7 +148,7 @@ onMounted(() => {
   if (!canvas) return
   const ctx = canvas.getContext('2d')
 
-  const colors = ['#00e676', '#f0a500', '#a855f7']
+  const colors = ['#00e676', '#3b82f6', '#f5a623']
   const particles = []
 
   function resize() {
@@ -269,8 +269,8 @@ onMounted(() => {
 }
 .hm-card:hover { transform: translateY(-6px); }
 .hm-card--sports:hover { border-color: rgba(0,230,118,.35); }
-.hm-card--empresas:hover { border-color: rgba(240,165,0,.35); }
-.hm-card--exp:hover { border-color: rgba(168,85,247,.35); }
+.hm-card--empresas:hover { border-color: rgba(59,130,246,.35); }
+.hm-card--exp:hover { border-color: rgba(245,166,35,.35); }
 
 .hm-card-glow {
   position: absolute;
@@ -283,8 +283,8 @@ onMounted(() => {
   pointer-events: none;
 }
 .hm-card--sports .hm-card-glow { background: #00e676; }
-.hm-card--empresas .hm-card-glow { background: #f0a500; }
-.hm-card--exp .hm-card-glow { background: #a855f7; }
+.hm-card--empresas .hm-card-glow { background: #3b82f6; }
+.hm-card--exp .hm-card-glow { background: #f5a623; }
 .hm-card:hover .hm-card-glow { opacity: .12; }
 
 .hm-card-tag {
@@ -295,8 +295,8 @@ onMounted(() => {
   margin-bottom: 20px;
 }
 .hm-card--sports .hm-card-tag { color: #00e676; }
-.hm-card--empresas .hm-card-tag { color: #f0a500; }
-.hm-card--exp .hm-card-tag { color: #a855f7; }
+.hm-card--empresas .hm-card-tag { color: #3b82f6; }
+.hm-card--exp .hm-card-tag { color: #f5a623; }
 
 .hm-card-icon { margin-bottom: 20px; }
 .hm-card-name { font-size: 1.4rem; font-weight: 700; color: #fff; margin-bottom: 12px; }
@@ -314,10 +314,10 @@ onMounted(() => {
 }
 .hm-card-cta--sports { color: #00e676; border-color: #00e676; }
 .hm-card-cta--sports:hover { background: #00e676; color: #000; }
-.hm-card-cta--empresas { color: #f0a500; border-color: #f0a500; }
-.hm-card-cta--empresas:hover { background: #f0a500; color: #000; }
-.hm-card-cta--exp { color: #a855f7; border-color: #a855f7; }
-.hm-card-cta--exp:hover { background: #a855f7; color: #fff; }
+.hm-card-cta--empresas { color: #3b82f6; border-color: #3b82f6; }
+.hm-card-cta--empresas:hover { background: #3b82f6; color: #fff; }
+.hm-card-cta--exp { color: #f5a623; border-color: #f5a623; }
+.hm-card-cta--exp:hover { background: #f5a623; color: #000; }
 
 /* Platform */
 .hm-platform {
