@@ -367,7 +367,7 @@ onMounted(() => {
 /* Partners */
 .hm-partners { padding: 80px 0; position: relative; z-index: 1; }
 .hm-partner-logo { display: flex; justify-content: center; }
-.hm-oc-img { max-height: 60px; opacity: .8; filter: brightness(1.2); }
+.hm-oc-img { max-height: 120px; opacity: .9; filter: brightness(1.1); }
 .hm-partner-socials { display: flex; justify-content: center; gap: 12px; margin-top: 16px; }
 .hm-partner-social-link { color: var(--muted); font-size: 1.1rem; text-decoration: none; transition: color .2s; }
 .hm-partner-social-link:hover { color: var(--gold); }

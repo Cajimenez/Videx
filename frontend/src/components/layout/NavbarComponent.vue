@@ -124,11 +124,13 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { useProductStore } from '@/stores/product'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { getMediaUrl } from '@/utils/media'
 
 const auth = useAuthStore()
+const productStore = useProductStore()
 const router = useRouter()
 const route = useRoute()
 const { locale } = useI18n()
@@ -144,7 +146,9 @@ const ACCENTS = {
   default:     { color: '#f0a500', rgb: '240,165,0',   text: '#000' },
 }
 
-const accent = computed(() => ACCENTS[route.name] ?? ACCENTS.default)
+const accent = computed(() =>
+  ACCENTS[route.name] ?? ACCENTS[productStore.active] ?? ACCENTS.default
+)
 
 const navbarStyle = computed(() => ({
   borderBottom: `1px solid rgba(${accent.value.rgb},.25)`,

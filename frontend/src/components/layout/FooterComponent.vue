@@ -69,9 +69,11 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useProductStore } from '@/stores/product'
 import { useI18n } from 'vue-i18n'
 
 const auth = useAuthStore()
+const productStore = useProductStore()
 const route = useRoute()
 const { t } = useI18n()
 const year = new Date().getFullYear()
@@ -89,8 +91,9 @@ const PRODUCT_LABELS = {
   experiences: 'Videx Experiences',
 }
 
-const accent = computed(() => ACCENTS[route.name] ?? ACCENTS.default)
-const productLabel = computed(() => PRODUCT_LABELS[route.name] ?? null)
+const activeProduct = computed(() => ACCENTS[route.name] ? route.name : productStore.active)
+const accent = computed(() => ACCENTS[activeProduct.value] ?? ACCENTS.default)
+const productLabel = computed(() => PRODUCT_LABELS[activeProduct.value] ?? null)
 
 const footerStyle = computed(() => ({
   borderTop: `1px solid rgba(${accent.value.rgb},.3)`,
