@@ -476,6 +476,11 @@ function onPanEnd() {
   _applyTransform()
 }
 
+function onWheelZoom(e) {
+  e.preventDefault()
+  _applyScale(_scale * (e.deltaY < 0 ? 1.1 : 0.9))
+}
+
 function resetZoom() {
   _scale = 1; _panX = 0; _panY = 0
   _applyTransform()
