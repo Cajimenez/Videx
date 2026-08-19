@@ -1,0 +1,249 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\Repositories\\Videx\\Videx\\frontend\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Repositories\\Videx\\Videx\\frontend\\src\\api\\videos.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:src\\api\\videos.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Repositories\\Videx\\Videx\\frontend\\src\\views\\owner\\VideosView.vue||{40D31677-CBC0-4297-A9EF-89D907823A98}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:src\\views\\owner\\VideosView.vue||{40D31677-CBC0-4297-A9EF-89D907823A98}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Repositories\\Videx\\Videx\\frontend\\src\\views\\client\\VideoWatchView.vue||{40D31677-CBC0-4297-A9EF-89D907823A98}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:src\\views\\client\\VideoWatchView.vue||{40D31677-CBC0-4297-A9EF-89D907823A98}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Repositories\\Videx\\Videx\\frontend\\src\\views\\client\\VideoBrowseView.vue||{40D31677-CBC0-4297-A9EF-89D907823A98}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:src\\views\\client\\VideoBrowseView.vue||{40D31677-CBC0-4297-A9EF-89D907823A98}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Repositories\\Videx\\Videx\\frontend\\public\\icons.svg||{FA3CD31E-987B-443A-9B81-186104E8DAC1}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:public\\icons.svg||{FA3CD31E-987B-443A-9B81-186104E8DAC1}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Repositories\\Videx\\Videx\\frontend\\.env||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:.env||{8B382828-6202-11D1-8870-0000F87579D2}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 33,
+          "Children": [
+            {
+              "$type": "Bookmark",
+              "Name": "ST:130:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:132:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{1c4feeaa-4718-4aa9-859d-94ce25d182ba}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:129:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:132:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:133:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:130:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:134:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:135:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:138:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:136:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:137:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:140:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:141:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:139:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:142:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:143:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:146:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:147:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:148:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:149:0:{13b12e3e-c1b4-4539-9371-4fe9a0d523fc}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:150:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:151:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:152:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:153:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:154:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:155:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:145:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:144:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:134:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:135:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:128:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:130:0:{13b12e3e-c1b4-4539-9371-4fe9a0d523fc}"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "videos.js",
+              "DocumentMoniker": "C:\\Repositories\\Videx\\Videx\\frontend\\src\\api\\videos.js",
+              "RelativeDocumentMoniker": "src\\api\\videos.js",
+              "ToolTip": "C:\\Repositories\\Videx\\Videx\\frontend\\src\\api\\videos.js",
+              "RelativeToolTip": "src\\api\\videos.js",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAABIAAABDAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001646|",
+              "WhenOpened": "2026-04-04T16:05:12.486Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "VideosView.vue",
+              "DocumentMoniker": "C:\\Repositories\\Videx\\Videx\\frontend\\src\\views\\owner\\VideosView.vue",
+              "RelativeDocumentMoniker": "src\\views\\owner\\VideosView.vue",
+              "ToolTip": "C:\\Repositories\\Videx\\Videx\\frontend\\src\\views\\owner\\VideosView.vue",
+              "RelativeToolTip": "src\\views\\owner\\VideosView.vue",
+              "ViewState": "AgIAAHIAAAAAAAAAAAAAAJ4AAAAUAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.003491|",
+              "WhenOpened": "2026-04-04T16:03:56.861Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "VideoWatchView.vue",
+              "DocumentMoniker": "C:\\Repositories\\Videx\\Videx\\frontend\\src\\views\\client\\VideoWatchView.vue",
+              "RelativeDocumentMoniker": "src\\views\\client\\VideoWatchView.vue",
+              "ToolTip": "C:\\Repositories\\Videx\\Videx\\frontend\\src\\views\\client\\VideoWatchView.vue",
+              "RelativeToolTip": "src\\views\\client\\VideoWatchView.vue",
+              "ViewState": "AgIAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.003491|",
+              "WhenOpened": "2026-04-04T16:01:38.67Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "VideoBrowseView.vue",
+              "DocumentMoniker": "C:\\Repositories\\Videx\\Videx\\frontend\\src\\views\\client\\VideoBrowseView.vue",
+              "RelativeDocumentMoniker": "src\\views\\client\\VideoBrowseView.vue",
+              "ToolTip": "C:\\Repositories\\Videx\\Videx\\frontend\\src\\views\\client\\VideoBrowseView.vue",
+              "RelativeToolTip": "src\\views\\client\\VideoBrowseView.vue",
+              "ViewState": "AgIAADkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.003491|",
+              "WhenOpened": "2026-04-04T16:01:24.842Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "icons.svg",
+              "DocumentMoniker": "C:\\Repositories\\Videx\\Videx\\frontend\\public\\icons.svg",
+              "RelativeDocumentMoniker": "public\\icons.svg",
+              "ToolTip": "C:\\Repositories\\Videx\\Videx\\frontend\\public\\icons.svg",
+              "RelativeToolTip": "public\\icons.svg",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "00000000-0000-0000-0000-000000000000.000000|iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAALwSURBVDhPjZRNbxtVFIafe6\u002B/xjMdO07x2CTFrVQ1sIkqEBIoQiBQKVt\u002BAqwQgh/AT6iADUiIJR8SEqJLWikboLXBNAFVNBLJpjFNKSHB49Rxx8QOM4eF49SeuNBnNbrnve8959wzVzFATU9lnwHeBCkfrD0smyj9od8KlhGJFKAecdMXIq3fQCknrn44pPNPKB\u002B1d/feUYWC/ZyS6DIoOy4borVGRBCReGgE6aDNOWNbyfdBzQMqLgHIZDLMzT2BbTt0uwFhGMYlB6gUElkma6XeBirxcDqTplI5xZm5x3GcQfK5/BTGGHq9HlEUxbcooKnjmSVMgqJX4smnnqZSOUkqlTpUJxMJPK/E6dNnyOXyGGNGtw50xwt2VUQWALTSvPjSOebPnkWr\u002B\u002BeIQBAEYz0UiVhbXaV69TuE4bp8kzhUAMYYlNGUvDIvn3\u002BFcrkcLwCAXq\u002BH39zmvXcvoLUmjO731WSt1OvAYwBGG4olj8b6TarVK1gZi8rJU4ODlEIBOzstNu/8zvLSj1y6fInmX9ujmTeOGM6cOIExhv39fW7c\u002BIXr13/GdV0cx2Hzjzvstu/Sudfhs88/pd2\u002Bi99sjhnq4dckwjDk9sZtLn71Jb81btLr7SEi/LS8xPbWVlwOwH8a5vN5PM8jnUoftt33fRYXFyeNDUwyVEph2w5eqYzjHBv0buTG11ZXmZmdpTA9jdFHx2bMMIwiEsaQz\u002BdJJZNjRojg\u002Bz7rjXUymQwzj87iurkjmY4ZRlHI97Ua9XqNbrc7GqLf71OtVun3\u002BwRBwA/1GktL9ZEZHGCyVuq14S1zYLrTarGxcQsROObmyFgWlmWxsrLC2tqvXLtWZ3vrzyPZAQ01XcheRHh14gQDrpvj2YUFEibJ1Svf0unsxiVDBOQLVZzKvhDC10A2rhgy/Gcf/NIAyD1BnzfB3v4t2zbHETUPJOMy4P/fQpFAR9HHfvvvT4ZlquJU9vlQ8ZZCFR9U/gQEZCtCfdBqBTVA/gVN8CXkZVzguQAAAABJRU5ErkJggg==",
+              "WhenOpened": "2026-04-04T16:01:08.593Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 5,
+              "Title": ".env",
+              "DocumentMoniker": "C:\\Repositories\\Videx\\Videx\\frontend\\.env",
+              "RelativeDocumentMoniker": ".env",
+              "ToolTip": "C:\\Repositories\\Videx\\Videx\\frontend\\.env",
+              "RelativeToolTip": ".env",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAiAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2026-04-04T13:33:23.087Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
