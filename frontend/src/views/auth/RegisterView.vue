@@ -33,7 +33,7 @@
           <div class="d-flex gap-3">
             <div v-for="r in roles" :key="r.value"
               class="role-card flex-fill p-3 rounded-3 text-center"
-              :class="{ 'role-card--active': form.role === r.value }"
+              :class="{ 'role-card--active': form.role === r.value, 'border-primary': form.role === r.value }"
               @click="form.role = r.value">
               <i :class="r.icon" class="d-block mb-1 fs-4"></i>
               <small class="fw-semibold">{{ $t(r.labelKey) }}</small>

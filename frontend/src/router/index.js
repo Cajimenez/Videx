@@ -3,6 +3,9 @@ import { useAuthStore } from '@/stores/auth'
 
 // Public views
 import HomeView from '@/views/HomeView.vue'
+import SportsView from '@/views/SportsView.vue'
+import EmpresasView from '@/views/EmpresasView.vue'
+import ExperiencesView from '@/views/ExperiencesView.vue'
 import LoginView from '@/views/auth/LoginView.vue'
 import RegisterView from '@/views/auth/RegisterView.vue'
 import BusinessesView from '@/views/client/BusinessesView.vue'
@@ -19,10 +22,14 @@ import LocationsView from '@/views/owner/LocationsView.vue'
 import VideosView from '@/views/owner/VideosView.vue'
 import SubscriptionView from '@/views/owner/SubscriptionView.vue'
 import UserProfileView from '@/views/owner/UserProfileView.vue'
+import NotFoundView from '@/views/NotFoundView.vue'
 
 const routes = [
   // Public (redirects to /videos when already logged in)
   { path: '/', name: 'home', component: HomeView, meta: { guestOnly: true } },
+  { path: '/sports', name: 'sports', component: SportsView, meta: { guestOnly: true } },
+  { path: '/empresas', name: 'empresas', component: EmpresasView, meta: { guestOnly: true } },
+  { path: '/experiences', name: 'experiences', component: ExperiencesView, meta: { guestOnly: true } },
   { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
   { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
   { path: '/businesses', name: 'businesses', component: BusinessesView },
@@ -30,6 +37,7 @@ const routes = [
   { path: '/videos', name: 'videos', component: VideoBrowseView },
   { path: '/videos/:id/watch', name: 'video-watch', component: VideoWatchView },
   { path: '/payment/paypal/return', name: 'paypal-return', component: PayPalReturnView },
+  { path: '/forgot-password', redirect: { name: 'login', query: { forgot: '1' } } },
 
   // Business Owner (protected, nested layout)
   {
@@ -44,7 +52,10 @@ const routes = [
       { path: 'subscription', name: 'subscription', component: SubscriptionView },
       { path: 'user-profile', name: 'user-profile', component: UserProfileView }
     ]
-  }
+  },
+
+  // 404 catch-all
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView }
 ]
 
 const router = createRouter({

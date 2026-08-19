@@ -96,7 +96,7 @@
               <span v-if="uploading" class="spinner-border spinner-border-sm me-2"></span>
               {{ uploading ? $t('video.uploading') : $t('video.upload') }}
             </button>
-            <button type="button" class="btn" style="background:var(--bg3);border:1px solid var(--border2);color:var(--muted);" @click="showUpload = false">{{ $t('video.cancel') }}</button>
+            <button type="button" class="btn btn-outline-secondary" style="background:var(--bg3);border:1px solid var(--border2);color:var(--muted);" @click="showUpload = false">{{ $t('video.cancel') }}</button>
           </div>
         </div>
       </form>
@@ -140,7 +140,7 @@
                   <span v-if="downloadingId === v.id" class="spinner-border spinner-border-sm" style="width:.7rem;height:.7rem;"></span>
                   <i v-else class="bi bi-download"></i>
                 </button>
-                <button class="btn btn-sm py-0 px-2" style="background:rgba(220,53,69,.1);border:1px solid rgba(220,53,69,.2);color:#f87171;" @click="deleteVideo(v.id)">
+                <button class="btn btn-sm btn-outline-danger py-0 px-2" style="background:rgba(220,53,69,.1);border:1px solid rgba(220,53,69,.2);color:#f87171;" @click="deleteVideo(v.id)">
                   <i class="bi bi-trash"></i>
                 </button>
               </div>

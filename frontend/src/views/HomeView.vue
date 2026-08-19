@@ -1,337 +1,381 @@
 <template>
-  <!-- Hero -->
-  <section class="hero-section">
-    <div class="container position-relative" style="z-index:1;">
-      <div class="row align-items-center">
-        <div class="col-lg-6">
-          <div class="hero-badge mb-4">
-            <span class="badge-dot"></span>
-            {{ $t('home.hero.monitorTitle') }}
-          </div>
-          <h1 class="mb-4">
-            {{ $t('home.hero.monitorTitle') }}<br>
-            <em class="hero-em">{{ $t('home.hero.fromAnywhere') }}</em>
-          </h1>
-          <p class="hero-sub mb-5">{{ $t('home.hero.heroSubtitle') }}</p>
-          <div class="d-flex gap-3 flex-wrap">
-            <RouterLink to="/register" class="btn btn-videx-primary btn-lg px-5 fw-bold">
-              {{ $t('home.hero.startTrial') }} →
-            </RouterLink>
-            <RouterLink to="/videos" class="btn btn-ghost-hero btn-lg px-5">
-              <i class="bi bi-play-circle me-2"></i>{{ $t('home.hero.browseVideos') }}
-            </RouterLink>
-          </div>
-        </div>
-        <div class="col-lg-6 text-center mt-5 mt-lg-0">
-          <div class="hero-visual-card">
-            <div class="hvc-header">
-              <span class="hvc-dot r"></span><span class="hvc-dot y"></span><span class="hvc-dot g"></span>
-              <span class="hvc-title">Live Dashboard</span>
-              <span class="hvc-live">● LIVE</span>
-            </div>
-            <div class="hvc-stats">
-              <div class="hvc-stat"><div class="hvc-num">24</div><div class="hvc-lbl">Videos today</div></div>
-              <div class="hvc-stat"><div class="hvc-num">3</div><div class="hvc-lbl">Locations</div></div>
-              <div class="hvc-stat"><div class="hvc-num">1.2K</div><div class="hvc-lbl">Views / wk</div></div>
-            </div>
-            <div class="hvc-video">
-              <i class="bi bi-camera-video hvc-icon"></i>
-              <div class="hvc-glow"></div>
-              <span class="hvc-tag">Main Entrance</span>
-              <span class="hvc-dur">02:34</span>
-            </div>
-            <div class="hvc-bars">
-              <div v-for="(h,i) in barHeights" :key="i" class="hvc-bar" :style="{height: h+'%'}" :class="{hi: i===8||i===3}"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
+  <div class="home-root">
+    <canvas ref="canvasEl" class="home-canvas"></canvas>
 
-  <!-- Stats -->
-  <div class="stats-band">
-    <div class="container">
-      <div class="row g-0">
-        <div class="col-6 col-md-3" v-for="s in stats" :key="s.value">
-          <div class="stat-band-item">
-            <div class="sbi-num">{{ s.value }}</div>
-            <div class="sbi-lbl">{{ $t(s.labelKey) }}</div>
+    <!-- Hero -->
+    <section class="hm-hero">
+      <div class="container position-relative" style="z-index:2;">
+        <div class="hm-eyebrow mb-3">VidexCR · Plataforma de video</div>
+        <h1 class="hm-h1">
+          {{ $t('main.hero.h1') }}<br>
+          <span class="hm-h1-b">{{ $t('main.hero.h1b') }}</span>
+        </h1>
+        <p class="hm-sub">{{ $t('main.hero.sub') }}</p>
+        <p class="hm-desc">{{ $t('main.hero.desc') }}</p>
+      </div>
+    </section>
+
+    <!-- Product cards -->
+    <section class="hm-products">
+      <div class="container">
+        <div class="hm-cards">
+          <!-- Sports -->
+          <div class="hm-card hm-card--sports" @mouseenter="hoverCard='sports'" @mouseleave="hoverCard=''">
+            <div class="hm-card-glow"></div>
+            <div class="hm-card-tag">{{ $t('main.products.sports.tag') }}</div>
+            <div class="hm-card-icon">
+              <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+                <circle cx="24" cy="24" r="22" stroke="#00e676" stroke-width="2" fill="none" opacity=".3"/>
+                <circle cx="24" cy="24" r="14" stroke="#00e676" stroke-width="1.5" fill="none"/>
+                <circle cx="24" cy="24" r="3" fill="#00e676"/>
+                <line x1="24" y1="2" x2="24" y2="46" stroke="#00e676" stroke-width="1" opacity=".4"/>
+                <line x1="2" y1="24" x2="46" y2="24" stroke="#00e676" stroke-width="1" opacity=".4"/>
+              </svg>
+            </div>
+            <h2 class="hm-card-name">{{ $t('main.products.sports.name') }}</h2>
+            <p class="hm-card-desc">{{ $t('main.products.sports.desc') }}</p>
+            <RouterLink to="/sports" class="hm-card-cta hm-card-cta--sports">
+              {{ $t('main.products.sports.cta') }} →
+            </RouterLink>
+          </div>
+
+          <!-- Empresas -->
+          <div class="hm-card hm-card--empresas" @mouseenter="hoverCard='empresas'" @mouseleave="hoverCard=''">
+            <div class="hm-card-glow"></div>
+            <div class="hm-card-tag">{{ $t('main.products.empresas.tag') }}</div>
+            <div class="hm-card-icon">
+              <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+                <path d="M24 4L8 12v12c0 9.5 6.8 18.4 16 21 9.2-2.6 16-11.5 16-21V12L24 4z" stroke="#f0a500" stroke-width="2" fill="none" opacity=".4"/>
+                <path d="M24 10L12 17v9c0 6.6 4.8 12.8 12 14.7 7.2-1.9 12-8.1 12-14.7v-9L24 10z" stroke="#f0a500" stroke-width="1.5" fill="none"/>
+                <path d="M19 24l3 3 7-7" stroke="#f0a500" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <h2 class="hm-card-name">{{ $t('main.products.empresas.name') }}</h2>
+            <p class="hm-card-desc">{{ $t('main.products.empresas.desc') }}</p>
+            <RouterLink to="/empresas" class="hm-card-cta hm-card-cta--empresas">
+              {{ $t('main.products.empresas.cta') }} →
+            </RouterLink>
+          </div>
+
+          <!-- Experiences -->
+          <div class="hm-card hm-card--exp" @mouseenter="hoverCard='exp'" @mouseleave="hoverCard=''">
+            <div class="hm-card-glow"></div>
+            <div class="hm-card-tag">{{ $t('main.products.experiences.tag') }}</div>
+            <div class="hm-card-icon">
+              <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+                <rect x="6" y="12" width="36" height="24" rx="3" stroke="#a855f7" stroke-width="2" fill="none" opacity=".4"/>
+                <circle cx="24" cy="24" r="6" stroke="#a855f7" stroke-width="1.5" fill="none"/>
+                <circle cx="24" cy="24" r="2.5" fill="#a855f7"/>
+                <rect x="18" y="8" width="12" height="4" rx="1" stroke="#a855f7" stroke-width="1.5" fill="none"/>
+                <circle cx="38" cy="17" r="2" fill="#a855f7" opacity=".6"/>
+              </svg>
+            </div>
+            <h2 class="hm-card-name">{{ $t('main.products.experiences.name') }}</h2>
+            <p class="hm-card-desc">{{ $t('main.products.experiences.desc') }}</p>
+            <RouterLink to="/experiences" class="hm-card-cta hm-card-cta--exp">
+              {{ $t('main.products.experiences.cta') }} →
+            </RouterLink>
           </div>
         </div>
       </div>
-    </div>
+    </section>
+
+    <!-- Platform features -->
+    <section class="hm-platform">
+      <div class="container">
+        <div class="hm-section-eyebrow">{{ $t('main.platform.eyebrow') }}</div>
+        <h2 class="hm-section-title">{{ $t('main.platform.title') }}</h2>
+        <p class="hm-section-sub">{{ $t('main.platform.sub') }}</p>
+        <div class="hm-features">
+          <div class="hm-feat">
+            <div class="hm-feat-icon">☁</div>
+            <div class="hm-feat-t">{{ $t('main.platform.f1t') }}</div>
+            <div class="hm-feat-d">{{ $t('main.platform.f1d') }}</div>
+          </div>
+          <div class="hm-feat">
+            <div class="hm-feat-icon">🎥</div>
+            <div class="hm-feat-t">{{ $t('main.platform.f2t') }}</div>
+            <div class="hm-feat-d">{{ $t('main.platform.f2d') }}</div>
+          </div>
+          <div class="hm-feat">
+            <div class="hm-feat-icon">🔗</div>
+            <div class="hm-feat-t">{{ $t('main.platform.f3t') }}</div>
+            <div class="hm-feat-d">{{ $t('main.platform.f3d') }}</div>
+          </div>
+          <div class="hm-feat">
+            <div class="hm-feat-icon">⚡</div>
+            <div class="hm-feat-t">{{ $t('main.platform.f4t') }}</div>
+            <div class="hm-feat-d">{{ $t('main.platform.f4d') }}</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Partners -->
+    <section class="hm-partners">
+      <div class="container text-center">
+        <div class="hm-section-eyebrow">{{ $t('main.partners.eyebrow') }}</div>
+        <h2 class="hm-section-title">{{ $t('main.partners.title') }}</h2>
+        <p class="hm-section-sub mb-5">{{ $t('main.partners.sub') }}</p>
+        <div class="hm-partner-logo">
+          <img :src="ocLogo" alt="OC Solutions" class="hm-oc-img" />
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="hm-cta">
+      <div class="container text-center">
+        <h2 class="hm-cta-title">{{ $t('main.cta.title') }}</h2>
+        <p class="hm-cta-sub">{{ $t('main.cta.sub') }}</p>
+        <RouterLink to="/register" class="hm-cta-btn">{{ $t('main.cta.btn') }}</RouterLink>
+      </div>
+    </section>
   </div>
-
-  <!-- Features -->
-  <section class="py-6">
-    <div class="container">
-      <div class="text-center mb-5">
-        <div class="section-eyebrow">Platform capabilities</div>
-        <h2 class="section-title">{{ $t('home.features.title') }}</h2>
-        <p class="section-sub">{{ $t('home.features.subtitle') }}</p>
-      </div>
-      <div class="row g-4">
-        <div class="col-md-4" v-for="feat in features" :key="feat.titleKey">
-          <div class="feat-card h-100">
-            <div class="feat-icon-wrap" :style="{ background: feat.bg }">
-              <i :class="feat.icon" :style="{ color: feat.color }"></i>
-            </div>
-            <h5 class="feat-title">{{ $t(feat.titleKey) }}</h5>
-            <p class="feat-desc">{{ $t(feat.descKey) }}</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Partners -->
-  <section class="py-6 partners-section">
-    <div class="container text-center">
-      <div class="section-eyebrow">{{ $t('home.partners.eyebrow') }}</div>
-      <h2 class="section-title">{{ $t('home.partners.title') }}</h2>
-      <p class="section-sub mb-5">{{ $t('home.partners.subtitle') }}</p>
-      <div class="partners-grid">
-        <!-- OC Solutions -->
-        <div class="partner-card">
-          <a href="https://ocsolutionscr.com/" target="_blank" rel="noopener noreferrer" class="partner-logo-wrap">
-            <img :src="ocSolutionsLogo" alt="OC Solutions Technology" class="partner-logo" />
-          </a>
-          <div class="partner-info">
-            <h5 class="partner-name">OC Solutions</h5>
-            <p class="partner-tagline">Technology</p>
-          </div>
-          <div class="partner-socials">
-            <a href="https://www.instagram.com/oc.solutions.cr?igsh=MW9qMDUxN20xbjNhaQ==" target="_blank" rel="noopener noreferrer" class="partner-social-btn" title="Instagram">
-              <i class="bi bi-instagram"></i>
-            </a>
-            <a href="https://www.facebook.com/share/1CoWs5zm75/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" class="partner-social-btn" title="Facebook">
-              <i class="bi bi-facebook"></i>
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Pricing -->
-  <section class="py-6" style="background:var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
-    <div class="container text-center">
-      <div class="section-eyebrow">{{ $t('home.pricing.title') }}</div>
-      <h2 class="section-title">{{ $t('home.pricing.subtitle') }}</h2>
-      <p class="section-sub mb-5">{{ $t('home.pricing.noHiddenFees') }}</p>
-
-      <div class="pricing-grid">
-
-        <!-- Monthly -->
-        <div class="plan-card">
-          <div class="plan-label">{{ $t('home.pricing.monthly') }}</div>
-          <p class="plan-desc">{{ $t('home.pricing.monthlyDesc') }}</p>
-          <ul class="pricing-features mb-4">
-            <li v-for="fKey in planFeatureKeys" :key="fKey">
-              <i class="bi bi-check-lg check-icon"></i>{{ $t(fKey) }}
-            </li>
-          </ul>
-          <RouterLink to="/register" class="btn btn-ghost-hero w-100 py-2 fw-bold">
-            {{ $t('home.pricing.getStartedToday') }} →
-          </RouterLink>
-        </div>
-
-        <!-- 6 months -->
-        <div class="plan-card">
-          <div class="plan-label">{{ $t('home.pricing.sixMonths') }}</div>
-          <ul class="pricing-features mb-4">
-            <li v-for="fKey in planFeatureKeys" :key="fKey">
-              <i class="bi bi-check-lg check-icon"></i>{{ $t(fKey) }}
-            </li>
-          </ul>
-          <RouterLink to="/register" class="btn btn-ghost-hero w-100 py-2 fw-bold">
-            {{ $t('home.pricing.getStartedToday') }} →
-          </RouterLink>
-        </div>
-
-        <!-- 12 months — most popular -->
-        <div class="plan-card plan-card--featured">
-          <div class="plan-badge">★ {{ $t('home.pricing.mostPopular') }}</div>
-          <div class="plan-label">{{ $t('home.pricing.twelveMonths') }}</div>
-          <ul class="pricing-features mb-4">
-            <li v-for="fKey in planFeatureKeys" :key="fKey">
-              <i class="bi bi-check-lg check-icon"></i>{{ $t(fKey) }}
-            </li>
-          </ul>
-          <RouterLink to="/register" class="btn btn-videx-primary w-100 py-2 fw-bold">
-            {{ $t('home.pricing.getStartedToday') }} →
-          </RouterLink>
-        </div>
-
-      </div>
-    </div>
-  </section>
 </template>
 
 <script setup>
-// Partner logos — served from /public, referenced at runtime so Vite doesn't
-// try to resolve them as module imports during the build
-const ocSolutionsLogo = '/oc-solutions-logo.png'
+import { ref, onMounted, onUnmounted } from 'vue'
 
-const barHeights = [40, 65, 30, 85, 60, 75, 45, 55, 90, 70, 50, 80]
+const canvasEl = ref(null)
+const hoverCard = ref('')
+const ocLogo = '/oc-solutions-logo.png'
 
-const features = [
-  { titleKey: 'home.features.multiLocationMgmt', descKey: 'home.features.multiLocationMgmtDesc', icon: 'bi bi-geo-alt-fill', bg: 'rgba(240,165,0,.12)', color: 'var(--gold)' },
-  { titleKey: 'home.features.smartVideoFilter',  descKey: 'home.features.smartVideoFilterDesc',  icon: 'bi bi-funnel-fill',  bg: 'rgba(124,58,237,.12)', color: 'var(--purple2)' },
-  { titleKey: 'home.features.secureScalable',    descKey: 'home.features.secureScalableDesc,',   icon: 'bi bi-shield-check', bg: 'rgba(52,211,153,.12)', color: '#34d399' }
-]
-const planFeatureKeys = [
-  'home.planFeatures.unlimitedUploads',
-  'home.planFeatures.multipleLocations',
-  'home.planFeatures.advancedFiltering',
-  'home.planFeatures.businessDashboard',
-  'home.planFeatures.clientAccess',
-  'home.planFeatures.prioritySupport',
-]
-const stats = [
-  { value: '500+',  labelKey: 'home.stats.businesses500' },
-  { value: '10K+',  labelKey: 'home.stats.videos10k' },
-  { value: '50K+',  labelKey: 'home.stats.views50k' },
-  { value: '99.9%', labelKey: 'home.stats.uptime' }
-]
+let raf = null
+
+onMounted(() => {
+  const canvas = canvasEl.value
+  if (!canvas) return
+  const ctx = canvas.getContext('2d')
+
+  const colors = ['#00e676', '#f0a500', '#a855f7']
+  const particles = []
+
+  function resize() {
+    canvas.width = canvas.offsetWidth
+    canvas.height = canvas.offsetHeight
+  }
+
+  function init() {
+    particles.length = 0
+    for (let i = 0; i < 90; i++) {
+      const c = colors[Math.floor(Math.random() * colors.length)]
+      particles.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 2 + 0.5,
+        vx: (Math.random() - 0.5) * 0.4,
+        vy: (Math.random() - 0.5) * 0.4,
+        color: c,
+        alpha: Math.random() * 0.5 + 0.15,
+      })
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    for (const p of particles) {
+      p.x += p.vx
+      p.y += p.vy
+      if (p.x < 0) p.x = canvas.width
+      if (p.x > canvas.width) p.x = 0
+      if (p.y < 0) p.y = canvas.height
+      if (p.y > canvas.height) p.y = 0
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
+      ctx.fillStyle = p.color
+      ctx.globalAlpha = p.alpha
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+    raf = requestAnimationFrame(draw)
+  }
+
+  const ro = new ResizeObserver(() => { resize(); init() })
+  ro.observe(canvas.parentElement || canvas)
+  resize()
+  init()
+  draw()
+
+  onUnmounted(() => {
+    cancelAnimationFrame(raf)
+    ro.disconnect()
+  })
+})
 </script>
 
 <style scoped>
-/* Hero extras */
-.hero-badge {
-  display: inline-flex; align-items: center; gap: 8px;
-  background: rgba(124,58,237,.12); border: 1px solid rgba(124,58,237,.25);
-  border-radius: 50px; padding: 6px 16px; font-size: .78rem; font-weight: 600;
-  color: var(--purple2);
+.home-root {
+  min-height: 100vh;
+  background: #08080f;
+  color: #e8e8f0;
+  position: relative;
+  overflow-x: hidden;
 }
-.badge-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--purple2); animation: pulse 2s infinite; }
-@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
-.hero-em { font-style: normal; color: var(--gold); }
-.hero-sub { font-size: 1.05rem; color: var(--muted); line-height: 1.8; max-width: 480px; }
-.btn-ghost-hero {
-  background: rgba(255,255,255,.04); border: 1px solid var(--border2);
-  color: var(--text); border-radius: 50px; transition: all .2s;
+.home-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  opacity: .6;
 }
-.btn-ghost-hero:hover { background: rgba(255,255,255,.09); color: #fff; }
 
-/* Hero visual card */
-.hero-visual-card {
-  background: var(--bg2); border: 1px solid var(--border);
-  border-radius: 20px; padding: 1.5rem;
-  box-shadow: 0 32px 80px rgba(0,0,0,.5);
+/* Hero */
+.hm-hero {
+  padding: 120px 0 60px;
+  position: relative;
+  z-index: 1;
+  text-align: center;
 }
-.hvc-header { display:flex; align-items:center; gap:6px; margin-bottom:1.25rem; }
-.hvc-dot { width:10px; height:10px; border-radius:50%; }
-.hvc-dot.r{background:#ff5f57;} .hvc-dot.y{background:#febc2e;} .hvc-dot.g{background:#28c840;}
-.hvc-title { font-size:.78rem; font-weight:700; color:var(--muted); margin-left:6px; flex:1; }
-.hvc-live { font-size:.68rem; font-weight:700; color:#34d399; }
-.hvc-stats { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:12px; }
-.hvc-stat { background:var(--bg3); border:1px solid var(--border); border-radius:10px; padding:.9rem; text-align:center; }
-.hvc-num { font-size:1.5rem; font-weight:800; color:var(--gold); letter-spacing:-1px; }
-.hvc-lbl { font-size:.65rem; color:var(--muted); font-weight:600; margin-top:2px; }
-.hvc-video { background:var(--bg3); border:1px solid var(--border); border-radius:10px; padding:.9rem; margin-bottom:12px; height:80px; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden; }
-.hvc-icon { font-size:2rem; color:var(--border); position:relative; z-index:1; }
-.hvc-glow { position:absolute; bottom:-10px; left:50%; transform:translateX(-50%); width:80px; height:60px; border-radius:50%; background:rgba(240,165,0,.1); filter:blur(16px); }
-.hvc-tag { position:absolute; top:8px; left:8px; background:rgba(240,165,0,.15); border:1px solid rgba(240,165,0,.25); border-radius:5px; padding:2px 8px; font-size:.62rem; font-weight:700; color:var(--gold); }
-.hvc-dur { position:absolute; bottom:8px; right:8px; background:rgba(0,0,0,.7); border-radius:5px; padding:2px 7px; font-size:.62rem; color:#fff; font-weight:600; }
-.hvc-bars { display:flex; align-items:flex-end; gap:5px; height:44px; }
-.hvc-bar { flex:1; border-radius:3px 3px 0 0; background:rgba(240,165,0,.15); transition:background .2s; }
-.hvc-bar.hi { background:var(--gold); }
+.hm-eyebrow {
+  font-size: .75rem;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: var(--gold, #f0a500);
+  font-weight: 600;
+}
+.hm-h1 {
+  font-size: clamp(2.8rem, 7vw, 5rem);
+  font-weight: 800;
+  line-height: 1.1;
+  color: #fff;
+  margin-bottom: 1rem;
+}
+.hm-h1-b { color: var(--gold, #f0a500); }
+.hm-sub {
+  font-size: clamp(1.1rem, 2.5vw, 1.5rem);
+  color: #c0c0d0;
+  margin-bottom: .5rem;
+}
+.hm-desc { color: #888; font-size: .95rem; }
 
-/* Stats band */
-.stats-band { background:linear-gradient(135deg, rgba(124,58,237,.18), rgba(240,165,0,.1)); border-top:1px solid rgba(124,58,237,.25); border-bottom:1px solid rgba(240,165,0,.15); }
-.stat-band-item { padding: 2.5rem 1.5rem; text-align:center; border-right:1px solid var(--border); }
-.stat-band-item:last-child { border-right:none; }
-.sbi-num { font-size:2.2rem; font-weight:900; color:var(--gold); letter-spacing:-1px; }
-.sbi-lbl { font-size:.75rem; color:var(--muted); font-weight:600; margin-top:4px; text-transform:uppercase; letter-spacing:.5px; }
+/* Product cards */
+.hm-products { padding: 40px 0 80px; position: relative; z-index: 1; }
+.hm-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 24px;
+}
+.hm-card {
+  position: relative;
+  border-radius: 20px;
+  padding: 36px 32px 32px;
+  background: rgba(255,255,255,.03);
+  border: 1px solid rgba(255,255,255,.07);
+  transition: transform .25s, border-color .25s;
+  overflow: hidden;
+}
+.hm-card:hover { transform: translateY(-6px); }
+.hm-card--sports:hover { border-color: rgba(0,230,118,.35); }
+.hm-card--empresas:hover { border-color: rgba(240,165,0,.35); }
+.hm-card--exp:hover { border-color: rgba(168,85,247,.35); }
 
-/* Sections */
-.py-6 { padding: 5rem 0; }
-.section-eyebrow { font-size:.72rem; font-weight:700; letter-spacing:3px; text-transform:uppercase; color:var(--gold); margin-bottom:.75rem; }
-.section-title { font-size:clamp(1.8rem,3vw,2.6rem); font-weight:800; letter-spacing:-1px; color:#fff; margin-bottom:.5rem; }
-.section-sub { color:var(--muted); font-size:.95rem; max-width:480px; margin:0 auto; }
+.hm-card-glow {
+  position: absolute;
+  top: -60px; left: -60px;
+  width: 200px; height: 200px;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0;
+  transition: opacity .4s;
+  pointer-events: none;
+}
+.hm-card--sports .hm-card-glow { background: #00e676; }
+.hm-card--empresas .hm-card-glow { background: #f0a500; }
+.hm-card--exp .hm-card-glow { background: #a855f7; }
+.hm-card:hover .hm-card-glow { opacity: .12; }
 
-/* Feature cards */
-.feat-card { background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius); padding:2rem; transition:all .2s; }
-.feat-card:hover { border-color:rgba(240,165,0,.2); transform:translateY(-4px); box-shadow:0 20px 60px rgba(0,0,0,.4); }
-.feat-icon-wrap { width:52px; height:52px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:1.4rem; margin-bottom:1.2rem; }
-.feat-title { font-size:.95rem; font-weight:700; color:#fff; margin-bottom:8px; }
-.feat-desc { font-size:.82rem; color:var(--muted); line-height:1.7; margin:0; }
+.hm-card-tag {
+  font-size: .68rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  font-weight: 700;
+  margin-bottom: 20px;
+}
+.hm-card--sports .hm-card-tag { color: #00e676; }
+.hm-card--empresas .hm-card-tag { color: #f0a500; }
+.hm-card--exp .hm-card-tag { color: #a855f7; }
+
+.hm-card-icon { margin-bottom: 20px; }
+.hm-card-name { font-size: 1.4rem; font-weight: 700; color: #fff; margin-bottom: 12px; }
+.hm-card-desc { font-size: .9rem; color: #aaa; line-height: 1.6; margin-bottom: 28px; }
+
+.hm-card-cta {
+  display: inline-block;
+  padding: 10px 24px;
+  border-radius: 50px;
+  font-size: .85rem;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1.5px solid;
+  transition: background .2s, color .2s;
+}
+.hm-card-cta--sports { color: #00e676; border-color: #00e676; }
+.hm-card-cta--sports:hover { background: #00e676; color: #000; }
+.hm-card-cta--empresas { color: #f0a500; border-color: #f0a500; }
+.hm-card-cta--empresas:hover { background: #f0a500; color: #000; }
+.hm-card-cta--exp { color: #a855f7; border-color: #a855f7; }
+.hm-card-cta--exp:hover { background: #a855f7; color: #fff; }
+
+/* Platform */
+.hm-platform {
+  padding: 80px 0;
+  background: rgba(255,255,255,.015);
+  position: relative; z-index: 1;
+  text-align: center;
+}
+.hm-section-eyebrow {
+  font-size: .72rem;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: var(--gold, #f0a500);
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.hm-section-title { font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 700; color: #fff; margin-bottom: 12px; }
+.hm-section-sub { color: #888; font-size: .95rem; margin-bottom: 48px; }
+
+.hm-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 24px;
+  margin-top: 48px;
+}
+.hm-feat {
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.06);
+  border-radius: 16px;
+  padding: 28px 20px;
+  text-align: center;
+}
+.hm-feat-icon { font-size: 2rem; margin-bottom: 14px; }
+.hm-feat-t { font-size: .95rem; font-weight: 700; color: #e0e0f0; margin-bottom: 8px; }
+.hm-feat-d { font-size: .82rem; color: #888; }
 
 /* Partners */
-.partners-section { background: var(--bg1); border-top: 1px solid var(--border); }
-.partners-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 2rem; margin-top: 1rem; }
-.partner-card {
-  background: var(--bg2); border: 1px solid var(--border);
-  border-radius: 20px; padding: 2rem 2.5rem;
-  display: flex; flex-direction: column; align-items: center; gap: 1rem;
-  width: 260px; transition: all .25s;
-}
-.partner-card:hover { border-color: rgba(240,165,0,.35); transform: translateY(-4px); box-shadow: 0 20px 60px rgba(0,0,0,.4); }
-.partner-logo-wrap {
-  width: 120px; height: 120px; border-radius: 18px;
-  background: #fff; display: flex; align-items: center; justify-content: center;
-  overflow: hidden; padding: 10px; cursor: pointer; text-decoration: none;
-  transition: opacity 0.2s;
-}
-.partner-logo-wrap:hover { opacity: 0.85; }
-.partner-logo { width: 100%; height: 100%; object-fit: contain; }
-.partner-info { text-align: center; }
-.partner-name { font-size: 1.05rem; font-weight: 800; color: #fff; margin: 0; }
-.partner-tagline { font-size: .78rem; color: var(--muted); font-weight: 600; letter-spacing: 1px; text-transform: uppercase; margin: 2px 0 0; }
-.partner-socials { display: flex; gap: .75rem; }
-.partner-social-btn {
-  width: 38px; height: 38px; border-radius: 50%;
-  background: rgba(255,255,255,.06); border: 1px solid var(--border2);
-  display: flex; align-items: center; justify-content: center;
-  color: var(--muted); font-size: 1rem; transition: all .2s; text-decoration: none;
-}
-.partner-social-btn:hover { background: rgba(240,165,0,.15); border-color: rgba(240,165,0,.4); color: var(--gold); }
+.hm-partners { padding: 80px 0; position: relative; z-index: 1; }
+.hm-partner-logo { display: flex; justify-content: center; }
+.hm-oc-img { max-height: 60px; opacity: .8; filter: brightness(1.2); }
 
-/* Pricing grid */
-.pricing-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-  gap: 1.5rem;
-  max-width: 960px;
-  margin: 0 auto;
-  text-align: left;
+/* CTA */
+.hm-cta {
+  padding: 100px 0 120px;
+  position: relative; z-index: 1;
 }
-.plan-card {
-  background: var(--bg3); border: 1px solid var(--border);
-  border-radius: 20px; padding: 2rem;
-  display: flex; flex-direction: column; position: relative;
-  transition: all .25s;
+.hm-cta-title { font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 800; color: #fff; margin-bottom: 16px; }
+.hm-cta-sub { color: #888; font-size: .95rem; margin-bottom: 36px; }
+.hm-cta-btn {
+  display: inline-block;
+  padding: 16px 44px;
+  background: linear-gradient(135deg, var(--gold, #f0a500), #e08800);
+  color: #000;
+  font-weight: 700;
+  font-size: 1rem;
+  border-radius: 50px;
+  text-decoration: none;
+  transition: transform .2s, box-shadow .2s;
 }
-.plan-card:hover { border-color: rgba(240,165,0,.3); transform: translateY(-3px); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
-.plan-card--featured {
-  background: linear-gradient(145deg, rgba(124,58,237,.14), rgba(240,165,0,.06));
-  border-color: rgba(124,58,237,.4);
-}
-.plan-badge {
-  position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
-  background: var(--gold); color: #000; font-size: .7rem; font-weight: 800;
-  letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 14px; border-radius: 50px;
-  white-space: nowrap;
-}
-.plan-label { font-size: .72rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: .75rem; }
-.plan-savings-badge {
-  display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: 1px;
-  text-transform: uppercase; background: rgba(52,211,153,.15); color: #34d399;
-  border: 1px solid rgba(52,211,153,.3); border-radius: 50px; padding: 3px 10px; margin-bottom: .75rem;
-}
-.plan-savings-badge--purple { background: rgba(124,58,237,.15); color: var(--purple2); border-color: rgba(124,58,237,.3); }
-.plan-price { display: flex; align-items: baseline; gap: 2px; margin-bottom: .4rem; }
-.plan-currency { font-size: 1.4rem; font-weight: 700; color: var(--gold); line-height: 1; }
-.plan-amount { font-size: 3.2rem; font-weight: 900; color: #fff; letter-spacing: -2px; line-height: 1; }
-.plan-cents { font-size: 1.6rem; letter-spacing: 0; }
-.plan-per { font-size: .9rem; color: var(--muted); font-weight: 400; margin-left: 4px; }
-.plan-desc { color: var(--muted); font-size: .82rem; margin-bottom: 1rem; }
-.plan-per-mo { font-size: .82rem; color: var(--muted); margin: 2px 0 4px; }
-.plan-normal { font-size: .78rem; color: var(--muted); margin-bottom: 1.2rem; opacity: .7; }
-.plan-normal s { color: var(--muted); }
-.pricing-features { list-style:none; padding:0; display:flex; flex-direction:column; gap:10px; }
-.pricing-features li { display:flex; align-items:center; gap:10px; font-size:.85rem; color:var(--text); }
-.check-icon { color:var(--gold); font-weight:900; flex-shrink: 0; }
+.hm-cta-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(240,165,0,.35); }
 </style>

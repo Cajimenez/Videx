@@ -28,10 +28,10 @@
               <span class="badge small" style="background:rgba(52,211,153,.15);color:#34d399;">{{ $t('location.active') }}</span>
             </div>
             <div class="d-flex gap-1">
-              <button class="btn btn-sm loc-btn-edit" @click="openModal(loc)" :title="$t('location.edit')">
+              <button class="btn btn-sm btn-outline-primary loc-btn-edit" @click="openModal(loc)" :title="$t('location.edit')">
                 <i class="bi bi-pencil"></i>
               </button>
-              <button class="btn btn-sm loc-btn-delete" @click="deleteLocation(loc.id)" :title="$t('location.delete')">
+              <button class="btn btn-sm btn-outline-danger loc-btn-delete" @click="deleteLocation(loc.id)" :title="$t('location.delete')">
                 <i class="bi bi-trash"></i>
               </button>
             </div>

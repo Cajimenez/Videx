@@ -2,7 +2,7 @@
   <nav class="navbar navbar-expand-lg navbar-videx sticky-top">
     <div class="container">
       <RouterLink class="navbar-brand" to="/">
-        <i class="bi bi-play-circle-fill me-2" style="color:var(--gold);"></i>VidexCr
+        <i class="bi bi-play-circle-fill me-2" :style="{ color: productColor }"></i>VidexCr
       </RouterLink>
       <button class="navbar-toggler border-0" type="button" @click="menuOpen = !menuOpen">
         <span class="navbar-toggler-icon"></span>
@@ -127,6 +127,13 @@ const { locale } = useI18n()
 const open     = ref(false)
 const menuOpen = ref(false)
 const dropdownRef = ref(null)
+
+const productColor = computed(() => {
+  if (route.name === 'sports') return '#00e676'
+  if (route.name === 'empresas') return '#3b82f6'
+  if (route.name === 'experiences') return '#f5a623'
+  return 'var(--gold)'
+})
 
 const initials = computed(() => {
   if (!auth.user) return ''

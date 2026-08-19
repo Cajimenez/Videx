@@ -100,7 +100,7 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useI18n } from 'vue-i18n'
@@ -165,6 +165,10 @@ async function handleForgotPassword() {
     forgotLoading.value = false
   }
 }
+
+onMounted(() => {
+  if (route.query.forgot === '1') showForgot.value = true
+})
 </script>
 
 <style scoped>

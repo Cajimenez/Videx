@@ -140,7 +140,7 @@
                       type="button" @click.stop="toggleEmoji" title="Emoji">😊</button>
                     <button class="btn btn-sm px-2" style="background:var(--bg3);border:1px solid var(--border2);color:var(--gold);font-weight:700;font-size:.7rem;"
                       type="button" @click.stop="toggleGif" title="GIF">GIF</button>
-                    <button class="btn btn-sm px-2" style="background:var(--gold);color:#000;border:none;"
+                    <button class="btn btn-sm btn-primary px-2" style="background:var(--gold);color:#000;border:none;"
                       @click="postComment" :disabled="!newComment.trim() || posting">
                       <span v-if="posting" class="spinner-border spinner-border-sm"></span>
                       <i v-else class="bi bi-send-fill"></i>

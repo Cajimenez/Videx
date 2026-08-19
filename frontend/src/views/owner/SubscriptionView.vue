@@ -11,7 +11,7 @@
       <div class="videx-card p-4 mb-4" style="max-width:600px;">
         <div class="d-flex justify-content-between align-items-start mb-4">
           <div>
-            <span class="badge rounded-pill mb-2" style="background:rgba(52,211,153,.15);color:#34d399;">{{ $t('subscription.active') }}</span>
+            <span class="badge bg-success rounded-pill mb-2" style="background:rgba(52,211,153,.15)!important;color:#34d399;">{{ $t('subscription.active') }}</span>
             <h5 class="fw-bold mb-0" style="color:#fff;">{{ activeSubscription.planName }} {{ $t('subscription.plan') }}</h5>
           </div>
           <div class="text-end">
@@ -53,7 +53,7 @@
         <hr />
         <div class="d-flex justify-content-between align-items-center">
           <small class="text-muted">{{ $t('subscription.autoRenew') }}</small>
-          <button class="btn btn-sm" style="background:rgba(220,53,69,.1);border:1px solid rgba(220,53,69,.2);color:#f87171;" @click="cancelSubscription">
+          <button class="btn btn-sm btn-outline-danger" style="background:rgba(220,53,69,.1);border:1px solid rgba(220,53,69,.2);color:#f87171;" @click="cancelSubscription">
             <i class="bi bi-x-circle me-1"></i>{{ $t('subscription.cancel') }}
           </button>
         </div>

@@ -69,7 +69,7 @@
 
       <!-- Clear -->
       <div class="col-12 col-md-1">
-        <button class="btn w-100" style="background:var(--bg3);border:1px solid var(--border2);color:var(--muted);" @click="clearFilters" :title="$t('video.filters.clear')">
+        <button class="btn w-100 btn-outline-secondary" style="background:var(--bg3);border:1px solid var(--border2);color:var(--muted);" @click="clearFilters" :title="$t('video.filters.clear')">
           <i class="bi bi-x-lg"></i>
         </button>
       </div>
