@@ -1,8 +1,8 @@
 <template>
-  <nav class="navbar navbar-expand-lg navbar-videx sticky-top">
+  <nav class="navbar navbar-expand-lg navbar-videx sticky-top" :style="navbarStyle">
     <div class="container">
       <RouterLink class="navbar-brand" to="/">
-        <i class="bi bi-play-circle-fill me-2" :style="{ color: productColor }"></i>VidexCr
+        <i class="bi bi-play-circle-fill me-2" :style="{ color: accent.color }"></i>VidexCr
       </RouterLink>
       <button class="navbar-toggler border-0" type="button" @click="menuOpen = !menuOpen">
         <span class="navbar-toggler-icon"></span>
@@ -20,7 +20,11 @@
         <ul class="navbar-nav ms-auto align-items-center gap-2">
           <!-- Language toggle -->
           <li class="nav-item">
-            <button class="btn btn-sm btn-outline-light rounded-pill px-3" @click="toggleLocale">
+            <button
+              class="btn btn-sm rounded-pill px-3 lang-btn"
+              :style="{ borderColor: accent.color, color: accent.color }"
+              @click="toggleLocale"
+            >
               {{ locale === 'es' ? 'EN' : 'ES' }}
             </button>
           </li>
@@ -40,7 +44,7 @@
                 @click.stop="toggleDropdown"
                 type="button"
               >
-                <div class="nav-avatar">
+                <div class="nav-avatar" :style="{ borderColor: accent.color }">
                   <img v-if="avatarUrl" :src="avatarUrl" :alt="auth.user?.firstName" class="nav-avatar-img" />
                   <span v-else class="nav-avatar-initials">{{ initials }}</span>
                 </div>
@@ -101,7 +105,12 @@
               <RouterLink class="nav-link" to="/login" @click="menuOpen = false">{{ $t('nav.login') }}</RouterLink>
             </li>
             <li class="nav-item">
-              <RouterLink class="btn btn-videx-primary fw-semibold px-4 py-2" to="/register" @click="menuOpen = false">
+              <RouterLink
+                class="btn fw-semibold px-4 py-2 cta-btn"
+                :style="ctaStyle"
+                to="/register"
+                @click="menuOpen = false"
+              >
                 {{ $t('nav.getStarted') }}
               </RouterLink>
             </li>
@@ -128,12 +137,24 @@ const open     = ref(false)
 const menuOpen = ref(false)
 const dropdownRef = ref(null)
 
-const productColor = computed(() => {
-  if (route.name === 'sports') return '#00e676'
-  if (route.name === 'empresas') return '#3b82f6'
-  if (route.name === 'experiences') return '#f5a623'
-  return 'var(--gold)'
-})
+const ACCENTS = {
+  sports:      { color: '#00e676', rgb: '0,230,118',   text: '#000' },
+  empresas:    { color: '#3b82f6', rgb: '59,130,246',  text: '#fff' },
+  experiences: { color: '#f5a623', rgb: '245,166,35',  text: '#000' },
+  default:     { color: '#f0a500', rgb: '240,165,0',   text: '#000' },
+}
+
+const accent = computed(() => ACCENTS[route.name] ?? ACCENTS.default)
+
+const navbarStyle = computed(() => ({
+  borderBottom: `1px solid rgba(${accent.value.rgb},.25)`,
+}))
+
+const ctaStyle = computed(() => ({
+  background: accent.value.color,
+  color: accent.value.text,
+  border: 'none',
+}))
 
 const initials = computed(() => {
   if (!auth.user) return ''
@@ -242,4 +263,21 @@ function toggleLocale() {
 .user-dropdown-item.text-danger:hover { background: #fff0f0; }
 
 .navbar-toggler-icon { filter: invert(1); }
+
+.lang-btn {
+  border-width: 1px;
+  border-style: solid;
+  background: transparent;
+  font-size: .8rem;
+  font-weight: 600;
+  transition: opacity .2s;
+}
+.lang-btn:hover { opacity: .75; }
+
+.cta-btn {
+  border-radius: 999px;
+  transition: opacity .2s, transform .15s;
+  font-size: .9rem;
+}
+.cta-btn:hover { opacity: .88; transform: translateY(-1px); }
 </style>
