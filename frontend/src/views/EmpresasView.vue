@@ -170,7 +170,9 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
+import { useProductStore } from '@/stores/product'
 
+const productStore = useProductStore()
 const canvasEl = ref(null)
 const demoEmail = ref('')
 let raf = null
@@ -208,6 +210,7 @@ function resetTilt(e) {
 }
 
 onMounted(() => {
+  productStore.setProduct('empresas')
   const canvas = canvasEl.value
   if (!canvas) return
   const ctx = canvas.getContext('2d')

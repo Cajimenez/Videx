@@ -172,7 +172,9 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
+import { useProductStore } from '@/stores/product'
 
+const productStore = useProductStore()
 const canvasEl = ref(null)
 const clock = ref('')
 let raf = null
@@ -208,6 +210,7 @@ function playerPos(i) {
 }
 
 onMounted(() => {
+  productStore.setProduct('sports')
   clockInterval = setInterval(() => {
     clock.value = new Date().toTimeString().slice(0, 8)
   }, 1000)

@@ -118,7 +118,17 @@
         <h2 class="hm-section-title">{{ $t('main.partners.title') }}</h2>
         <p class="hm-section-sub mb-5">{{ $t('main.partners.sub') }}</p>
         <div class="hm-partner-logo">
-          <img :src="ocLogo" alt="OC Solutions" class="hm-oc-img" />
+          <a href="https://ocsolutionscr.com/" target="_blank" rel="noopener noreferrer">
+            <img :src="ocLogo" alt="OC Solutions" class="hm-oc-img" />
+          </a>
+        </div>
+        <div class="hm-partner-socials">
+          <a href="https://www.facebook.com/share/1CoWs5zm75/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" class="hm-partner-social-link">
+            <i class="bi bi-facebook"></i>
+          </a>
+          <a href="https://www.instagram.com/oc.solutions.cr?igsh=MW9qMDUxN20xbjNhaQ==" target="_blank" rel="noopener noreferrer" class="hm-partner-social-link">
+            <i class="bi bi-instagram"></i>
+          </a>
         </div>
       </div>
     </section>
@@ -358,6 +368,9 @@ onMounted(() => {
 .hm-partners { padding: 80px 0; position: relative; z-index: 1; }
 .hm-partner-logo { display: flex; justify-content: center; }
 .hm-oc-img { max-height: 60px; opacity: .8; filter: brightness(1.2); }
+.hm-partner-socials { display: flex; justify-content: center; gap: 12px; margin-top: 16px; }
+.hm-partner-social-link { color: var(--muted); font-size: 1.1rem; text-decoration: none; transition: color .2s; }
+.hm-partner-social-link:hover { color: var(--gold); }
 
 /* CTA */
 .hm-cta {

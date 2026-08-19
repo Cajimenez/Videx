@@ -191,7 +191,11 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { useProductStore } from '@/stores/product'
+
+const productStore = useProductStore()
+onMounted(() => productStore.setProduct('experiences'))
 
 const rootEl = ref(null)
 const mouse = ref({ x: 0, y: 0 })

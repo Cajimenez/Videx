@@ -68,7 +68,7 @@
       <!-- Search button -->
       <div class="ocs-field">
         <label class="ocs-label">&nbsp;</label>
-        <button class="ocs-button" @click="loadTimeline"
+        <button class="ocs-button" :style="ocsBtnStyle" @click="loadTimeline"
           :disabled="!sel.block || loading.timeline">
           <span v-if="loading.timeline" class="spinner-border spinner-border-sm me-1"></span>
           {{ $t('ocs.search') }}
@@ -200,7 +200,7 @@
                 <GifPicker @select="sendGif" />
               </div>
             </div>
-            <button class="ocs-button ocs-comment-btn"
+            <button class="ocs-button ocs-comment-btn" :style="ocsBtnStyle"
               @click="postSegmentComment"
               :disabled="!newComment.trim() || postingComment">
               <span v-if="postingComment" class="spinner-border spinner-border-sm"></span>
@@ -314,6 +314,7 @@ import { zoneApi }     from '@/api/zones'
 import { ocsApi }      from '@/api/ocs'
 import { commentApi }  from '@/api/comments'
 import { useAuthStore } from '@/stores/auth'
+import { useProductStore } from '@/stores/product'
 import { fromNow }     from '@/utils/dateUtils'
 import { getMediaUrl } from '@/utils/media'
 import HlsVideoPlayer  from '@/components/video/HlsVideoPlayer.vue'
@@ -323,6 +324,16 @@ import GifPicker   from '@/components/comments/GifPicker.vue'
 const { t } = useI18n()
 const route  = useRoute()
 const auth   = useAuthStore()
+
+const ACCENTS = {
+  sports:      { color: '#00e676', text: '#000' },
+  empresas:    { color: '#3b82f6', text: '#fff' },
+  experiences: { color: '#f5a623', text: '#000' },
+  default:     { color: '#f0a500', text: '#000' },
+}
+const productStore = useProductStore()
+const accent = computed(() => ACCENTS[productStore.active] ?? ACCENTS.default)
+const ocsBtnStyle = computed(() => ({ background: accent.value.color, color: accent.value.text }))
 
 // ── Dual-buffer player (Netflix-style seamless advance) ──────────────────────
 // Two HlsVideoPlayer instances stacked in the same frame.
