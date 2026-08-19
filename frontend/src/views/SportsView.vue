@@ -134,28 +134,6 @@
       </div>
     </section>
 
-    <!-- Pricing -->
-    <section class="sp-pricing">
-      <div class="container">
-        <div class="sp-eyebrow">{{ $t('home.pricing.title') }}</div>
-        <h2 class="sp-title">{{ $t('home.pricing.subtitle') }}</h2>
-        <p class="sp-section-sub">{{ $t('home.pricing.everythingForBusiness') }}</p>
-        <div class="sp-plan-solo">
-          <div class="sp-plan-badge-top">{{ $t('home.pricing.mostPopular') }}</div>
-          <div class="sp-plan-price-big">$40<span class="sp-plan-per">{{ $t('home.pricing.perMonth') }}</span></div>
-          <p class="sp-plan-bill-note">{{ $t('home.pricing.billedMonthly') }}</p>
-          <ul class="sp-plan-feats-list">
-            <li v-for="fk in planFeatureKeys" :key="fk">
-              <span class="sp-check">✓</span>{{ $t(`home.planFeatures.${fk}`) }}
-            </li>
-          </ul>
-          <RouterLink to="/register" class="sp-btn-primary d-inline-block mt-4">
-            {{ $t('home.pricing.subscribe') }}
-          </RouterLink>
-        </div>
-      </div>
-    </section>
-
     <!-- CTA -->
     <section class="sp-cta">
       <div class="container text-center">
@@ -193,8 +171,6 @@ const features = [
   { icon: '🔒', titleKey: 'home.features.security', descKey: 'home.features.securityDesc' },
   { icon: '🎬', titleKey: 'home.features.instantAccess', descKey: 'home.features.instantAccessDesc' },
 ]
-
-const planFeatureKeys = ['unlimitedUploads', 'multipleLocations', 'advancedFiltering', 'businessDashboard', 'clientAccess', 'prioritySupport']
 
 function playerPos(i) {
   const positions = [
@@ -514,34 +490,6 @@ onMounted(() => {
 .sp-feat-icon { font-size: 2rem; margin-bottom: 16px; }
 .sp-feat-t { font-size: 1rem; font-weight: 700; color: #e8f5e8; margin-bottom: 8px; }
 .sp-feat-d { font-size: .85rem; color: #7aad7a; }
-
-/* Pricing */
-.sp-pricing { padding: 80px 0; position: relative; z-index: 3; text-align: center; }
-.sp-plan-solo {
-  max-width: 440px;
-  margin: 48px auto 0;
-  background: rgba(0,230,118,.05);
-  border: 1px solid rgba(0,230,118,.25);
-  border-radius: 20px;
-  padding: 40px 36px;
-  position: relative;
-}
-.sp-plan-badge-top {
-  display: inline-block;
-  background: #00e676;
-  color: #000;
-  font-size: .72rem;
-  font-weight: 700;
-  padding: 4px 16px;
-  border-radius: 50px;
-  margin-bottom: 20px;
-}
-.sp-plan-price-big { font-size: 3.5rem; font-weight: 800; color: #e8f5e8; line-height: 1; }
-.sp-plan-per { font-size: 1rem; color: #7aad7a; font-weight: 400; }
-.sp-plan-bill-note { font-size: .8rem; color: #5a8a5a; margin: 8px 0 20px; }
-.sp-plan-feats-list { list-style: none; padding: 0; margin: 0; text-align: left; }
-.sp-plan-feats-list li { display: flex; align-items: flex-start; gap: 8px; font-size: .88rem; color: #9ab89a; margin-bottom: 12px; }
-.sp-check { color: #00e676; flex-shrink: 0; font-weight: 700; }
 
 /* CTA */
 .sp-cta {

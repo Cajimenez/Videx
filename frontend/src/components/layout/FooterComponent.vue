@@ -25,20 +25,6 @@
           </ul>
         </div>
 
-        <!-- Pricing -->
-        <div>
-          <h6 class="footer-heading">{{ $t('footer.pricing') }}</h6>
-          <p class="footer-price-desc">{{ $t('footer.pricingDesc') }}</p>
-          <RouterLink
-            v-if="!auth.isLoggedIn"
-            class="btn btn-sm footer-cta"
-            :style="ctaStyle"
-            to="/register"
-          >
-            {{ $t('footer.startToday') }}
-          </RouterLink>
-        </div>
-
         <!-- Support -->
         <div>
           <h6 class="footer-heading">{{ $t('footer.support') }}</h6>
@@ -127,7 +113,7 @@ const linkHoverVars = computed(() => ({
 }
 .footer-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr;
+  grid-template-columns: 2fr 1fr 1fr;
   gap: 3rem;
   margin-bottom: 3rem;
 }
