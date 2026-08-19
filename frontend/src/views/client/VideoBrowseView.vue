@@ -345,14 +345,19 @@ const playerWrap    = ref(null)     // container div — we fullscreen THIS, not
 const panzoomEl     = ref(null)     // inner zoom/pan layer
 const zoomScale     = ref(1)
 
-// ── Custom pinch-to-zoom + mouse-wheel zoom ───────────────────────────────────
-// We implement this ourselves instead of using a library so that single-touch
-// events (video seek bar, play/pause) pass through to the native video controls
-// while two-finger pinch is captured for zoom.
+// ── Custom pinch-to-zoom + mouse-wheel zoom + mouse-drag pan ─────────────────
+// Single-touch events (video seek bar, play/pause) pass through to native
+// video controls. Two-finger pinch and scroll wheel control zoom. Left-click
+// drag pans when zoom > 1.
 
-let _scale     = 1   // current zoom level
-let _pinchDist = 0   // finger distance at start of pinch
-let _pinchBase = 1   // scale at start of pinch
+let _scale      = 1   // current zoom level
+let _panX       = 0   // current pan — element-space pixels (before scale)
+let _panY       = 0
+let _pinchDist  = 0   // finger distance at pinch start
+let _pinchBase  = 1   // scale at pinch start
+let _dragging   = false
+let _dragLastX  = 0
+let _dragLastY  = 0
 
 function _dist(touches) {
   const dx = touches[0].clientX - touches[1].clientX
@@ -360,12 +365,35 @@ function _dist(touches) {
   return Math.sqrt(dx * dx + dy * dy)
 }
 
+// Clamp pan so the video never exposes a black edge inside the player.
+// With transform: scale(S) translate(Tx, Ty), the element-space max translate
+// that keeps every edge flush with the container is (W/2)*(1 - 1/S).
+function _clampPan() {
+  const el = panzoomEl.value
+  if (!el || _scale <= 1) { _panX = 0; _panY = 0; return }
+  const maxX = (el.offsetWidth  / 2) * (1 - 1 / _scale)
+  const maxY = (el.offsetHeight / 2) * (1 - 1 / _scale)
+  _panX = Math.max(-maxX, Math.min(maxX, _panX))
+  _panY = Math.max(-maxY, Math.min(maxY, _panY))
+}
+
+function _applyTransform() {
+  const el = panzoomEl.value
+  if (!el) return
+  zoomScale.value = _scale
+  if (_scale <= 1) {
+    el.style.transform = ''
+    el.style.cursor    = ''
+  } else {
+    el.style.transform = `scale(${_scale}) translate(${_panX}px, ${_panY}px)`
+    el.style.cursor    = _dragging ? 'grabbing' : 'grab'
+  }
+}
+
 function _applyScale(s) {
   _scale = Math.max(1, Math.min(6, s))
-  zoomScale.value = _scale
-  if (panzoomEl.value) {
-    panzoomEl.value.style.transform = _scale === 1 ? '' : `scale(${_scale})`
-  }
+  if (_scale === 1) { _panX = 0; _panY = 0 } else _clampPan()
+  _applyTransform()
 }
 
 function onPinchStart(e) {
@@ -377,7 +405,7 @@ function onPinchStart(e) {
 
 function onPinchMove(e) {
   if (e.touches.length !== 2) return
-  e.preventDefault()   // prevent page scroll / browser zoom during pinch
+  e.preventDefault()
   _applyScale(_pinchBase * (_dist(e.touches) / _pinchDist))
 }
 
@@ -386,8 +414,35 @@ function onWheelZoom(e) {
   _applyScale(_scale * (e.deltaY < 0 ? 1.1 : 0.9))
 }
 
+// Mouse-drag pan — only active when already zoomed in
+function onPanStart(e) {
+  if (_scale <= 1 || e.button !== 0) return
+  _dragging  = true
+  _dragLastX = e.clientX
+  _dragLastY = e.clientY
+  _applyTransform()
+}
+
+function onPanMove(e) {
+  if (!_dragging) return
+  // Screen-space delta → element-space delta (divide by scale)
+  _panX += (e.clientX - _dragLastX) / _scale
+  _panY += (e.clientY - _dragLastY) / _scale
+  _dragLastX = e.clientX
+  _dragLastY = e.clientY
+  _clampPan()
+  _applyTransform()
+}
+
+function onPanEnd() {
+  if (!_dragging) return
+  _dragging = false
+  _applyTransform()
+}
+
 function resetZoom() {
-  _applyScale(1)
+  _scale = 1; _panX = 0; _panY = 0
+  _applyTransform()
 }
 
 function _registerZoom() {
@@ -396,6 +451,10 @@ function _registerZoom() {
   w.addEventListener('touchstart', onPinchStart, { passive: false })
   w.addEventListener('touchmove',  onPinchMove,  { passive: false })
   w.addEventListener('wheel',      onWheelZoom,  { passive: false })
+  w.addEventListener('mousedown',  onPanStart)
+  w.addEventListener('mousemove',  onPanMove)
+  w.addEventListener('mouseup',    onPanEnd)
+  w.addEventListener('mouseleave', onPanEnd)
 }
 
 function _unregisterZoom() {
@@ -404,6 +463,10 @@ function _unregisterZoom() {
   w.removeEventListener('touchstart', onPinchStart)
   w.removeEventListener('touchmove',  onPinchMove)
   w.removeEventListener('wheel',      onWheelZoom)
+  w.removeEventListener('mousedown',  onPanStart)
+  w.removeEventListener('mousemove',  onPanMove)
+  w.removeEventListener('mouseup',    onPanEnd)
+  w.removeEventListener('mouseleave', onPanEnd)
 }
 
 const srcA          = ref(null)
