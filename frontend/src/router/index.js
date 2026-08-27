@@ -25,8 +25,8 @@ import UserProfileView from '@/views/owner/UserProfileView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
 
 const routes = [
-  // Public (redirects to /videos when already logged in)
-  { path: '/', name: 'home', component: HomeView, meta: { guestOnly: true } },
+  // Public
+  { path: '/', name: 'home', component: HomeView },
   { path: '/sports', name: 'sports', component: SportsView, meta: { guestOnly: true } },
   { path: '/empresas', name: 'empresas', component: EmpresasView, meta: { guestOnly: true } },
   { path: '/experiences', name: 'experiences', component: ExperiencesView, meta: { guestOnly: true } },
