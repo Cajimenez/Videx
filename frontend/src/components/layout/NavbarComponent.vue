@@ -1,6 +1,6 @@
 <template>
   <nav class="navbar navbar-expand-lg navbar-videx sticky-top" :style="navbarStyle">
-    <div class="container">
+    <div class="container-fluid px-3 px-lg-4">
       <RouterLink class="navbar-brand" to="/">
         <i class="bi bi-play-circle-fill me-2" :style="{ color: accent.color }"></i>VidexCr
       </RouterLink>

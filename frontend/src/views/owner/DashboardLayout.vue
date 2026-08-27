@@ -49,11 +49,43 @@
 </template>
 
 <script setup>
+import { onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { useBusinessStore } from '@/stores/business'
+import { useProductStore } from '@/stores/product'
 import { useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
 
 const auth = useAuthStore()
 const router = useRouter()
+const bizStore = useBusinessStore()
+const productStore = useProductStore()
+const { myBusiness } = storeToRefs(bizStore)
+
+const SPORTS_CATEGORIES = new Set([
+  'Padel Court', 'Soccer 5 Field', 'Soccer 7 Field', 'Full Soccer Field',
+  'Basketball Court', 'Tennis Court', 'Volleyball Court', 'Baseball Field',
+  'Swimming Pool', 'Gym / CrossFit', 'Martial Arts / Boxing',
+  'Bowling Alley', 'Sports Complex',
+])
+
+const EXPERIENCES_CATEGORIES = new Set([
+  'Hotel', 'Bar / Nightclub', 'Other',
+])
+
+function categoryToProduct(category) {
+  if (!category) return 'empresas'
+  if (SPORTS_CATEGORIES.has(category)) return 'sports'
+  if (EXPERIENCES_CATEGORIES.has(category)) return 'experiences'
+  return 'empresas'
+}
+
+onMounted(async () => {
+  if (!myBusiness.value) await bizStore.fetchMy()
+  if (myBusiness.value?.category) {
+    productStore.setProduct(categoryToProduct(myBusiness.value.category))
+  }
+})
 
 function handleLogout() {
   auth.logout()
