@@ -89,53 +89,20 @@
       </div>
 
       <p class="text-muted mb-4">{{ $t('subscription.noSubscription') }}</p>
-      <div class="row g-4 justify-content-start">
-        <div class="col-md-6 col-lg-5">
-          <div class="sub-plan-card videx-card p-4 h-100">
-            <span class="badge rounded-pill mb-3 px-3 py-2 fw-bold" style="background:rgba(240,165,0,.15);color:var(--gold);border:1px solid rgba(240,165,0,.3);">
-              {{ $t('subscription.monthlyPlan') }}
-            </span>
-            <h3 class="fw-bold display-5" style="color:#fff;">$40<small class="fs-5 text-muted fw-normal">{{ $t('subscription.perMonth') }}</small></h3>
-            <p class="text-muted small mb-3">{{ $t('subscription.billedMonthly') }}</p>
-            <ul class="list-unstyled mb-4">
-              <li class="py-1 small" v-for="fKey in featureKeys" :key="fKey">
-                <i class="bi bi-check-lg me-2" style="color:var(--gold);"></i>{{ $t(fKey) }}
-              </li>
-            </ul>
-
-            <button
-              class="btn btn-videx-primary w-100 py-2 fw-bold"
-              @click="subscribePayPal"
-              :disabled="subscribing || !bizId"
-            >
-              <span v-if="subscribing" class="spinner-border spinner-border-sm me-2"></span>
-              <i v-else class="bi bi-paypal me-2"></i>
-              {{ subscribing ? $t('subscription.paypalProcessing') : $t('subscription.payWithPayPal') }}
-            </button>
-
-            <p v-if="!bizId" class="text-danger small mt-2">
-              <RouterLink to="/dashboard/profile">{{ $t('subscription.createProfileFirst') }}</RouterLink>
-            </p>
-            <p v-if="paymentError" class="text-danger small mt-2">{{ paymentError }}</p>
-
-            <!-- Costa Rica manual subscription notice -->
-            <div class="mt-3 p-3 rounded-3" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);">
-              <p class="small mb-1" style="color:#a0aec0;">
-                <i class="bi bi-whatsapp me-1" style="color:#25d366;"></i>
-                ¿Estás en Costa Rica y no tienes PayPal? Contáctanos por WhatsApp para suscripción manual:
-              </p>
-              <a
-                href="https://wa.me/50688729020"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="fw-bold text-decoration-none"
-                style="color:#25d366;font-size:1rem;"
-              >
-                <i class="bi bi-whatsapp me-1"></i>+506 8872-9020
-              </a>
-            </div>
-          </div>
-        </div>
+      <div class="videx-card p-4" style="max-width:520px;border:1px solid rgba(255,255,255,.1);">
+        <p class="small mb-1" style="color:#a0aec0;">
+          <i class="bi bi-whatsapp me-1" style="color:#25d366;"></i>
+          ¿Estás en Costa Rica y no tienes PayPal? Contáctanos por WhatsApp para suscripción manual:
+        </p>
+        <a
+          href="https://wa.me/50688729020"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="fw-bold text-decoration-none"
+          style="color:#25d366;font-size:1rem;"
+        >
+          <i class="bi bi-whatsapp me-1"></i>+506 8872-9020
+        </a>
       </div>
     </div>
   </div>
