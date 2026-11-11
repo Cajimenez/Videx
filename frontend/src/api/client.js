@@ -17,14 +17,18 @@ apiClient.interceptors.request.use(config => {
   return config
 })
 
-// Response interceptor — handle 401
+// Response interceptor — handle 401 (logout only for authenticated API endpoints)
 apiClient.interceptors.response.use(
   response => response,
   error => {
     if (error.response?.status === 401) {
-      const auth = useAuthStore()
-      auth.logout()
-      window.location.href = '/login'
+      const url = error.config?.url || ''
+      // OCS endpoints handle their own 401 errors — don't auto-logout
+      if (!url.includes('/ocs/')) {
+        const auth = useAuthStore()
+        auth.logout()
+        window.location.href = '/login'
+      }
     }
     return Promise.reject(error)
   }
