@@ -69,6 +69,7 @@ public static class DependencyInjection
         services.AddScoped<IFfmpegService, FfmpegService>();
         services.AddScoped<ICommentService, CommentService>();
         services.AddScoped<IUserProfileService, UserProfileService>();
+        services.AddSingleton<IOcsMockService, OcsMockService>();
         // Email — use Resend HTTP API when host is smtp.resend.com, otherwise standard SMTP
         var smtpHost = config["Email:Smtp:Host"] ?? string.Empty;
         if (smtpHost.Contains("resend.com", StringComparison.OrdinalIgnoreCase))

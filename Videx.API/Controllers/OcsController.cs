@@ -1,5 +1,8 @@
+using System.Net;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Videx.Application.Interfaces.Services;
 using Videx.Domain.Entities;
 using Videx.Domain.Interfaces;
 
@@ -8,18 +11,21 @@ namespace Videx.API.Controllers;
 /// <summary>
 /// Proxies requests to the OC Solutions timeline/playback API.
 /// The API key is kept server-side — never exposed to the browser.
+/// Falls back to IOcsMockService when the upstream returns 401 or is unreachable.
 /// </summary>
 [ApiController]
 [Route("api/v1/ocs")]
 public class OcsController : ControllerBase
 {
     private readonly IHttpClientFactory _http;
-    private readonly IUnitOfWork _uow;
+    private readonly IUnitOfWork        _uow;
+    private readonly IOcsMockService    _mock;
 
-    public OcsController(IHttpClientFactory http, IUnitOfWork uow)
+    public OcsController(IHttpClientFactory http, IUnitOfWork uow, IOcsMockService mock)
     {
         _http = http;
         _uow  = uow;
+        _mock = mock;
     }
 
     // GET /api/v1/ocs/timeline?zoneId=...&from=2026-05-13T00:00:00Z&to=2026-05-13T23:59:59Z
@@ -39,15 +45,23 @@ public class OcsController : ControllerBase
         try
         {
             var resp = await client.GetAsync(url, ct);
-            var body = await resp.Content.ReadAsStringAsync(ct);
 
-            // Forward the upstream status code so the frontend can distinguish
-            // "no recordings" (200 + []) from auth/server errors (401, 500, etc.)
+            // Fall back to mock when upstream is not authorised or the API key is missing.
+            if (resp.StatusCode == HttpStatusCode.Unauthorized)
+                return Ok(_mock.GetTimeline(slug,
+                    DateTimeOffset.Parse(from, null, System.Globalization.DateTimeStyles.RoundtripKind),
+                    DateTimeOffset.Parse(to,   null, System.Globalization.DateTimeStyles.RoundtripKind)));
+
+            var body = await resp.Content.ReadAsStringAsync(ct);
             return new ContentResult { Content = body, ContentType = "application/json", StatusCode = (int)resp.StatusCode };
         }
-        catch (HttpRequestException ex) when (ex.InnerException is System.Net.Sockets.SocketException)
+        catch (HttpRequestException ex) when (ex.InnerException is System.Net.Sockets.SocketException
+                                           || ex.StatusCode == null)
         {
-            return StatusCode(503, new { error = "Camera API is temporarily unavailable. Please try again later." });
+            // Upstream unreachable — serve mock data so the UI stays functional.
+            return Ok(_mock.GetTimeline(slug,
+                DateTimeOffset.Parse(from, null, System.Globalization.DateTimeStyles.RoundtripKind),
+                DateTimeOffset.Parse(to,   null, System.Globalization.DateTimeStyles.RoundtripKind)));
         }
     }
 
@@ -67,13 +81,19 @@ public class OcsController : ControllerBase
         try
         {
             var resp = await client.GetAsync(url, ct);
-            var body = await resp.Content.ReadAsStringAsync(ct);
 
+            if (resp.StatusCode == HttpStatusCode.Unauthorized)
+                return Ok(_mock.GetPlayback(slug,
+                    DateTimeOffset.Parse(at, null, System.Globalization.DateTimeStyles.RoundtripKind)));
+
+            var body = await resp.Content.ReadAsStringAsync(ct);
             return new ContentResult { Content = body, ContentType = "application/json", StatusCode = (int)resp.StatusCode };
         }
-        catch (HttpRequestException ex) when (ex.InnerException is System.Net.Sockets.SocketException)
+        catch (HttpRequestException ex) when (ex.InnerException is System.Net.Sockets.SocketException
+                                           || ex.StatusCode == null)
         {
-            return StatusCode(503, new { error = "Camera API is temporarily unavailable. Please try again later." });
+            return Ok(_mock.GetPlayback(slug,
+                DateTimeOffset.Parse(at, null, System.Globalization.DateTimeStyles.RoundtripKind)));
         }
     }
 
