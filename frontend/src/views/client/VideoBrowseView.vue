@@ -95,9 +95,11 @@
              The "front" one is visible+active; the "back" one silently preloads.
              We fullscreen the CONTAINER (not the individual <video>) so that
              the CSS slot-swap remains visible inside fullscreen mode. -->
-        <div ref="playerWrap" class="ocs-player-wrap" :class="{ 'ocs-player-fs': isAnyFullscreen }">
+        <div ref="playerWrap" class="ocs-player-wrap" :class="{ 'ocs-player-fs': isAnyFullscreen }"
+          tabindex="0" @dblclick="onDblClick" @keydown="onKeyDown">
           <!-- Panzoom layer — zoom/pan applies only to the video, not to overlay buttons -->
-          <div ref="panzoomEl" class="ocs-panzoom">
+          <div ref="panzoomEl" class="ocs-panzoom"
+            :style="{ touchAction: zoomScale > 1 ? 'none' : '' }">
             <HlsVideoPlayer
               ref="playerA"
               :src="srcA"
@@ -122,13 +124,39 @@
             />
           </div>
 
-          <!-- Overlay buttons — always on top, never zoomed -->
-          <button class="ocs-fs-btn" :title="isAnyFullscreen ? 'Exit fullscreen' : 'Fullscreen'" @click="toggleFullscreen">
+          <!-- Overlay controls — always on top, never zoomed -->
+          <button class="ocs-fs-btn"
+            :aria-label="isAnyFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'"
+            :title="isAnyFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'"
+            @click="toggleFullscreen">
             <i :class="isAnyFullscreen ? 'bi bi-fullscreen-exit' : 'bi bi-fullscreen'"></i>
           </button>
-          <button v-if="zoomScale > 1.01" class="ocs-zoom-reset-btn" title="Reset zoom" @click="resetZoom">
-            <i class="bi bi-zoom-out"></i>
-          </button>
+
+          <!-- Zoom button column — right edge, vertically centred -->
+          <div class="ocs-zoom-col" role="group" aria-label="Controles de zoom">
+            <button class="ocs-zoom-btn" aria-label="Acercar" title="Acercar"
+              @click="stepZoomIn" :disabled="zoomScale >= 4">+</button>
+            <button class="ocs-zoom-btn" aria-label="Alejar" title="Alejar"
+              @click="stepZoomOut" :disabled="zoomScale <= 1">−</button>
+            <button class="ocs-zoom-btn ocs-zoom-btn-1x" :class="{ active: zoomScale > 1.01 }"
+              aria-label="Restablecer zoom" title="Restablecer zoom"
+              @click="resetZoom">1×</button>
+          </div>
+
+          <!-- Minimap: visible only when zoomed -->
+          <div v-if="zoomScale > 1.01" class="ocs-minimap" aria-hidden="true">
+            <div class="ocs-minimap-rect" :style="{
+              left:   minimapRect.left   + '%',
+              top:    minimapRect.top    + '%',
+              width:  minimapRect.width  + '%',
+              height: minimapRect.height + '%',
+            }"></div>
+          </div>
+
+          <!-- Zoom level indicator (shown 1.5 s on change) -->
+          <div v-if="zoomIndicatorLabel" class="ocs-zoom-indicator" aria-live="polite">
+            {{ zoomIndicatorLabel }}
+          </div>
         </div>
         </Teleport>
         <!-- Holds aspect-ratio space in the panel while the wrap is teleported to body -->
@@ -344,6 +372,12 @@ const playerB       = ref(null)
 const playerWrap    = ref(null)     // container div — we fullscreen THIS, not the <video>
 const panzoomEl     = ref(null)     // inner zoom/pan layer
 const zoomScale     = ref(1)
+const minimapRect        = reactive({ left: 0, top: 0, width: 100, height: 100 })
+const zoomIndicatorLabel = ref('')
+let _zoomIndTimer = null
+let _lastTapTime  = 0
+let _lastTapX     = 0
+let _lastTapY     = 0
 
 // ── Pinch-to-zoom · scroll-wheel zoom · mouse-drag pan · touch-drag pan ──────
 // Rules:
@@ -394,16 +428,26 @@ function _applyTransform() {
   if (_scale <= 1) {
     el.style.transform = ''
     el.style.cursor    = ''
+    minimapRect.left = 0; minimapRect.top = 0
+    minimapRect.width = 100; minimapRect.height = 100
   } else {
     el.style.transform = `scale(${_scale}) translate(${_panX}px, ${_panY}px)`
     el.style.cursor    = _dragging ? 'grabbing' : 'grab'
+    const pct = 100 / _scale
+    const cx  = 50 - (_panX / el.offsetWidth)  * 100
+    const cy  = 50 - (_panY / el.offsetHeight) * 100
+    minimapRect.width  = pct
+    minimapRect.height = pct
+    minimapRect.left   = Math.max(0, Math.min(100 - pct, cx - pct / 2))
+    minimapRect.top    = Math.max(0, Math.min(100 - pct, cy - pct / 2))
   }
 }
 
 function _applyScale(s) {
-  _scale = Math.max(1, Math.min(6, s))
+  _scale = Math.max(1, Math.min(4, s))
   if (_scale === 1) { _panX = 0; _panY = 0 } else _clampPan()
   _applyTransform()
+  _showZoomIndicator()
 }
 
 // ── Touch handlers ────────────────────────────────────────────────────────────
@@ -446,9 +490,37 @@ function onTouchMove(e) {
   }
 }
 
-function onTouchEnd() {
+function onTouchEnd(e) {
+  const wasMoving = _tpMoved
   _tpActive = false
   _tpMoved  = false
+  // Double-tap: a tap (1 touch, no pan movement) within 300 ms of the previous tap
+  if (e.changedTouches.length === 1 && !wasMoving) {
+    const now = Date.now()
+    const t   = e.changedTouches[0]
+    if (now - _lastTapTime < 300 &&
+        Math.abs(t.clientX - _lastTapX) < 30 &&
+        Math.abs(t.clientY - _lastTapY) < 30) {
+      _lastTapTime = 0
+      const wrap = playerWrap.value
+      if (!wrap) return
+      const rect = wrap.getBoundingClientRect()
+      if (t.clientY - rect.top > rect.height * 0.85) return  // skip native controls zone
+      if (_scale > 1.01) {
+        resetZoom()
+      } else {
+        const el = panzoomEl.value
+        if (!el) return
+        _panX = -(t.clientX - rect.left - el.offsetWidth  / 2)
+        _panY = -(t.clientY - rect.top  - el.offsetHeight / 2)
+        _applyScale(2)
+      }
+    } else {
+      _lastTapTime = now
+      _lastTapX    = t.clientX
+      _lastTapY    = t.clientY
+    }
+  }
 }
 
 // ── Mouse handlers (desktop) ──────────────────────────────────────────────────
@@ -484,6 +556,51 @@ function onWheelZoom(e) {
 function resetZoom() {
   _scale = 1; _panX = 0; _panY = 0
   _applyTransform()
+  clearTimeout(_zoomIndTimer)
+  zoomIndicatorLabel.value = ''
+}
+
+function _showZoomIndicator() {
+  if (_scale <= 1) return
+  const s = _scale
+  zoomIndicatorLabel.value = `${Number.isInteger(s) ? s : s.toFixed(1)}×`
+  clearTimeout(_zoomIndTimer)
+  _zoomIndTimer = setTimeout(() => { zoomIndicatorLabel.value = '' }, 1500)
+}
+
+function stepZoomIn()  { _applyScale(_scale + 0.5) }
+function stepZoomOut() { _applyScale(_scale - 0.5) }
+
+function onDblClick(e) {
+  const wrap = playerWrap.value
+  if (!wrap) return
+  const rect = wrap.getBoundingClientRect()
+  if (e.clientY - rect.top > rect.height * 0.85) return  // skip native controls zone
+  if (_scale > 1.01) {
+    resetZoom()
+  } else {
+    const el = panzoomEl.value
+    if (!el) return
+    _panX = -(e.clientX - rect.left - el.offsetWidth  / 2)
+    _panY = -(e.clientY - rect.top  - el.offsetHeight / 2)
+    _applyScale(2)
+  }
+}
+
+function onKeyDown(e) {
+  const handled = ['+', '=', '-', '0', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']
+  if (!handled.includes(e.key)) return
+  e.preventDefault()
+  const panStep = (panzoomEl.value?.offsetWidth ?? 300) / 10
+  switch (e.key) {
+    case '+': case '=': stepZoomIn();  break
+    case '-':           stepZoomOut(); break
+    case '0':           resetZoom();   break
+    case 'ArrowLeft':   if (_scale > 1) { _panX += panStep; _clampPan(); _applyTransform() } break
+    case 'ArrowRight':  if (_scale > 1) { _panX -= panStep; _clampPan(); _applyTransform() } break
+    case 'ArrowUp':     if (_scale > 1) { _panY += panStep; _clampPan(); _applyTransform() } break
+    case 'ArrowDown':   if (_scale > 1) { _panY -= panStep; _clampPan(); _applyTransform() } break
+  }
 }
 
 function _registerZoom() {
@@ -1000,6 +1117,7 @@ function resetPlayer() {
   currentSegId.value = null
   newComment.value   = ''
   commentError.value = ''
+  resetZoom()
 }
 
 function onPlayerError(msg) {
@@ -1571,6 +1689,91 @@ input[type="date"].ocs-control::-webkit-calendar-picker-indicator {
   transition: background .15s;
 }
 .ocs-zoom-reset-btn:hover { background: rgba(240,165,0,.5); }
+
+/* ── Zoom button column ───────────────────────────────────────────────────── */
+.ocs-zoom-col {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.ocs-player-wrap:hover .ocs-zoom-col { opacity: 1; }
+@media (hover: none) { .ocs-zoom-col { opacity: 1; } }
+
+.ocs-zoom-btn {
+  min-width: 32px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,.65);
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 6px;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0 6px;
+  transition: background .15s;
+  user-select: none;
+}
+.ocs-zoom-btn-1x { font-size: 11px; min-height: 28px; letter-spacing: .5px; }
+.ocs-zoom-btn:disabled { opacity: .3; cursor: not-allowed; }
+.ocs-zoom-btn.active { color: var(--gold, #f0a500); border-color: rgba(240,165,0,.5); }
+.ocs-zoom-btn:not(:disabled):hover { background: rgba(240,165,0,.35); }
+.ocs-zoom-btn:focus-visible { outline: 2px solid var(--gold, #f0a500); outline-offset: 2px; }
+
+/* ── Minimap ─────────────────────────────────────────────────────────────── */
+.ocs-minimap {
+  position: absolute;
+  bottom: 54px;
+  left: 10px;
+  width: 80px;
+  height: 45px;
+  background: rgba(0,0,0,.55);
+  border: 1px solid rgba(255,255,255,.25);
+  border-radius: 4px;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ocs-minimap-rect {
+  position: absolute;
+  border: 1.5px solid rgba(240,165,0,.9);
+  background: rgba(240,165,0,.15);
+  box-sizing: border-box;
+}
+
+/* ── Zoom level indicator ────────────────────────────────────────────────── */
+.ocs-zoom-indicator {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,.72);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 20px;
+  z-index: 11;
+  pointer-events: none;
+  letter-spacing: .5px;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ocs-zoom-col,
+  .ocs-zoom-btn,
+  .ocs-zoom-indicator { transition: none !important; }
+}
 
 /* Both video elements fill the same frame */
 .ocs-video-front,
