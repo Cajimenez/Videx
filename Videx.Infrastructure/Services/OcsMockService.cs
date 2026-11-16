@@ -23,9 +23,9 @@ public sealed class OcsMockService : IOcsMockService
     {
         var segments = new List<OcsSegmentDto>();
 
-        // Seed with a stable hash so each camera shows a different-but-consistent pattern.
-        var seed = Math.Abs(cameraSlug.GetHashCode());
-        var rng  = new Random(seed ^ from.DayOfYear ^ from.Year);
+        // Stable hash (not GetHashCode — randomized per-process in .NET Core).
+        var seed = StableHash(cameraSlug) ^ from.DayOfYear ^ from.Year;
+        var rng  = new Random(seed);
 
         // Walk the range in SegmentSeconds-sized buckets and include ~60 % of them.
         var cursor = from;
@@ -48,6 +48,17 @@ public sealed class OcsMockService : IOcsMockService
         }
 
         return segments;
+    }
+
+    // Polynomial hash stable across .NET runs (GetHashCode is randomized per-process).
+    private static int StableHash(string s)
+    {
+        unchecked
+        {
+            int h = 17;
+            foreach (char c in s) h = h * 31 + c;
+            return Math.Abs(h);
+        }
     }
 
     public OcsPlaybackDto GetPlayback(string cameraSlug, DateTimeOffset at)

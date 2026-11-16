@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Videx.Application.Interfaces.Services;
@@ -55,10 +54,10 @@ public class OcsController : ControllerBase
             var body = await resp.Content.ReadAsStringAsync(ct);
             return new ContentResult { Content = body, ContentType = "application/json", StatusCode = (int)resp.StatusCode };
         }
-        catch (HttpRequestException ex) when (ex.InnerException is System.Net.Sockets.SocketException
-                                           || ex.StatusCode == null)
+        catch (Exception ex) when (ex is HttpRequestException { StatusCode: null }
+                                || ex is TaskCanceledException)
         {
-            // Upstream unreachable — serve mock data so the UI stays functional.
+            // Upstream unreachable or timed out — serve mock data so the UI stays functional.
             return Ok(_mock.GetTimeline(slug,
                 DateTimeOffset.Parse(from, null, System.Globalization.DateTimeStyles.RoundtripKind),
                 DateTimeOffset.Parse(to,   null, System.Globalization.DateTimeStyles.RoundtripKind)));
@@ -89,8 +88,8 @@ public class OcsController : ControllerBase
             var body = await resp.Content.ReadAsStringAsync(ct);
             return new ContentResult { Content = body, ContentType = "application/json", StatusCode = (int)resp.StatusCode };
         }
-        catch (HttpRequestException ex) when (ex.InnerException is System.Net.Sockets.SocketException
-                                           || ex.StatusCode == null)
+        catch (Exception ex) when (ex is HttpRequestException { StatusCode: null }
+                                || ex is TaskCanceledException)
         {
             return Ok(_mock.GetPlayback(slug,
                 DateTimeOffset.Parse(at, null, System.Globalization.DateTimeStyles.RoundtripKind)));
