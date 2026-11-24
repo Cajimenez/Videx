@@ -41,12 +41,13 @@ public class BusinessService : IBusinessService
             .Where(s => s.Status == SubscriptionStatus.Active)
             .Select(s => s.BusinessId);
 
-        // Grace period: subscription expired within the last 7 days.
-        // The expiration email promises 7 days of continued access, so we honour
-        // that here by keeping the business visible during the grace window.
+        // Grace period: 7 days after the system cancels or expires a subscription.
+        // The expiration email promises 7 days of continued access.
+        // The system marks auto-cancelled subscriptions as either Expired or Cancelled,
+        // so both statuses are included here.
         var graceCutoff = now.AddDays(-7);
         var gracePeriodBizIds = _uow.Repository<Subscription>().Query()
-            .Where(s => s.Status == SubscriptionStatus.Expired
+            .Where(s => (s.Status == SubscriptionStatus.Expired || s.Status == SubscriptionStatus.Cancelled)
                      && s.EndDate.HasValue
                      && s.EndDate.Value >= graceCutoff)
             .Select(s => s.BusinessId);
