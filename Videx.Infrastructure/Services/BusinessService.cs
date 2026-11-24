@@ -35,12 +35,20 @@ public class BusinessService : IBusinessService
     {
         var now = DateTime.UtcNow;
 
-        // Build an IQueryable<Guid> of business IDs that have an active subscription.
-        // Using a non-materialised IQueryable means EF Core translates this to a
-        // correlated IN (SELECT ...) subquery rather than an in-memory list, which
-        // is more reliable with Npgsql's Guid/uuid type inference.
+        // Build non-materialised IQueryable sets so EF Core translates them to
+        // correlated subqueries — more reliable with Npgsql's uuid type inference.
         var activeSubBizIds = _uow.Repository<Subscription>().Query()
             .Where(s => s.Status == SubscriptionStatus.Active)
+            .Select(s => s.BusinessId);
+
+        // Grace period: subscription expired within the last 7 days.
+        // The expiration email promises 7 days of continued access, so we honour
+        // that here by keeping the business visible during the grace window.
+        var graceCutoff = now.AddDays(-7);
+        var gracePeriodBizIds = _uow.Repository<Subscription>().Query()
+            .Where(s => s.Status == SubscriptionStatus.Expired
+                     && s.EndDate.HasValue
+                     && s.EndDate.Value >= graceCutoff)
             .Select(s => s.BusinessId);
 
         var query = _uow.Repository<Business>().Query()
@@ -48,6 +56,7 @@ public class BusinessService : IBusinessService
             .Include(b => b.Videos)
             .Where(b => b.IsActive && (
                 activeSubBizIds.Contains(b.Id) ||
+                gracePeriodBizIds.Contains(b.Id) ||
                 (b.TrialEndsAt.HasValue && b.TrialEndsAt.Value > now)
             ));
 
